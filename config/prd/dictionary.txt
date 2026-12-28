@@ -16,6 +16,7 @@ cspell
 cucumber
 deduplication
 dompurify
+ekyc
 enum
 frontmatter
 gherkin
@@ -37,6 +38,7 @@ markdownlint
 mermaid
 metabase
 nfkc
+nhnn
 observability
 onnx
 openapi
@@ -69,6 +71,7 @@ snowpipe
 sonarqube
 spectral
 structurizr
+telco
 testcontainers
 totp
 unpaid
@@ -76,5 +79,7 @@ unthrottled
 userinfo
 uuid
 vale
+watchlist
+watchlists
 yaml
 Reposilite
