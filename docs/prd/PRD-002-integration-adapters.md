@@ -2,8 +2,11 @@
 id: PRD-002
 title: Integration Adapters
 service: integration
-status: draft
+status: in-review
 owner: Repository owner
+reviewers:
+  - Repository owner (security review)
+target_release: 0.1.0
 security_impact: true
 data_classification: restricted
 capabilities:
@@ -25,6 +28,12 @@ external_side_effects:
     on_failure: compensate-503
   - name: Telco SIM owner check and SMS
     protocol: http
+    on_failure: compensate-503
+  - name: Push message
+    protocol: http
+    on_failure: compensate-503
+  - name: Email message
+    protocol: smtp
     on_failure: compensate-503
   - name: Core banking customer and account creation
     protocol: http
@@ -51,14 +60,13 @@ tags:
 
 ## Overview
 
-The integration adapters connect the [onboarding core](PRD-001-onboarding-core.md) to six outside
+The integration adapters connect the [onboarding core](PRD-001-onboarding-core.md) to eight outside
 systems. Each adapter hides one provider behind a contract that the bank owns, limits how long and
 how often the provider is called, and can fail or be replaced on its own.
 
-This draft follows the recommendation of
-[DEC-016](../../knowledge/decisions/DEC-016-onboarding-service-architecture.md) Q3, which is pending:
-one `integration` service with isolated adapters. Numeric targets are proposals until this document
-is approved.
+All adapters run in one `integration` service and are isolated from each other
+([DEC-016](../../knowledge/decisions/DEC-016-onboarding-service-architecture.md) Q3). Release 0.1.0 is
+for learning: it runs in the local stack, and no provider receives real customer data.
 
 ```mermaid
 flowchart LR
@@ -77,6 +85,8 @@ flowchart LR
     A4["telco"]
     A5["core-banking"]
     A6["e-signature"]
+    A7["push"]
+    A8["email"]
   end
   EK --> A1
   EK --> A2
@@ -84,6 +94,8 @@ flowchart LR
   SC --> A5
   ID --> A4
   NO --> A4
+  NO --> A7
+  NO --> A8
   PR --> A5
   DO --> A6
   A1 -.-> P1["National ID, VNeID"]
@@ -92,6 +104,8 @@ flowchart LR
   A4 -.-> P4["Telco"]
   A5 -.-> P5["Core banking"]
   A6 -.-> P6["CA provider"]
+  A7 -.-> P7["Push service"]
+  A8 -.-> P8["SMTP server"]
 ```
 
 ### Adapters and limits
@@ -106,11 +120,28 @@ whether the adapter MAY send the request again when it does not know the outcome
 | `watchlist` | Search sanctions and politically exposed person data | `screening` | Yes | 3 s | 3 | 10 s |
 | `telco` | Check SIM owner | `identity` | Yes | 3 s | 3 | 10 s |
 | `telco` | Send SMS | `identity`, `notification` | No | 5 s | 1 | 5 s |
+| `push` | Send push message | `notification` | Yes, with the same message reference | 3 s | 3 | 10 s |
+| `email` | Send email | `notification` | No | 10 s | 1 | 10 s |
 | `core-banking` | Find customer, find by reference | `screening`, `provisioning` | Yes | 3 s | 3 | 10 s |
 | `core-banking` | Create or close a customer record or account | `provisioning` | No | 15 s | 1 | 15 s |
 | `e-signature` | Start signing, get evidence | `document` | Only with a provider idempotency key | 10 s | 1 | 10 s |
 
 Retries over minutes and hours belong to the orchestrator (PRD-001, FR-006), not to the adapters.
+
+### Providers in release 0.1.0
+
+Every adapter also has a simulated provider for automated and load tests.
+
+| Adapter | Provider | Limits to know |
+| --- | --- | --- |
+| `national-id` | Simulated | No access to VNeID or the national population database |
+| `ekyc-vendor` | VNPT eKYC | The free plan is listed as 30 days and 100 requests |
+| `watchlist` | OpenSanctions yente, run locally | The data is free for non-commercial use only |
+| `telco` | Simulated, modeled on the CAMARA KYC Match API | No free test system was found for Vietnam |
+| `core-banking` | Apache Fineract, run locally | Lookup of an account by external reference is not confirmed |
+| `e-signature` | EU Digital Signature Service, run locally | Test certificate; the signatures have no legal value |
+| `push` | Firebase Cloud Messaging | Reports acceptance, not delivery to the device |
+| `email` | Mailpit in the local stack | Keeps every email on the local machine |
 
 ### Results
 
@@ -143,8 +174,7 @@ because the provider may already have acted.
 - Business decisions, such as whether a match score is high enough.
 - Retries longer than one request, and the state of an application.
 - Storing images, chip data or raw provider responses.
-- Selecting vendors or negotiating their service levels.
-- Push and email providers, which the architecture diagram does not show.
+- Contracts and service levels with vendors for a launch to real customers.
 
 ## Functional Requirements
 
@@ -169,8 +199,10 @@ because the provider may already have acted.
 - **FR-014**: `ekyc-vendor` MUST read images from `document` with a single-use grant, stream them to the vendor, and return scores with the vendor's model version.
 - **FR-015**: `watchlist` MUST return each possible match with its list, list version and match score, and MUST return `UNAVAILABLE` when the list data is older than 24 hours.
 - **FR-016**: `telco` MUST return match, mismatch or not available for the SIM owner, without returning the owner's data, and MUST send SMS with the caller's message reference.
-- **FR-017**: `core-banking` MUST put the application ID in every creation request and MUST offer a lookup by that reference.
+- **FR-017**: `core-banking` MUST put the application ID in every creation request and MUST offer a lookup of the customer record and of the account by that reference. Where the provider cannot find an account by reference, the adapter MUST find the customer record first and compare the reference of each of its accounts.
 - **FR-018**: `e-signature` MUST send only the digest of the terms where the provider supports it, and MUST return the signature, the certificate chain and the signing time.
+- **FR-024**: `push` MUST send the caller's message reference with each message so that the app can ignore a repeated one. `SUCCEEDED` MUST mean only that the provider accepted the message; the app confirms receipt to `notification`.
+- **FR-025**: `email` MUST send each message with the caller's message reference, and MUST limit the SMTP connection to 5 seconds within the attempt limit.
 
 ### Callbacks and replacement
 
@@ -193,9 +225,9 @@ because the provider may already have acted.
 ## Acceptance Criteria
 
 - **AC-001** (Refs: FR-001, FR-022): The same contract tests pass against 2 implementations of a capability, and no response contains a provider code.
-- **AC-002** (Refs: FR-002, NFR-002): With the `ekyc-vendor` provider answering after 60 seconds under full load, the other five adapters stay within their targets.
+- **AC-002** (Refs: FR-002, NFR-002): With the `ekyc-vendor` provider answering after 60 seconds under full load, the other seven adapters stay within their targets.
 - **AC-003** (Refs: FR-003, FR-004, NFR-005): A `watchlist` provider that always times out receives at most 3 attempts, and the caller gets a response within 10.5 seconds.
-- **AC-004** (Refs: FR-005, FR-017): The core banking system creates a customer record and drops the connection. The caller gets `OUTCOME_UNKNOWN`, the provider received 1 creation request, and the lookup by application ID finds the record.
+- **AC-004** (Refs: FR-005, FR-017): The core banking system creates a customer record and drops the connection. The caller gets `OUTCOME_UNKNOWN`, the provider received 1 creation request, and the lookup by application ID finds the record. The same test for an account creation finds the account.
 - **AC-005** (Refs: FR-006, FR-007): After 10 failures in 20 calls the breaker opens, calls return HTTP 503 with `Retry-After` without reaching the provider, and the adapter recovers after 5 successful trial calls.
 - **AC-006** (Refs: FR-008): Load above the agreed rate, retries included, never exceeds that rate at the provider.
 - **AC-007** (Refs: FR-009): `screening` gets HTTP 403 when it calls account creation.
@@ -210,6 +242,8 @@ because the provider may already have acted.
 - **AC-016** (Refs: FR-021, NFR-006): Changing the e-signature provider while a signing is open completes that signing with the old provider and starts the next with the new one, without a release of the onboarding core.
 - **AC-017** (Refs: FR-023): The released image contains no simulator class or endpoint.
 - **AC-018** (Refs: NFR-001, NFR-003, NFR-004): A load test with simulated providers meets the added time, error and throughput targets.
+- **AC-019** (Refs: FR-024): A push provider that times out once receives the same message reference twice, and the outcome is `SUCCEEDED` without a claim of delivery.
+- **AC-020** (Refs: FR-025): An SMTP server that drops the connection after the message was sent receives 1 message, and the caller gets `OUTCOME_UNKNOWN`.
 
 ```gherkin
 Feature: Integration adapters
@@ -237,9 +271,17 @@ Each adapter has its own feature flag, default off:
 - `integration.features.telco-enabled`
 - `integration.features.core-banking-enabled`
 - `integration.features.e-signature-enabled`
+- `integration.features.push-enabled`
+- `integration.features.email-enabled`
 
-Enable each adapter against the provider's test system, then in production for bank staff, before
-onboarding opens to customers. Turning a flag off is the rollback: callers get `UNAVAILABLE`, and the
+In release 0.1.0, enable each adapter in the local stack, first with its simulated provider. Before
+the flag is turned on with a provider from the table above, that provider MUST pass the contract
+tests of FR-022, and its limits MUST be compared with the limits in this document. For
+`core-banking`, the lost-response test of AC-004 MUST also pass against Fineract. A launch to real
+customers needs the conditions in [PRD-001](PRD-001-onboarding-core.md#rollout-and-metrics) and a new
+choice of providers.
+
+Turning a flag off is the rollback: callers get `UNAVAILABLE`, and the
 orchestrator keeps the applications waiting. Turn off an adapter when it returns a wrong result, or
 when `OUTCOME_UNKNOWN` exceeds 1% of its creation requests in one hour.
 
@@ -252,9 +294,4 @@ Track these metrics by adapter, operation and provider:
 
 ## Open Questions
 
-- Do you accept one `integration` service, as DEC-016 Q3 recommends?
-- Which vendor serves each adapter, and what are its limits, service levels and idempotency support? The limits in this draft are assumptions.
-- Does the core banking system support a unique external reference and a lookup by it? Creation without duplicates depends on this.
-- Is the bank approved to use VNeID and the national population database, and under which agreement?
-- Do any vendors process images or identity data outside Vietnam? That may need a transfer assessment.
-- Which providers deliver push and email messages? PRD-001 needs both, but the diagram shows no adapter for them.
+None.

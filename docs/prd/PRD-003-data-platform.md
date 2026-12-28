@@ -2,8 +2,11 @@
 id: PRD-003
 title: Onboarding Data Platform
 service: audit
-status: draft
+status: in-review
 owner: Repository owner
+reviewers:
+  - Repository owner (security review)
+target_release: 0.1.0
 security_impact: true
 data_classification: restricted
 capabilities:
@@ -44,8 +47,10 @@ The data platform stores the state, events, images and evidence of the
 | Append-only audit log | Every check and decision | `audit` only |
 
 The audit log is the only new application here, so this document belongs to the `audit` service. The
-other parts are shared infrastructure, and their requirements bind every onboarding service. Numeric
-targets are proposals until this document is approved.
+other parts are shared infrastructure, and their requirements bind every onboarding service.
+
+Release 0.1.0 is for learning. It runs only in the local stack and holds no real customer data. A
+hosting environment is not chosen yet, so targets that name a hosted environment are proven later.
 
 ```mermaid
 flowchart LR
@@ -74,6 +79,19 @@ flowchart LR
 | Audit entries | `audit` database | Codes and references only; no personal data values |
 | Events | Kafka | Identifiers, status and reason codes only |
 
+### Record periods
+
+The periods are decided in
+[DEC-017](../../knowledge/decisions/DEC-017-onboarding-data-protection.md) Q3. Compliance confirms the
+legal basis before any real customer data is stored.
+
+| Record | Period |
+| --- | --- |
+| Approved application, with its files and audit entries | 1,827 days after the account is closed |
+| Application rejected, or failed after a decision | 1,827 days after the decision |
+| Draft that expired or was cancelled before a decision | 30 days; its audit entries hold no personal data and stay |
+| Events in Kafka | 7 days |
+
 ## Problem Statement
 
 Onboarding evidence has to stay complete, unchanged and confidential for years, while identity data
@@ -96,6 +114,7 @@ event that is sent before or without its database change also leaves services in
 - Event Sourcing; records of current state stay authoritative.
 - A general log platform for application logs.
 - Moving data from earlier onboarding systems.
+- Choosing the hosting environment and its key service or HSM product.
 
 ## Functional Requirements
 
@@ -113,11 +132,11 @@ event that is sent before or without its database change also leaves services in
 - **FR-007**: Events MUST NOT contain names, identity numbers, phone numbers, images, scores or watchlist results.
 - **FR-008**: Each event MUST carry a sequence number per application, so that a consumer can detect a gap or an older event.
 - **FR-009**: A consumer MUST retry a failed event 3 times and then move it to the `.dlt` topic. An operator MUST be able to replay it, and a waiting dead letter MUST raise an alert.
-- **FR-010**: Every service MUST authenticate to Kafka with its own identity and MUST be able to write only its own topics. CRM, fraud and reporting MUST be able only to read the domain topics they are listed for.
+- **FR-010**: Every service MUST authenticate to Kafka over TLS with its own SCRAM identity, in the local stack too, and MUST be able to write only its own topics. CRM, fraud and reporting MUST be able only to read the domain topics they are listed for, and MUST request any further data from the owning service.
 
 ### Object store
 
-- **FR-011**: `document` MUST encrypt each file before storing it, with a data key that belongs to one application and is wrapped by a key in the KMS/HSM. The wrapping key MUST NOT leave the KMS/HSM.
+- **FR-011**: `document` MUST encrypt each file before storing it, with a data key that belongs to one application and is wrapped by a key in the KMS/HSM. The wrapping key MUST NOT leave the KMS/HSM. The local stack MAY use a software key service with the same interface.
 - **FR-012**: Only `document` MUST have access to the store. The store MUST refuse public access and unencrypted connections.
 - **FR-013**: `document` MUST compare the SHA-256 digest on every read, and MUST refuse a file that does not match and raise an alert.
 - **FR-014**: The wrapping key MUST be rotated every 365 days without encrypting the files again.
@@ -130,14 +149,15 @@ event that is sent before or without its database change also leaves services in
 - **FR-018**: `audit` MUST link each entry to the previous one with a hash. Every 24 hours it MUST sign the latest hash with a KMS/HSM key and store the signature outside its database.
 - **FR-019**: `audit` MUST verify the hashes and signatures every 24 hours and raise an alert at the first difference.
 - **FR-020**: `audit` MUST detect a missing sequence number from any service within 5 minutes and raise an alert.
-- **FR-021**: `audit` MUST let people with the auditor role search by application, actor, action and time with cursor pagination, and MUST audit each search.
+- **FR-021**: `audit` MUST let people with the auditor role search by application, actor, action and time with cursor pagination, and MUST audit each search. The auditor role MUST NOT permit a change to a legal hold.
 
 ### Retention, erasure and recovery
 
-- **FR-022**: Each service MUST erase records when their configured period ends, and MUST keep records that are under a legal hold. The periods are proposed in DEC-017 Q3.
+- **FR-022**: Each service MUST erase records when their configured period ends, and MUST keep records that are under a legal hold. The periods are those in the table above.
 - **FR-023**: Erasing an application MUST destroy its data key and remove its column data in every service, and MUST write an audit entry with the services that confirmed it.
 - **FR-024**: Expired audit entries MUST be removed only in whole periods by a separate role, and the signature of each removed period MUST be kept so that later entries can still be verified.
 - **FR-025**: Databases, wrapped data keys and the object store MUST have encrypted backups. Backups MUST expire after 35 days so that erased data does not return.
+- **FR-026**: `audit` MUST let people with the compliance role place or lift a legal hold on an application. One person MUST request the change with a reason and another MUST confirm it; HTTP 403 MUST be returned when the same person attempts both. `audit` MUST record each request and confirmation, and MUST publish the change as an event to every service.
 
 ## Non-Functional Requirements
 
@@ -168,8 +188,10 @@ event that is sent before or without its database change also leaves services in
 - **AC-014** (Refs: FR-021, NFR-005): An auditor finds all entries of one application within 500 ms, a user without the role gets HTTP 403, and the search has its own audit entry.
 - **AC-015** (Refs: FR-022, FR-023, NFR-007): With a fixed clock, a record is kept 1 day before its period ends and erased 1 day after. A record under a legal hold is kept, and an erased image cannot be read from the store.
 - **AC-016** (Refs: FR-024): After one period of audit entries is removed, verification of the remaining entries succeeds.
-- **AC-017** (Refs: FR-025, NFR-003, NFR-008): A restore drill loses at most 5 minutes of data, ends within 60 minutes, passes the audit hash check, and does not restore data that was erased more than 35 days before.
+- **AC-017** (Refs: FR-025, NFR-008): A restore drill in the local stack passes the audit hash check and does not restore data that was erased more than 35 days before.
 - **AC-018** (Refs: NFR-001, NFR-004): A load test at 1,000 applications in one hour meets the event and audit time targets, and the measured size of files for each application is reported against the 6 MB assumption.
+- **AC-019** (Refs: NFR-003): Before a launch to real customers, a restore drill in the hosted environment loses at most 5 minutes of data and ends within 60 minutes.
+- **AC-020** (Refs: FR-021, FR-026): A person who confirms their own legal hold request gets HTTP 403, and so does an auditor who requests one. After a second person confirms, the retention job keeps the application's records in every service.
 
 ```gherkin
 Feature: Audit log
@@ -194,7 +216,10 @@ The platform goes live before the first onboarding service:
 
 1. Declare the databases, topics and access rules in the local stack and run the failure tests.
 2. Start `audit` and send it test events until verification has passed for 7 days in a row.
-3. Run a restore drill, then allow the first service to store customer data.
+3. Run a restore drill in the local stack, then allow the first service to store test data.
+
+Real customer data MUST NOT be stored until the conditions in
+[PRD-001](PRD-001-onboarding-core.md#rollout-and-metrics) are met and AC-019 has passed.
 
 Search is controlled by the `audit.features.search-enabled` feature flag. Recording has no flag,
 because a service without audit evidence MUST NOT process applications. As a rollback, deploy the
@@ -210,9 +235,4 @@ Track these metrics:
 
 ## Open Questions
 
-- Do you accept the broker, encryption and retention recommendations of DEC-017?
-- Where will the platform be hosted? It decides the object store and KMS/HSM products and whether the recovery targets can be met. The local stack today backs up only before each delivery.
-- Does compliance confirm the 5-year period and its start date? Until DEC-017 is decided, the 1-year audit period of DEC-013 K11 Q13f applies, not the 1,827 days in the frontmatter.
-- Which event data do CRM, fraud and reporting need? If one of them needs personal data, it has to request it from the owning service.
-- Who holds the auditor role, and who can place and lift a legal hold?
-- Is 6 MB for each application realistic? The storage estimate depends on it.
+None.

@@ -10,7 +10,9 @@ The event contract format, the channel and event names, and the broker of the lo
 - Opened: 2026-12-07
 - Decided: 2026-12-07
 - Decision maker: repository owner (user)
-- Supersedes / superseded by: none
+- Supersedes / superseded by: Q5 is replaced by
+  [DEC-017](DEC-017-onboarding-data-protection.md) Q1, which takes effect in the local stack with the
+  first publishing service
 
 The record keeps its question numbers (Q4, Q5 and Q7), which configuration and documents cite.
 Its other questions concerned only an application that is not in this repository.

@@ -10,6 +10,7 @@ bcrypt
 blocklist
 blocklisted
 boolean
+camara
 canary
 conftest
 cspell
@@ -18,6 +19,7 @@ deduplication
 dompurify
 ekyc
 enum
+fineract
 frontmatter
 gherkin
 hmac
@@ -33,6 +35,7 @@ kebab
 lakehouse
 leetspeak
 lychee
+mailpit
 makai
 markdownlint
 mermaid
@@ -79,7 +82,9 @@ unthrottled
 userinfo
 uuid
 vale
+vnpt
 watchlist
 watchlists
 yaml
+yente
 Reposilite

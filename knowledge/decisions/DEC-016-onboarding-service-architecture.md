@@ -6,14 +6,14 @@ Three choices that the digital onboarding and eKYC architecture diagram leaves o
 workflow is built, how the orchestrator exchanges commands and results with the other services, and
 how the integration adapters are deployed.
 
-- Status: pending
+- Status: decided
 - Conflict / relationship IDs: [PAT-003](../patterns/12-pattern-conflicts.md),
   [PAT-009](../patterns/12-pattern-conflicts.md), [PAT-029](../patterns/12-pattern-conflicts.md),
   [PAT-032](../patterns/12-pattern-conflicts.md), [PAT-050](../patterns/12-pattern-conflicts.md),
   [PC-009](../principles/12-principle-conflicts.md), [PC-015](../principles/12-principle-conflicts.md)
 - Opened: 2026-12-28
-- Decided: pending
-- Decision maker: pending
+- Decided: 2026-12-28
+- Decision maker: repository owner (user)
 - Supersedes / superseded by: none
 
 ## Why
@@ -91,7 +91,32 @@ each service that do not depend on transport.
 
 ### User decision
 
-Pending.
+On 2026-12-28 the user decided:
+
+- **Q1: A**, a state machine in the `onboarding` service.
+- **Q2: A**, Kafka for steps that finish later and REST where the customer waits.
+- **Q3: A**, one `integration` service with isolated adapters. The user first chose C, one service per
+  external system, and returned to A after learning that PRD-002 would have to be split.
+
+The user also decided these points of the onboarding PRDs. No further rationale was given unless it
+is stated here.
+
+| Topic | Decision |
+|---|---|
+| Purpose | A learning project that holds test data only and never real customer data |
+| Customers | Vietnamese citizens aged 18 or over with a chip ID card |
+| Credential | Passkey |
+| Screening repeated after signing | Provisioning continues without a new signature when the terms are unchanged |
+| Thresholds, watchlists and risk rules | Versioned configuration with a recorded approval, not values in the PRD |
+| One-time password limits, consent before images, two-person review | Confirmed; the user states that compliance has already confirmed them |
+| Volume, time and success targets | Accepted as initial targets |
+| Core banking | Apache Fineract, with the application ID as external reference; the lost-response test passes before its flag is turned on |
+| Other providers | VNPT eKYC, OpenSanctions yente and EU Digital Signature Service; simulated national ID and telco |
+| Push and email | Both become adapters: Firebase Cloud Messaging and Mailpit; the app confirms receipt of a push message |
+| Release and sign-off | 0.1.0; the repository owner is reviewer, security reviewer and approver, so the security review is not independent |
+
+Scope: release 0.1.0 in the local stack. The providers are chosen for learning; a launch to real
+customers needs a new choice.
 
 ## Trade-offs
 
@@ -112,12 +137,12 @@ Pending.
 - Letting any service other than the orchestrator write the application status.
 - Sharing one thread pool or circuit breaker between adapters under Q3 A.
 - Retrying in both the orchestrator and the adapter without one combined attempt budget.
-- Treating the recommendations here as decided.
+- Treating the learning providers as approved for real customers.
 
 ## Verification
 
 - `python3 scripts/check-docs.py` checks this record and its index row.
-- After the decision: update PRD-001 and PRD-002 before they are approved, add any new Maven group
+- PRD-001 and PRD-002 carry this decision. Before the first service is built, add any new Maven group
   to `config/conftest/policy/dependencies.rego`, and declare the patterns in each service's
   `architecture.json`.
 - Restart the orchestrator between a status change and its command, and check that the command is

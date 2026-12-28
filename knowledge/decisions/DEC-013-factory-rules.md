@@ -10,7 +10,8 @@ stable and not contiguous).
 - Opened: 2026-12-16
 - Decided: 2026-12-16
 - Decision maker: repository owner (user)
-- Supersedes / superseded by: none
+- Supersedes / superseded by: the 1-year audit period of K11 Q13f is replaced for onboarding records
+  by [DEC-017](DEC-017-onboarding-data-protection.md) Q3
 
 ## Why
 

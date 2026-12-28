@@ -5,7 +5,7 @@
 Three choices for the restricted data of digital onboarding: access to the Kafka broker, encryption
 of identity images and their keys, and how long onboarding and audit records are kept.
 
-- Status: pending
+- Status: decided
 - Conflict / relationship IDs: [STC-018](../standards/13-standard-conflicts.md#how),
   [STC-019](../standards/13-standard-conflicts.md#how),
   [STC-026](../standards/13-standard-conflicts.md#how),
@@ -13,11 +13,11 @@ of identity images and their keys, and how long onboarding and audit records are
   [PC-046](../principles/12-principle-conflicts.md), [PC-059](../principles/12-principle-conflicts.md),
   [PAT-015](../patterns/12-pattern-conflicts.md)
 - Opened: 2026-12-28
-- Decided: pending
-- Decision maker: pending
-- Supersedes / superseded by: none. A decision on Q1 would replace
-  [DEC-010](DEC-010-event-contracts-and-broker.md) Q5, and one on Q3 would replace the audit period
-  of [DEC-013](DEC-013-factory-rules.md#rules) K11 Q13f for onboarding records
+- Decided: 2026-12-28
+- Decision maker: repository owner (user)
+- Supersedes / superseded by: Q1 replaces
+  [DEC-010](DEC-010-event-contracts-and-broker.md) Q5, and Q3 replaces the audit period of
+  [DEC-013](DEC-013-factory-rules.md#rules) K11 Q13f for onboarding records only
 
 ## Why
 
@@ -29,7 +29,7 @@ decisions name this as their point of review:
 - DEC-013 K11 Q13f keeps audit events for 1 year "until obligations are known".
 
 The obligations below come from secondary sources found on 2026-12-28. The primary texts could not
-be opened, so **compliance has to confirm each one** before this record is decided:
+be opened, so **compliance has to confirm each one** before any real customer data is stored:
 
 | Obligation | Reported source |
 |---|---|
@@ -46,8 +46,9 @@ be opened, so **compliance has to confirm each one** before this record is decid
 
 ## When
 
-Applies to every service that handles onboarding data. Until it is decided, DEC-010 Q5 and DEC-013
-K11 Q13f stay in effect, and no environment holds real customer data. Revisit when the hosting
+Applies to every service that handles onboarding data. The broker of the local stack stays without
+authentication until the first publishing service is added; that change implements Q1. No environment
+holds real customer data. Revisit when the hosting
 environment is chosen or a listed law or circular changes.
 
 ## How
@@ -97,7 +98,22 @@ that takes its periods from configuration.
 
 ### User decision
 
-Pending.
+On 2026-12-28 the user decided:
+
+- **Q1: A**, TLS, one SCRAM identity per service and per-topic access rules, in the local stack too.
+- **Q2: A**, envelope encryption in the `document` service with one data key per application.
+- **Q3: A**, the table above, with 1,827 days for approved and rejected applications.
+- **Hosting:** the local stack only for now. No hosted environment is chosen.
+- **Data:** a learning project with test data only, never real customer data.
+- **Event data:** CRM, fraud and reporting get identifiers, status and reason codes only.
+- **Audit roles:** the auditor role only searches. A separate compliance role handles legal holds,
+  where one person requests and another confirms.
+- **File size:** 6 MB for each application is the planning figure, checked by measurement.
+
+Conditions: the user accepted the 5-year period knowing that its legal basis comes from secondary
+sources. Compliance confirmation of the obligations above, and a hosting decision, are required
+before any real customer data is stored. The local stack may use a software key service in place of an
+HSM; the product is chosen when the `document` service is built.
 
 ## Trade-offs
 
@@ -118,13 +134,13 @@ Pending.
 - Putting identity numbers, names, images or scores in events or audit entries because topics are
   authenticated.
 - Erasing an object but leaving its data key, or keeping the key in a backup without an end date.
-- Loading real customer data into an environment before this record is decided.
+- Loading real customer data into an environment before the conditions above are met.
 
 ## Verification
 
 - `python3 scripts/check-docs.py` checks this record and its index row.
-- After the decision: update PRD-003, `deploy/local/compose.yaml` and its policy, and record in
-  DEC-010 and DEC-013 which part this record replaces.
+- PRD-003 carries this decision, and DEC-010 and DEC-013 name the part it replaces. With the first
+  publishing service, update `deploy/local/compose.yaml` and its policy for Q1.
 - Try to publish to an audit topic as another service and check that the broker refuses it. Destroy
   one data key and check that the images cannot be read from the store or a restored backup. Run the
   retention job with a fixed clock on each side of every period.

@@ -47,8 +47,8 @@ schemas, contracts, or profiles within the same service.
 | [DEC-013](DEC-013-factory-rules.md) Factory rules | none | Rules K1 to K47, cited by policies, registries, scripts and documents | decided |
 | [DEC-014](DEC-014-prd-immutability-and-decision-renumbering.md) PRD capability policies, approved PRD immutability, and sequential decision numbering | none | Repository PRD verification (`STD-DOC-09`), approved PRD immutability, and sequential `DEC-001..DEC-NNN` numbering | decided |
 | [DEC-015](DEC-015-base-image-updates.md) Keeping digest-pinned base images up to date | PC-062 | Repository GitHub configuration and service Dockerfiles: deferred: no update tool; digests updated by hand | decided |
-| [DEC-016](DEC-016-onboarding-service-architecture.md) Onboarding service architecture | PAT-003, PAT-009, PAT-029, PAT-032, PAT-050, PC-009, PC-015 | Workflow engine, command transport and adapter deployment of digital onboarding | pending |
-| [DEC-017](DEC-017-onboarding-data-protection.md) Onboarding data protection and retention | STC-018, STC-019, STC-026, PC-022, PC-024, PC-046, PC-059, PAT-015 | Broker access, image encryption and record retention of digital onboarding | pending |
+| [DEC-016](DEC-016-onboarding-service-architecture.md) Onboarding service architecture | PAT-003, PAT-009, PAT-029, PAT-032, PAT-050, PC-009, PC-015 | Digital onboarding: own state machine, Kafka and REST, one `integration` service; learning providers and test data only | decided |
+| [DEC-017](DEC-017-onboarding-data-protection.md) Onboarding data protection and retention | STC-018, STC-019, STC-026, PC-022, PC-024, PC-046, PC-059, PAT-015 | Digital onboarding: authenticated Kafka, envelope encryption, 5-year records; local stack only | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

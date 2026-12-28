@@ -2,8 +2,11 @@
 id: PRD-001
 title: Onboarding Core
 service: onboarding
-status: draft
+status: in-review
 owner: Repository owner
+reviewers:
+  - Repository owner (security review)
+target_release: 0.1.0
 security_impact: true
 data_classification: restricted
 capabilities:
@@ -46,11 +49,13 @@ state_machine:
     - { from: SCREENING_PENDING, event: step-timed-out, to: DRAFT, recovery: true }
     - { from: SCREENING_PENDING, event: customer-cancelled, to: CANCELLED }
     - { from: DECISION_PENDING, event: risk-approved, to: SIGNING_PENDING }
+    - { from: DECISION_PENDING, event: risk-approved-already-signed, to: PROVISIONING }
     - { from: DECISION_PENDING, event: review-required, to: IN_REVIEW }
     - { from: DECISION_PENDING, event: risk-rejected, to: REJECTED }
     - { from: DECISION_PENDING, event: step-timed-out, to: DRAFT, recovery: true }
     - { from: DECISION_PENDING, event: customer-cancelled, to: CANCELLED }
     - { from: IN_REVIEW, event: review-approved, to: SIGNING_PENDING }
+    - { from: IN_REVIEW, event: review-approved-already-signed, to: PROVISIONING }
     - { from: IN_REVIEW, event: review-rejected, to: REJECTED }
     - { from: IN_REVIEW, event: information-requested, to: DRAFT, recovery: true }
     - { from: IN_REVIEW, event: customer-cancelled, to: CANCELLED }
@@ -83,8 +88,10 @@ without a branch visit. One workflow owns each application from the first screen
 
 This document covers the orchestrator and the nine services it directs.
 [PRD-002](PRD-002-integration-adapters.md) covers the adapters to outside systems, and
-[PRD-003](PRD-003-data-platform.md) covers databases, events, images and the audit log. Numeric
-targets are proposals until this document is approved.
+[PRD-003](PRD-003-data-platform.md) covers databases, events, images and the audit log.
+
+Release 0.1.0 is for learning. It runs only in the local stack, with test data and no real customer
+data. Its numeric targets are assumptions that load tests check.
 
 ```mermaid
 flowchart TD
@@ -134,6 +141,9 @@ stateDiagram-v2
   IN_REVIEW --> SIGNING_PENDING: approved
   IN_REVIEW --> REJECTED: rejected
   SIGNING_PENDING --> PROVISIONING: signed
+  PROVISIONING --> SCREENING_PENDING: screening outdated
+  DECISION_PENDING --> PROVISIONING: approved, already signed
+  IN_REVIEW --> PROVISIONING: approved, already signed
   PROVISIONING --> COMPLETED: account created
   PROVISIONING --> MANUAL_RECOVERY: attempts exhausted
   COMPLETED --> [*]
@@ -142,8 +152,9 @@ stateDiagram-v2
 
 ### Commands and results
 
-Channel names follow `<service>.<event-name>.v<major>`. The transport is the recommendation of
-[DEC-016](../../knowledge/decisions/DEC-016-onboarding-service-architecture.md) Q2, which is pending.
+Channel names follow `<service>.<event-name>.v<major>`. Steps that finish later use Kafka,
+and steps where the customer waits use REST
+([DEC-016](../../knowledge/decisions/DEC-016-onboarding-service-architecture.md) Q2).
 
 | Step | Command from `onboarding` | Result |
 | --- | --- | --- |
@@ -179,6 +190,8 @@ a customer was accepted.
 - Mobile screens, the eKYC SDK and device integrity checks in the app.
 - The gateway, the mobile BFF and the user interface of the review console.
 - Business customers, joint accounts, foreign currency accounts and customers without a chip ID card.
+- Customers under 18 and customers without Vietnamese citizenship.
+- Replacing a lost device or passkey after the account is open. This needs its own document before a launch to real customers.
 - Cards, loans and other products after the first account is open.
 - Transaction limits and periodic identity renewal after onboarding.
 
@@ -210,7 +223,7 @@ a customer was accepted.
 - **FR-016**: `identity` MUST issue a 6-digit one-time password that expires after 3 minutes, allows 5 wrong entries, and is stored only as a keyed hash. It MUST send at most 5 to one phone number in 60 minutes.
 - **FR-017**: `identity` MUST bind the application to a key pair held in the device's secure hardware and verify a signed challenge on every later step.
 - **FR-018**: `identity` MUST check through the telco adapter whether the phone number is registered to the applicant and report match, mismatch or unavailable.
-- **FR-019**: `identity` MUST activate the customer's credential only after the account exists.
+- **FR-019**: `identity` MUST register a passkey with user verification as the customer's only credential, and MUST activate it only after the account exists.
 
 ### Document
 
@@ -223,18 +236,20 @@ a customer was accepted.
 - **FR-023**: `ekyc` MUST verify that the chip data is authentic and unchanged and that the ID card is not expired, and MUST compare the chip data with the printed text.
 - **FR-024**: `ekyc` MUST run liveness detection and match the selfie with the portrait from the chip.
 - **FR-025**: `ekyc` MUST report `PASSED`, `INCONCLUSIVE`, `RECAPTURE` or `FAILED` with reason codes, and MUST store the scores, thresholds and vendor model version behind them. After 3 captures without a pass it MUST report `FAILED`.
+- **FR-040**: `ekyc` MUST report from the chip data whether the applicant is a Vietnamese citizen aged 18 or over on the day of submission, and `risk` MUST reject an applicant who is not.
 
 ### Screening
 
 - **FR-026**: `screening` MUST check sanctions lists, politically exposed person lists and the bank's own blocklist, and MUST record the version of each list used.
 - **FR-027**: `screening` MUST look for an existing customer or open application with the same identity number.
-- **FR-028**: `screening` MUST repeat its checks when the last result is older than 24 hours at the start of provisioning. The customer MUST NOT have to sign again when the terms are unchanged.
+- **FR-028**: `screening` MUST repeat its checks when the last result is older than 24 hours at the start of provisioning. After a new approval the application MUST go straight to `PROVISIONING` when signed terms exist and are unchanged, and to `SIGNING_PENDING` when the terms changed.
 
 ### Risk decision
 
 - **FR-029**: `risk` MUST return approve, review or reject from versioned rules and a score. The same inputs and rule version MUST give the same outcome.
 - **FR-030**: `risk` MUST read scores and possible matches from the APIs of `ekyc` and `screening`, because result events carry only a check reference, an outcome and neutral reason codes.
 - **FR-031**: `risk` MUST return review for a possible watchlist match, an `INCONCLUSIVE` eKYC result or a SIM owner mismatch, and MUST NOT approve while an input is missing.
+- **FR-041**: `ekyc`, `screening` and `risk` MUST read their thresholds, lists and rules from versioned configuration that records who approved each version and when. They MUST refuse a version without a recorded approval.
 
 ### Case review
 
@@ -250,7 +265,7 @@ a customer was accepted.
 
 ### Notification
 
-- **FR-038**: `notification` MUST send a message when an application needs customer action or reaches a terminal status, and MUST try SMS when push is not delivered within 5 minutes.
+- **FR-038**: `notification` MUST send a message when an application needs customer action or reaches a terminal status, and MUST send an SMS when the app has not confirmed receipt of the push message within 5 minutes. It MUST also send a terminal status by email when the customer gave an email address.
 - **FR-039**: `notification` MUST NOT include an identity number, a full account number or a rejection reason in a message. A failed message MUST NOT change the application status.
 
 ## Non-Functional Requirements
@@ -285,13 +300,16 @@ a customer was accepted.
 - **AC-016** (Refs: FR-023, FR-024, FR-025): Changed chip data, an expired card, a replayed video and a different face each fail to pass, and the third failed capture reports `FAILED`.
 - **AC-017** (Refs: FR-018, FR-026, FR-031): A possible sanctions match and a SIM owner mismatch each lead to `IN_REVIEW`, and the status resource shows neither reason.
 - **AC-018** (Refs: FR-027): An applicant whose identity number belongs to an existing customer does not get a second customer record.
-- **AC-019** (Refs: FR-028): An application signed 3 days after screening is screened again before an account is created, and the customer does not sign again.
+- **AC-019** (Refs: FR-028): An application signed 3 days after screening is screened again before an account is created, and the customer does not sign again. The same application with changed terms returns to `SIGNING_PENDING`.
 - **AC-020** (Refs: FR-029, FR-030): Replaying stored inputs with the stored rule version gives the stored outcome for 1,000 recorded decisions.
 - **AC-021** (Refs: FR-032, FR-033, NFR-009): Two reviewers cannot hold one case together, a proposer who confirms gets HTTP 403, and a case older than 4 working hours raises an alert.
 - **AC-022** (Refs: FR-036, FR-037, NFR-005): The core banking system creates the customer record but its response is lost. Provisioning finds the record by reference, and one customer record and one account exist.
-- **AC-023** (Refs: FR-038, FR-039): With push and SMS both failing, the application still completes, and no message template contains an identity number or rejection reason.
+- **AC-023** (Refs: FR-038, FR-039): With push, SMS and email all failing, the application still completes, and no message template contains an identity number or rejection reason.
 - **AC-024** (Refs: NFR-001, NFR-002, NFR-003, NFR-004): A load test with 1,000 applications in one hour meets the response, error and completion targets.
 - **AC-025** (Refs: NFR-007, NFR-008): For 100 completed test applications, every step has an audit entry, and a search of logs, traces and events finds none of the test identity data.
+- **AC-026** (Refs: FR-040): An applicant who turns 18 on the day of submission passes the age check, and one who turns 18 the next day is rejected.
+- **AC-027** (Refs: FR-041): A rule, threshold or list version without a recorded approval is refused, and no decision uses it.
+- **AC-028** (Refs: FR-038): A push message that the app confirms within 5 minutes sends no SMS, and one without confirmation sends 1 SMS.
 
 ```gherkin
 Feature: Digital onboarding
@@ -320,7 +338,18 @@ Feature: Digital onboarding
 ## Rollout and Metrics
 
 New applications are controlled by the `onboarding.features.new-applications-enabled` feature flag,
-default off. Roll out in this order:
+default off. Release 0.1.0 turns it on only in the local stack, with test applicants and the providers
+listed in [PRD-002](PRD-002-integration-adapters.md).
+
+A launch to real customers is outside release 0.1.0. The flag MUST stay off for real customers until
+all of these are recorded:
+
+- the hosting environment, and a restore drill there that meets the targets of PRD-003;
+- compliance approval of the thresholds, watchlists and risk rules in use;
+- compliance confirmation of the record periods, the use of VNeID, and any transfer of personal data abroad;
+- a document that covers the replacement of a lost device or passkey.
+
+After that, roll out in this order:
 
 1. Bank staff only, with every application sent to manual review, for 2 weeks.
 2. 5% of new customers, then 25%, then 100%, with at least 1 week at each level.
@@ -335,15 +364,9 @@ Track these metrics without personal data in labels:
 - `kbi.onboarding.steps.duration` and `kbi.onboarding.steps.timeouts`, by step;
 - `kbi.onboarding.recovery.waiting`, the applications in `MANUAL_RECOVERY`.
 
-Success after 90 days at 100%: at least 60% of started applications complete, and at least 80% of
+The success target after a launch is, after 90 days at 100%: at least 60% of started applications complete, and at least 80% of
 completed ones need no manual review.
 
 ## Open Questions
 
-- Do you accept the workflow and transport recommendations of DEC-016 Q1 and Q2?
-- Do you accept the record periods of DEC-017 Q3? Until then the 1-year audit period of DEC-013 K11 Q13f applies, not the 1,827 days in the frontmatter.
-- Which customers are in the first release? This draft assumes Vietnamese citizens aged 18 or over; Circular 25/2025/TT-NHNN is reported to allow electronic opening from age 15.
-- Which credential does the customer get: passkey, PIN or password? A password adds the password policy rules to this document.
-- Which eKYC thresholds, watchlists and risk rules does compliance approve?
-- Does compliance confirm the one-time password limits, the consent texts and the two-person review?
-- Are the volume, time and success targets right? They are assumptions, not measured figures.
+None.
