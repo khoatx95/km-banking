@@ -8,9 +8,9 @@ or `services/<name>/prd/PRD-NNN-short-slug.md`.
 
 | PRD | Scope | Status |
 |---|---|---|
-| [PRD-001](PRD-001-onboarding-core.md) Onboarding Core | The orchestrator and the nine services it directs | in-review |
-| [PRD-002](PRD-002-integration-adapters.md) Integration Adapters | National ID, eKYC vendor, watchlists, telco, core banking, e-signature, push and email | in-review |
-| [PRD-003](PRD-003-data-platform.md) Onboarding Data Platform | PostgreSQL, Kafka, encrypted object store and the audit log | in-review |
+| [PRD-001](PRD-001-onboarding-core.md) Onboarding Core | The orchestrator and the nine services it directs | approved |
+| [PRD-002](PRD-002-integration-adapters.md) Integration Adapters | National ID, eKYC vendor, watchlists, telco, core banking, e-signature, push and email | approved |
+| [PRD-003](PRD-003-data-platform.md) Onboarding Data Platform | PostgreSQL, Kafka, encrypted object store and the audit log | approved |
 
 ## Authoring workflow
 

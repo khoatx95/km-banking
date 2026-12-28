@@ -2,10 +2,13 @@
 id: PRD-001
 title: Onboarding Core
 service: onboarding
-status: in-review
+status: approved
 owner: Repository owner
 reviewers:
   - Repository owner (security review)
+approvers:
+  - Repository owner
+approved_at: 2026-12-28
 target_release: 0.1.0
 security_impact: true
 data_classification: restricted
