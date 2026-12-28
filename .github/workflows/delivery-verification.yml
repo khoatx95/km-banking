@@ -1,0 +1,94 @@
+name: Delivery verification
+
+# Container images and local delivery (DEC-013 K24), and tests of the deployed services (DEC-013 K25). CI
+# builds, checks and tests each service image in a throwaway stack but publishes, signs and deploys
+# nothing: delivery runs only on a developer machine
+# (scripts/deliver-local.py). Dockerfile and Compose policies run in principle-verification.yml
+# (policies job).
+
+on:
+  # GitHub verifies every pushed branch; no pre-commit hook runs locally (DEC-009). '**' leaves out tags.
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  delivery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify release versions and the delivery script
+        run: python3 scripts/verification_mode.py run --name "Verify release versions and the delivery script" -- python3 scripts/test-deliver-local.py
+      - name: Verify the restore drill
+        run: python3 scripts/verification_mode.py run --name "Verify the restore drill" -- python3 scripts/test-restore-drill.py
+      - name: Verify backup and restore with object storage
+        run: python3 scripts/verification_mode.py run --name "Verify backup and restore with object storage" -- python3 scripts/test-backup.py
+
+  console:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          # The second path keeps the step working while no service has a web console.
+          cache-dependency-path: |
+            services/*/console/package-lock.json
+            tools/spectral/package-lock.json
+      - name: Lint, type check, test and build each web console
+        run: |
+          for package in services/*/console/package.json; do
+            [[ -f "$package" ]] || continue
+            directory="$(dirname "$package")"
+            python3 scripts/verification_mode.py run --name "Check the web console $directory" -- \
+              bash -c 'cd "$1" && npm ci --no-audit --no-fund && npm run check' _ "$directory"
+          done
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          # The second path keeps the step working while no service has a web console.
+          cache-dependency-path: |
+            services/*/console/package-lock.json
+            tools/spectral/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            services/*/pom.xml
+            tools/archunit/pom.xml
+      - name: Build each service image, test its structure and gate its vulnerabilities
+        run: python3 scripts/verification_mode.py run --name "Build each service image, test its structure and gate its vulnerabilities" -- python3 scripts/check-image.py
+      # DEC-013 K25: a throwaway Compose stack with generated secrets, without signing; end-to-end tests,
+      # contract fuzzing and the ZAP API scan against the image built above.
+      - name: Test each deployed service
+        run: |
+          for dockerfile in services/*/Dockerfile; do
+            [[ -f "$dockerfile" ]] || continue
+            name="$(basename "$(dirname "$dockerfile")")"
+            python3 scripts/verification_mode.py run --name "Test the deployed service $name" -- \
+              python3 scripts/test-deployed.py "$name" --image "kbi-check/$name:latest" --all
+          done
+      - name: Upload image and deployed-service reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: image-reports
+          path: |
+            build/reports/image/
+            build/reports/deployed/
+            services/*/target/e2e-reports/
+          if-no-files-found: ignore

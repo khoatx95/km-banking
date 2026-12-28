@@ -1,1 +1,53 @@
 # km-banking
+
+Engineering knowledge, verification tooling and applications of KM Banking.
+
+No application exists yet.
+
+## Layout
+
+| Path | Content |
+|---|---|
+| [services/](services/README.md) | Applications, one directory each |
+| [knowledge/](knowledge/standards/README.md) | Principles, architecture, patterns, standards and decision records |
+| [config/](config/verification/README.md) | Rules and registries of the checks |
+| [scripts/](scripts/verify-local.py) | Checks and local delivery |
+| [deploy/local/](deploy/local/README.md) | Local Docker Compose stack and delivery |
+| [docs/prd/](docs/prd/README.md) | Product Requirements Documents and their [template](docs/prd/TEMPLATE.md) |
+
+Agents must follow the [coding workflow](AGENTS.md) and the
+[application instructions](services/AGENTS.md) when writing code.
+
+## Setup
+
+Install the Conventional Commits hook once per clone:
+
+```sh
+./scripts/install-hooks.sh
+```
+
+GitHub Actions runs every check on each pushed branch and each pull request to `main`; no check
+runs before a commit ([DEC-009](knowledge/decisions/DEC-009-local-verification-hooks.md)). To run
+checks by hand, see `python3 scripts/verify-local.py pre-commit --list PATH...`.
+
+The SonarQube job needs the `SONAR_HOST_URL` variable and the `SONAR_TOKEN` secret, and for
+SonarQube Cloud `SONAR_ORGANIZATION` and `SONAR_PROJECT_KEY`
+([guide](config/sonarqube/README.md)).
+
+## Knowledge
+
+- [Principles](knowledge/principles/01-fundamental-engineering-principles.md) and their
+  [verification](knowledge/principles/13-principle-verification.md)
+- [Architecture](knowledge/architecture/01-code-architecture.md) and its
+  [tests](knowledge/architecture/06-architecture-tests.md)
+- [Patterns](knowledge/patterns/11-software-factory-pattern-catalog.md) and their
+  [verification](knowledge/patterns/13-pattern-verification.md)
+- [Standards](knowledge/standards/README.md) and their
+  [verification](knowledge/standards/14-standards-verification.md)
+- [Integration tests](knowledge/standards/15-integration-tests.md) and
+  [security quality gates](knowledge/standards/16-security-gates.md)
+- [Decision records](knowledge/decisions/README.md)
+- [Verification follow-ups](knowledge/follow-ups/01-verification-follow-ups.md)
+
+When principles, patterns or standards compete in a concrete task, record the trade-off and ask
+the user for the related decision. Reuse existing decisions within their recorded scope.
