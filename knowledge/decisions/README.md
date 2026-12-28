@@ -49,6 +49,8 @@ schemas, contracts, or profiles within the same service.
 | [DEC-015](DEC-015-base-image-updates.md) Keeping digest-pinned base images up to date | PC-062 | Repository GitHub configuration and service Dockerfiles: deferred: no update tool; digests updated by hand | decided |
 | [DEC-016](DEC-016-onboarding-service-architecture.md) Onboarding service architecture | PAT-003, PAT-009, PAT-029, PAT-032, PAT-050, PC-009, PC-015 | Digital onboarding: own state machine, Kafka and REST, one `integration` service; learning providers and test data only | decided |
 | [DEC-017](DEC-017-onboarding-data-protection.md) Onboarding data protection and retention | STC-018, STC-019, STC-026, PC-022, PC-024, PC-046, PC-059, PAT-015 | Digital onboarding: authenticated Kafka, envelope encryption, 5-year records; local stack only | decided |
+| [DEC-018](DEC-018-architecture-documents-for-prds.md) Architecture documents for PRDs and their immutability after approval | none | One architecture document per PRD under `docs/architecture/` (`STD-DOC-10`), locked after approval like a PRD | decided |
+| [DEC-019](DEC-019-onboarding-platform-choices.md) Onboarding platform choices | PC-041, PC-042, PC-043, PC-065, STC-026, STC-047, STC-048, STC-064, PAT-030 | Digital onboarding: service identity, staff tokens, outbox relay, audit signatures, change of device, backup age | pending |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

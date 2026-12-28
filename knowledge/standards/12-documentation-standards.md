@@ -12,7 +12,7 @@ They address knowledge loss, outdated setup instructions, undocumented interface
 
 ## Where
 
-Apply them to repository guides, decision records, diagrams, API and event contracts, data dictionaries, runbooks, changelogs, and product requirements documents.
+Apply them to repository guides, decision records, diagrams, API and event contracts, data dictionaries, runbooks, changelogs, product requirements documents, and their architecture documents.
 
 ## When
 
@@ -35,6 +35,7 @@ make every convention mandatory for every service.
 | Runbook conventions | Document operational procedures |
 | Changelog conventions | Document software changes |
 | PRD conventions | Document product requirements, acceptance criteria, and contracts |
+| Architecture document conventions | Document how services meet the requirements of a PRD |
 
 ## Trade-offs
 

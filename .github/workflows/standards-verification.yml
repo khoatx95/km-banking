@@ -60,7 +60,9 @@ jobs:
         run: python3 scripts/verification_mode.py run --name "Check links, knowledge structure and decision records" -- python3 scripts/check-docs.py
       - name: Verify the Markdown PRD check
         run: python3 scripts/verification_mode.py run --name "Verify the Markdown PRD check" -- python3 scripts/test-prd.py
-      - name: Check Markdown PRDs (schema, policies, immutability, markdownlint, Vale, cspell, Lychee, Gherkin, Mermaid, Spectral)
+      - name: Verify the architecture document check
+        run: python3 scripts/verification_mode.py run --name "Verify the architecture document check" -- python3 scripts/test-sad.py
+      - name: Check Markdown PRDs and their architecture documents (schema, policies, immutability, markdownlint, Vale, cspell, Lychee, Gherkin, Mermaid, Spectral)
         env:
           EVENT: ${{ github.event_name }}
           BASE_BRANCH: ${{ github.base_ref }}
@@ -74,7 +76,10 @@ jobs:
           else
             export PRD_BASE_REF=HEAD~1
           fi
-          python3 scripts/verification_mode.py run --name "Check Markdown PRDs" -- python3 scripts/check-prd.py
+          status=0
+          python3 scripts/verification_mode.py run --name "Check Markdown PRDs" -- python3 scripts/check-prd.py || status=1
+          python3 scripts/verification_mode.py run --name "Check architecture documents" -- python3 scripts/check-sad.py || status=1
+          exit "$status"
       - name: C4 model self-test
         run: python3 scripts/verification_mode.py run --name "C4 model self-test" -- python3 scripts/test-c4.py
       - name: C4 model (Structurizr, DEC-013 K8)

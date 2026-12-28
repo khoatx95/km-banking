@@ -8,7 +8,7 @@ that it holds. Where no check can produce that evidence yet, the standard record
 a missing decision, a trigger such as the first database, or a manual review.
 
 The machine-readable [standards registry](../../config/standards/registry.json) holds
-one entry per row of the standards tables. Its IDs (`STD-CODE-01` to `STD-DOC-09`)
+one entry per row of the standards tables. Its IDs (`STD-CODE-01` to `STD-DOC-10`)
 follow the catalog the user supplied ("Spring Boot Backend Standards — Deterministic
 Enforcement Catalog"). Each entry records:
 
@@ -50,6 +50,7 @@ Checks added for the standards:
 |---|---|---|
 | `python3 scripts/check-docs.py` | ARCH-07, DOC-01, DOC-02 | Relative links and anchors resolve; knowledge documents have the eight sections; decision records have a valid status that matches the index |
 | `python3 scripts/check-prd.py` ([guide](../../config/prd/README.md)) | DOC-09 | Markdown PRD YAML frontmatter JSON Schema, Conftest governance/traceability/lifecycle/security policies, markdownlint-cli2, Vale, cspell, Lychee, Gherkin, Mermaid, and Spectral contracts |
+| `python3 scripts/check-sad.py` ([guide](../../config/sad/README.md)) | DOC-10 | Architecture document frontmatter, sections, coverage of every PRD requirement, lifecycle, immutability after approval, text, links and Mermaid ([DEC-018](../decisions/DEC-018-architecture-documents-for-prds.md)) |
 | `python3 scripts/check-commits.py` ([guide](../../config/commits/README.md)) | DEP-02 | Conventional Commits 1.0.0 subject lines for new commits |
 | `./scripts/check-policies.sh`: [standards.rego](../../config/conftest/policy/standards.rego) | CODE-02, CODE-06, TEST-01, TEST-09 | Error Prone and NullAway in every service build, `@NullMarked` production packages, `*Test` and `*IT` test classes |
 | `./scripts/check-policies.sh`: [config.rego](../../config/conftest/policy/config.rego) | DB-03 | No Hibernate or JPA schema changes in Spring configuration |
@@ -178,7 +179,7 @@ partial checks complete.
   capabilities, equivalent rules and expiring waivers.
 - Each new check's self-test shows that it fails on a violating fixture and passes on
   a clean one:
-  - `test-docs`, `test-prd` and `test-commits`;
+  - `test-docs`, `test-prd`, `test-sad` and `test-commits`;
   - `test-policies`, `test-null-safety` and `test-pmd`;
   - `test-semgrep` and `test-dependencies` for the security rules and thresholds.
 

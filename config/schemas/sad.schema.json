@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kbi.local/schemas/sad.schema.json",
+  "title": "Architecture document frontmatter",
+  "description": "Metadata declared in the YAML frontmatter of a software architecture document (docs/architecture/SAD-NNN-*.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "prd",
+    "status",
+    "owner",
+    "security_impact",
+    "data_classification"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^SAD-[0-9]{3,}$",
+      "description": "Stable architecture document identifier, for example SAD-001."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 140,
+      "description": "Short human-readable title matching the H1 heading."
+    },
+    "prd": {
+      "type": "string",
+      "pattern": "^PRD-[0-9]{3,}$",
+      "description": "The one PRD whose requirements this architecture meets."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "in-review",
+        "approved"
+      ],
+      "description": "Lifecycle status. Once committed as approved, the file is immutable (create a new superseding document instead)."
+    },
+    "owner": {
+      "type": "string",
+      "minLength": 2,
+      "pattern": "^@?[a-zA-Z0-9][a-zA-Z0-9._/@ -]*$",
+      "description": "Single accountable owner or team."
+    },
+    "reviewers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 2
+      },
+      "uniqueItems": true,
+      "description": "Designated reviewers (required for in-review and approved documents)."
+    },
+    "approvers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 2
+      },
+      "uniqueItems": true,
+      "description": "Approvers who signed off (required for approved documents)."
+    },
+    "approved_at": {
+      "type": "string",
+      "format": "date",
+      "description": "ISO 8601 date (YYYY-MM-DD) when the document was approved."
+    },
+    "security_impact": {
+      "type": "boolean",
+      "description": "Same value as in the PRD."
+    },
+    "data_classification": {
+      "type": "string",
+      "enum": [
+        "public",
+        "internal",
+        "confidential",
+        "restricted"
+      ],
+      "description": "Same value as in the PRD."
+    },
+    "related_decisions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^DEC-[0-9]{3,}$"
+      },
+      "uniqueItems": true,
+      "description": "Decision records that this architecture applies or waits for."
+    },
+    "supersedes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^SAD-[0-9]{3,}$"
+      },
+      "uniqueItems": true,
+      "description": "Approved architecture documents that this one replaces."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]*$"
+      },
+      "uniqueItems": true,
+      "description": "Free-form lowercase tags."
+    }
+  }
+}

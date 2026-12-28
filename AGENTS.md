@@ -69,6 +69,12 @@ code in this repository, including tests, scripts, and build configuration.
    (`scripts/test-pattern-registry.py`, `scripts/test-architecture.py`,
    `scripts/test-policies.py`, `scripts/test-semgrep.py`, ...), and update the
    [pattern registry](config/patterns/registry.json) in the same change.
+   For changes to a PRD or an architecture document under `docs/`, run
+   `python3 scripts/check-prd.py` and `python3 scripts/check-sad.py`. Never edit, rename or
+   delete one whose status is `approved`: write a new document with `supersedes`
+   ([DEC-014](knowledge/decisions/DEC-014-prd-immutability-and-decision-renumbering.md),
+   [DEC-018](knowledge/decisions/DEC-018-architecture-documents-for-prds.md)). Changes to these
+   checks require `python3 scripts/test-prd.py` and `python3 scripts/test-sad.py`.
    For changes to Markdown documentation, run `python3 scripts/check-docs.py`
    (links, knowledge structure, decision records). Commit subjects follow
    [Conventional Commits](config/commits/README.md).

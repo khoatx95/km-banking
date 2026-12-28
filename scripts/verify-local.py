@@ -78,6 +78,7 @@ SERVICES = ("services/*", "config/maven/*", "config/tools/*", "scripts/tools.py"
 FAST = (
     Check("docs", ("python3", "scripts/check-docs.py"), ALWAYS),
     Check("prd", ("python3", "scripts/check-prd.py"), ALWAYS),
+    Check("architecture documents", ("python3", "scripts/check-sad.py"), ALWAYS),
     Check("C4 model", ("python3", "scripts/check-c4.py"),
           ("knowledge/architecture/c4/*", "services/*/pom.xml", "scripts/check-c4.py", "config/tools/tools.json"),
           docker=True),
@@ -106,6 +107,9 @@ FAST = (
     self_test("test-docs.py", "scripts/check-docs.py", "scripts/decision_records.py"),
     self_test("test-prd.py", "scripts/check-prd.py", "config/prd/*", "config/schemas/prd.schema.json",
               "config/conftest/policy/prd.rego", "config/conftest/policy/prd_test.rego", "tools/prd/*"),
+    self_test("test-sad.py", "scripts/check-sad.py", "scripts/check-prd.py", "config/sad/*", "config/prd/*",
+              "config/schemas/sad.schema.json", "config/conftest/policy/sad.rego", "config/conftest/policy/sad_test.rego",
+              "docs/architecture/TEMPLATE.md", "docs/prd/TEMPLATE.md", "tools/prd/*"),
     self_test("test-c4.py", "scripts/check-c4.py", "knowledge/architecture/c4/*"),
     self_test("test-slo.py", "scripts/check-slo.py", "services/*/slo*.yaml"),
     self_test("test-principles.py", "scripts/check-principles.py", "config/principles/*"),

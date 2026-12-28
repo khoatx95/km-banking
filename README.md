@@ -14,6 +14,7 @@ No application exists yet.
 | [scripts/](scripts/verify-local.py) | Checks and local delivery |
 | [deploy/local/](deploy/local/README.md) | Local Docker Compose stack and delivery |
 | [docs/prd/](docs/prd/README.md) | Product Requirements Documents and their [template](docs/prd/TEMPLATE.md) |
+| [docs/architecture/](docs/architecture/README.md) | Architecture documents of the PRDs, locked after approval like the PRDs |
 
 Agents must follow the [coding workflow](AGENTS.md) and the
 [application instructions](services/AGENTS.md) when writing code.

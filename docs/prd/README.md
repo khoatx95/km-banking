@@ -12,6 +12,8 @@ or `services/<name>/prd/PRD-NNN-short-slug.md`.
 | [PRD-002](PRD-002-integration-adapters.md) Integration Adapters | National ID, eKYC vendor, watchlists, telco, core banking, e-signature, push and email | approved |
 | [PRD-003](PRD-003-data-platform.md) Onboarding Data Platform | PostgreSQL, Kafka, encrypted object store and the audit log | approved |
 
+The architecture that meets each PRD is in [docs/architecture](../architecture/README.md).
+
 ## Authoring workflow
 
 1. Copy [TEMPLATE.md](TEMPLATE.md) to `docs/prd/PRD-NNN-short-slug.md`.

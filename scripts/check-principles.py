@@ -213,6 +213,10 @@ def rule_exists(repo, tool, rule):
         return rule in markers and markers[rule] in validator
     if tool == "prd-immutability":
         return rule == "approved-immutable" and "def immutability_errors" in read("scripts/check-prd.py")
+    if tool == "sad-immutability":
+        # Approved architecture documents, locked by the gate of the PRDs (DEC-018).
+        return (rule == "approved-immutable" and "def immutability_errors" in read("scripts/check-prd.py")
+                and "prd.immutability_errors(root, base_ref, base_dir, SAD_KIND)" in read("scripts/check-sad.py"))
     return None  # unknown tool
 
 

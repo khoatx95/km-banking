@@ -3605,6 +3605,80 @@
         }
       ],
       "manualReview": "Whether a PRD's product strategy, scope boundaries, business trade-offs, and edge cases are complete and accurate."
+    },
+    {
+      "id": "STD-DOC-10",
+      "standard": "Architecture document conventions",
+      "source": {
+        "document": "knowledge/standards/12-documentation-standards.md",
+        "row": "Architecture document conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Required frontmatter schema and sections, coverage of every PRD requirement, valid links and diagrams, and no change after approval",
+      "candidateTools": [
+        "check-jsonschema",
+        "Conftest",
+        "markdownlint-cli2",
+        "Vale",
+        "cspell",
+        "Lychee",
+        "mermaid"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "jsonschema",
+          "rule": "sad.schema.json",
+          "gate": true,
+          "check": "scripts/check-sad.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "sad.rego",
+          "gate": true,
+          "check": "scripts/check-sad.py"
+        },
+        {
+          "tool": "sad-immutability",
+          "rule": "approved-immutable",
+          "gate": true,
+          "check": "scripts/check-sad.py"
+        },
+        {
+          "tool": "markdownlint-cli2",
+          "rule": "prd-formatting",
+          "gate": true,
+          "check": "scripts/check-sad.py"
+        },
+        {
+          "tool": "vale",
+          "rule": "PRD",
+          "gate": true,
+          "check": "scripts/check-sad.py"
+        },
+        {
+          "tool": "cspell",
+          "rule": "prd-spelling",
+          "gate": true,
+          "check": "scripts/check-sad.py"
+        },
+        {
+          "tool": "lychee",
+          "rule": "links-and-anchors",
+          "gate": true,
+          "check": "scripts/check-sad.py"
+        },
+        {
+          "tool": "prd-blocks",
+          "rule": "mermaid",
+          "gate": true,
+          "check": "scripts/check-sad.py"
+        }
+      ],
+      "manualReview": "Whether the architecture is sound and really meets each requirement that its coverage table names."
     }
   ]
 }

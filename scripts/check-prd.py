@@ -27,8 +27,12 @@ Usage:
     python3 scripts/check-prd.py [--root DIR] [--base-ref REF] [--online] [FILE...]
 
 Exit codes: 0 valid, 1 verification findings, 2 missing tool or usage error.
+
+scripts/check-sad.py reuses the immutability gate and the text checks of this module for
+architecture documents.
 """
 from collections import Counter
+from dataclasses import dataclass
 import hashlib
 import json
 import os
@@ -37,6 +41,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decision_records  # noqa: E402
@@ -99,6 +104,19 @@ def discover_prds(root):
     return sorted(dict.fromkeys(p.resolve() for p in found))
 
 
+@dataclass(frozen=True)
+class DocumentKind:
+    """A document type whose files are immutable once their status is `approved`."""
+    label: str  # name in messages
+    is_document: Callable  # repository-relative POSIX path -> bool
+    discover: Callable  # repository root -> paths
+    amendments: str  # repository-relative list of approved transitions
+    block: str  # fenced block that repeats a transition in its decided record
+
+
+PRD_KIND = DocumentKind("PRD", is_real_prd_relpath, discover_prds, "config/prd/amendments.json", "prd-amendment")
+
+
 def strip_frontmatter(text):
     return FRONTMATTER.sub("", text, count=1)
 
@@ -112,12 +130,22 @@ def frontmatter_status(raw_bytes):
     match = FRONTMATTER.match(text)
     if not match:
         return None
-    status_match = re.search(r"^status:\s*[\"']?([a-z-]+)[\"']?\s*$", match.group(1), re.M)
+    status_match = re.search(r"^status:\s*[\"']?([a-z-]+)[\"']?\s*(?:#.*)?$", match.group(1), re.M)
     return status_match.group(1) if status_match else None
 
 
 def strip_fences(text):
     return FENCE.sub("", text)
+
+
+def prose_only(text):
+    """`text` with blank lines for frontmatter and fences, so that line numbers stay the same.
+
+    Vale 3.32.0 reports nothing after a fence in some documents that contain both.
+    """
+    def blank(match):
+        return "\n" * match.group(0).count("\n")
+    return FENCE.sub(blank, FRONTMATTER.sub(blank, text, count=1))
 
 
 def split_sections(body_no_fences):
@@ -252,43 +280,43 @@ def build_prd_fact(path, root, frontmatter, openapi_summary):
     }
 
 
-def load_amendments(root):
-    """Load and verify config/prd/amendments.json entries against their decided records."""
-    path = root / "config/prd/amendments.json"
+def load_amendments(root, kind=PRD_KIND):
+    """Load and verify the amendment entries of `kind` against their decided records."""
+    path = root / kind.amendments
     if not path.is_file():
         return {}
     try:
         entries = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as error:
-        raise ValueError(f"config/prd/amendments.json is not valid JSON: {error}") from None
+        raise ValueError(f"{kind.amendments} is not valid JSON: {error}") from None
     if not isinstance(entries, list):
-        raise ValueError("config/prd/amendments.json must be a JSON array")
+        raise ValueError(f"{kind.amendments} must be a JSON array")
     approved = {}
     for index, entry in enumerate(entries):
-        label = f"config/prd/amendments.json[{index}]"
+        label = f"{kind.amendments}[{index}]"
         if not isinstance(entry, dict) or set(entry) != AMENDMENT_FIELDS:
             raise ValueError(f"{label}: expected keys {sorted(AMENDMENT_FIELDS)}")
         doc = entry["document"]
         base_sha = entry["baseSha256"]
         new_sha = entry["sha256"]
-        if not isinstance(doc, str) or not is_real_prd_relpath(doc):
-            raise ValueError(f"{label}: document must name a real PRD path")
+        if not isinstance(doc, str) or not kind.is_document(doc):
+            raise ValueError(f"{label}: document must name a real {kind.label} path")
         if not isinstance(base_sha, str) or not SHA256.fullmatch(base_sha):
             raise ValueError(f"{label}: baseSha256 must be a 64-character lowercase SHA-256 hex digest")
         if new_sha is not None and (not isinstance(new_sha, str) or not SHA256.fullmatch(new_sha)):
             raise ValueError(f"{label}: sha256 must be null or a 64-character lowercase SHA-256 hex digest")
-        decision_records.require_scope(root, entry, "prd-amendment", label)
+        decision_records.require_scope(root, entry, kind.block, label)
         approved[(doc, base_sha, new_sha)] = entry["decision"]
     return approved
 
 
-def base_prd_bytes(root, base_ref, base_dir):
-    """Return {rel_posix: bytes} of real PRDs in the base tree (PRD_BASE_DIR or Git ref)."""
+def base_document_bytes(root, base_ref, base_dir, kind=PRD_KIND):
+    """Return {rel_posix: bytes} of the documents of `kind` in the base tree (PRD_BASE_DIR or Git ref)."""
     if base_dir:
         source = Path(base_dir).resolve()
         if not source.is_dir():
             raise ValueError(f"PRD_BASE_DIR is not a directory: {base_dir}")
-        return {display_path(p, source): p.read_bytes() for p in discover_prds(source)}
+        return {display_path(p, source): p.read_bytes() for p in kind.discover(source)}
 
     # Check if root is inside a Git repository and base_ref exists.
     if not (root / ".git").exists():
@@ -306,7 +334,7 @@ def base_prd_bytes(root, base_ref, base_dir):
                         capture_output=True)
     if ls.returncode != 0:
         raise ValueError(f"git ls-tree failed for {ref}: {ls.stderr.decode('utf-8', 'replace').strip()}")
-    paths = [p.decode("utf-8") for p in ls.stdout.split(b"\0") if p and is_real_prd_relpath(p.decode("utf-8"))]
+    paths = [p.decode("utf-8") for p in ls.stdout.split(b"\0") if p and kind.is_document(p.decode("utf-8"))]
     result = {}
     for rel in paths:
         show = subprocess.run(["git", "-C", str(root), "show", f"{ref}:{rel}"], capture_output=True)
@@ -316,36 +344,26 @@ def base_prd_bytes(root, base_ref, base_dir):
     return result
 
 
-def immutability_errors(root, base_ref, base_dir):
-    """Forbid modifying or deleting any PRD whose base version had `status: approved`."""
-    amendments = load_amendments(root)
-    base_prds = base_prd_bytes(root, base_ref, base_dir)
+def immutability_errors(root, base_ref, base_dir, kind=PRD_KIND):
+    """Forbid modifying or deleting any document of `kind` whose base version had `status: approved`."""
+    amendments = load_amendments(root, kind)
+    advice = (f"create a new superseding {kind.label} (with supersedes: [<id>]) instead, or record a hash-bound "
+              f"{kind.block} in {kind.amendments} backed by a decided record")
     errors = []
-    for rel, base_bytes in sorted(base_prds.items()):
+    for rel, base_bytes in sorted(base_document_bytes(root, base_ref, base_dir, kind).items()):
         if frontmatter_status(base_bytes) != "approved":
             continue
         base_sha = hashlib.sha256(base_bytes).hexdigest()
         current_path = root / rel
         if not current_path.is_file():
-            if (rel, base_sha, None) in amendments:
-                continue
-            errors.append(
-                f"{rel}: approved PRD is immutable and cannot be deleted or renamed; create a new superseding PRD "
-                "(with supersedes: [<id>]) instead, or record a hash-bound prd-amendment in config/prd/amendments.json "
-                "backed by a decided record"
-            )
+            if (rel, base_sha, None) not in amendments:
+                errors.append(f"{rel}: approved {kind.label} is immutable and cannot be deleted or renamed; {advice}")
             continue
         current_bytes = current_path.read_bytes()
         if current_bytes == base_bytes:
             continue
-        current_sha = hashlib.sha256(current_bytes).hexdigest()
-        if (rel, base_sha, current_sha) in amendments:
-            continue
-        errors.append(
-            f"{rel}: approved PRD is immutable and cannot be modified; create a new superseding PRD "
-            "(with supersedes: [<id>]) instead, or record a hash-bound prd-amendment in config/prd/amendments.json "
-            "backed by a decided record"
-        )
+        if (rel, base_sha, hashlib.sha256(current_bytes).hexdigest()) not in amendments:
+            errors.append(f"{rel}: approved {kind.label} is immutable and cannot be modified; {advice}")
     return errors
 
 
@@ -355,6 +373,60 @@ def run_node_validator(tools, root, files):
     if result.returncode != 0:
         raise RuntimeError(f"prd-validate failed (exit {result.returncode}): {result.stderr.strip() or result.stdout.strip()}")
     return json.loads(result.stdout)["files"]
+
+
+def text_errors(files, root, tools, online):
+    """Formatting, prose, spelling and link findings of Markdown `files`."""
+    errors = []
+    # Markdown formatting (markdownlint-cli2).
+    rel_files = [display_path(f, root) for f in files]
+    md_res = subprocess.run(
+        [tools["markdownlint-cli2"], "--config", str(REPO / "config/prd/.markdownlint-cli2.jsonc"), *rel_files],
+        cwd=root, capture_output=True, text=True,
+    )
+    if md_res.returncode != 0:
+        out = (md_res.stderr + "\n" + md_res.stdout).strip()
+        errors.append(f"markdownlint-cli2 violations:\n{out}")
+
+    # Prose ambiguity, RFC 2119 modals & glossary (Vale).
+    with tempfile.TemporaryDirectory(prefix="kbi-prose-") as tmpdir:
+        copies = {}
+        for index, file in enumerate(files):
+            copy = Path(tmpdir) / f"{index}.md"
+            copy.write_text(prose_only(file.read_text(encoding="utf-8")), encoding="utf-8")
+            copies[str(copy)] = display_path(file, root)
+        vale_res = subprocess.run([tools["vale"], "--config", str(REPO / "config/prd/.vale.ini"), "--no-global",
+                                   "--output=line", *copies], capture_output=True, text=True)
+    if vale_res.returncode != 0:
+        out = (vale_res.stdout + vale_res.stderr).strip()
+        for copy, rel in copies.items():
+            out = out.replace(copy, rel)
+        errors.append(f"Vale prose violations:\n{out}")
+
+    # Spellchecking (cspell).
+    cspell_res = subprocess.run(
+        [tools["cspell"], "lint", "--config", str(REPO / "config/prd/cspell.json"),
+         "--root", str(root), "--no-progress", "--no-summary", *rel_files],
+        cwd=root, capture_output=True, text=True,
+    )
+    if cspell_res.returncode != 0:
+        out = (cspell_res.stdout + cspell_res.stderr).strip()
+        for file in files:
+            out = out.replace(str(file), display_path(file, root))
+        errors.append(f"cspell spelling violations:\n{out}")
+
+    # Link and anchor integrity (Lychee).
+    lychee_cmd = [tools["lychee"], "--config", str(REPO / "config/prd/lychee.toml"), "--root-dir", str(root)]
+    if online:
+        lychee_cmd.append("--offline=false")
+    lychee_cmd.extend(str(f) for f in files)
+    lychee_res = subprocess.run(lychee_cmd, capture_output=True, text=True)
+    if lychee_res.returncode != 0:
+        out = (lychee_res.stdout + lychee_res.stderr).strip()
+        for file in files:
+            out = out.replace(str(file), display_path(file, root))
+        errors.append(f"Lychee link violations:\n{out}")
+    return errors
 
 
 def check_batch(files, root, tools, online):
@@ -421,51 +493,8 @@ def check_batch(files, root, tools, online):
                 else:
                     errors.append(f"Conftest policy failed:\n{(policy_res.stdout + policy_res.stderr).strip()}")
 
-        # 3. Markdown formatting (markdownlint-cli2).
-        rel_files = [display_path(f, root) for f in files]
-        md_res = subprocess.run(
-            [tools["markdownlint-cli2"], "--config", str(REPO / "config/prd/.markdownlint-cli2.jsonc"), *rel_files],
-            cwd=root, capture_output=True, text=True,
-        )
-        if md_res.returncode != 0:
-            out = (md_res.stderr + "\n" + md_res.stdout).strip()
-            errors.append(f"markdownlint-cli2 violations:\n{out}")
-
-        # 4. Prose ambiguity, RFC 2119 modals & glossary (Vale).
-        vale_res = subprocess.run(
-            [tools["vale"], "--config", str(REPO / "config/prd/.vale.ini"), "--no-global", "--output=line",
-             *[str(f) for f in files]],
-            capture_output=True, text=True,
-        )
-        if vale_res.returncode != 0:
-            out = (vale_res.stdout + vale_res.stderr).strip()
-            for file in files:
-                out = out.replace(str(file), display_path(file, root))
-            errors.append(f"Vale prose violations:\n{out}")
-
-        # 5. Spellchecking (cspell).
-        cspell_res = subprocess.run(
-            [tools["cspell"], "lint", "--config", str(REPO / "config/prd/cspell.json"),
-             "--root", str(root), "--no-progress", "--no-summary", *rel_files],
-            cwd=root, capture_output=True, text=True,
-        )
-        if cspell_res.returncode != 0:
-            out = (cspell_res.stdout + cspell_res.stderr).strip()
-            for file in files:
-                out = out.replace(str(file), display_path(file, root))
-            errors.append(f"cspell spelling violations:\n{out}")
-
-        # 6. Link and anchor integrity (Lychee).
-        lychee_cmd = [tools["lychee"], "--config", str(REPO / "config/prd/lychee.toml"), "--root-dir", str(root)]
-        if online:
-            lychee_cmd.append("--offline=false")
-        lychee_cmd.extend(str(f) for f in files)
-        lychee_res = subprocess.run(lychee_cmd, capture_output=True, text=True)
-        if lychee_res.returncode != 0:
-            out = (lychee_res.stdout + lychee_res.stderr).strip()
-            for file in files:
-                out = out.replace(str(file), display_path(file, root))
-            errors.append(f"Lychee link violations:\n{out}")
+        # 3-6. Markdown formatting, prose, spelling and links.
+        errors.extend(text_errors(files, root, tools, online))
 
         # 7. Linked and embedded OpenAPI/AsyncAPI contracts (Spectral).
         spectral_targets = []
@@ -500,7 +529,7 @@ def check_batch(files, root, tools, online):
     return errors
 
 
-def parse_args(argv):
+def parse_args(argv, usage=__doc__):
     root = REPO
     base_ref = os.environ.get("PRD_BASE_REF") or None
     base_dir = os.environ.get("PRD_BASE_DIR") or None
@@ -523,7 +552,7 @@ def parse_args(argv):
             online = True
             index += 1
         elif arg in ("-h", "--help"):
-            print(__doc__)
+            print(usage)
             sys.exit(0)
         elif arg.startswith("-"):
             raise ValueError(f"Unknown option: {arg}")
