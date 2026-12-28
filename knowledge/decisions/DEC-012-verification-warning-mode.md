@@ -22,7 +22,9 @@ registries describe it, and when the exception ends.
   2026-12-23: a run with a warning is not reused (see
   [the second amendment](#amendment-2026-12-23-no-reuse-of-a-warning-run)). Amended 2026-12-24: the
   switch is back at `"block"`, which ends the exception (see
-  [the third amendment](#amendment-2026-12-24-back-to-block-mode))
+  [the third amendment](#amendment-2026-12-24-back-to-block-mode)). Amended 2026-12-28: the commit
+  check's baseline is `58f6866` (see
+  [the fourth amendment](#amendment-2026-12-28-new-commit-baseline))
 
 ## Why
 
@@ -137,6 +139,18 @@ and the delivery. Known failures that warned until now, and fail from this chang
 job has no connection (`SONAR_TOKEN`, `SONAR_HOST_URL`; SonarCloud also refuses the private project),
 and a check that cannot run, such as a Docker check on a full disk, is a failure again. Fixing these is
 separate work.
+
+### Amendment (2026-12-28): new commit baseline
+
+On 2026-12-28 the user asked to "change the commit check's baseline to 58f6866 and record that as your
+decision, so the failing workflow can pass". The CI job `commits` failed with
+`ERROR: baseline commit 120fd89… is not in the repository; fetch the full history`: the current history
+starts at a new root commit, so the baseline set by the third amendment no longer exists.
+
+`baseline` in [conventional-commits.json](../../config/commits/conventional-commits.json) now names that
+root commit, `58f6866` ("Initial commit"). This replaces only the baseline of the third amendment; block
+mode stands. The root commit is the only one skipped: every later commit is still checked, and no rule
+or commit type changes. If the history is rewritten again, the baseline needs a new decision.
 
 ## Trade-offs
 
