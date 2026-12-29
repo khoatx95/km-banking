@@ -137,6 +137,10 @@ IDENTITY_DEAD_LETTERS = ["identity." + topic.replace(".", "-", 1) + ".dlt" for t
 SCREENING_CONSUMED = ["onboarding.screening-requested.v1", "onboarding.status-changed.v1",
                       "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
 SCREENING_DEAD_LETTERS = ["screening." + topic.replace(".", "-", 1) + ".dlt" for topic in SCREENING_CONSUMED]
+# The events ekyc consumes (SAD-001 Contracts): the command and status of onboarding.
+EKYC_CONSUMED = ["onboarding.ekyc-requested.v1", "onboarding.status-changed.v1",
+                 "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
+EKYC_DEAD_LETTERS = ["ekyc." + topic.replace(".", "-", 1) + ".dlt" for topic in EKYC_CONSUMED]
 # The events document consumes (SAD-001 Contracts) and its dead letters.
 DOCUMENT_CONSUMED = ["onboarding.signing-requested.v1", "onboarding.terms-void-requested.v1",
                      "integration.e-signature-completed.v1", "onboarding.status-changed.v1",
@@ -289,6 +293,49 @@ SERVICES = {
                        "read_topics": ["screening.audit-recorded.v1"], "groups": ["e2e"]}],
             "checks": [{"name": "the approved blocklist was stored",
                         "sql": "select exists (select 1 from blocklist_import where approved_by is not null)"}],
+        },
+    },
+    "ekyc": {
+        "image": "EKYC_IMAGE",
+        "secrets": {name: "password" for name in (
+            "EKYC_DB_PASSWORD", "EKYC_DB_RUNTIME_PASSWORD", "EKYC_DB_RELAY_PASSWORD",
+            "EKYC_KAFKA_PASSWORD", "EKYC_CLIENT_SECRET")},
+        "settings": {},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "health": "https://127.0.0.1:18208/actuator/health/readiness",
+        "smoke": ["https://127.0.0.1:18208/actuator/health/liveness"],
+        "database": {"container": "ekyc-db", "name": "ekyc", "owner": "ekyc",
+                     "ownerSecret": "EKYC_DB_PASSWORD", "runtime": "ekyc_app",
+                     "runtimeSecret": "EKYC_DB_RUNTIME_PASSWORD", "relay": "ekyc_relay",
+                     "roles": {"ekyc_relay": {"secret": "EKYC_DB_RELAY_PASSWORD", "replication": True}},
+                     "backups": "ekyc-db-backups", "network": "ekyc-data"},
+        # An onboarding service: a backup never outlives this (PRD-003 FR-025, DEC-019 Q6).
+        "expireAfterDays": 35,
+        "platform": {
+            "kafka": {"user": "ekyc", "secret": "EKYC_KAFKA_PASSWORD",
+                      "write_prefixes": ["ekyc."],
+                      "read_topics": EKYC_CONSUMED + EKYC_DEAD_LETTERS, "groups": ["ekyc"],
+                      "topics": [(name, 3) for name in [
+                          "ekyc.check-completed.v1",
+                          "ekyc.audit-recorded.v1", "ekyc.audit-checkpointed.v1",
+                          "ekyc.heartbeat.ekyc", *EKYC_DEAD_LETTERS]]},
+            # Its calls to application, document and integration: one token for each of them.
+            "keycloak": {"realm": "kbi", "client": "ekyc", "secret": "EKYC_CLIENT_SECRET",
+                         "audiences": ["application", "document", "integration"]},
+            "connector": True,
+        },
+        "test": {
+            "port": "28208",
+            "scheme": "https",
+            # The callers carry the client names that the operations allow.
+            "identity": {"container": "keycloak", "realm": "kbi", "audience": "ekyc",
+                         "clients": {"risk": [], "review": [], "e2e-operator": ["operator"]},
+                         "fuzzers": ["risk", "e2e-operator"]},
+            # A second identity of the test stack only: it reads what the outbox relay publishes.
+            "kafka": [{"user": "e2e", "secret": "EKYC_E2E_KAFKA_PASSWORD", "write_prefixes": [],
+                       "read_topics": ["ekyc.audit-recorded.v1"], "groups": ["e2e"]}],
+            "checks": [{"name": "the policy was registered",
+                        "sql": "select exists (select 1 from policy_version)"}],
         },
     },
     "document": {

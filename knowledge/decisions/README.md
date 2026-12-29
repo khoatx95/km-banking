@@ -61,6 +61,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-027](DEC-027-identity-choices.md) Implementation choices of the identity service | PAT-016, PAT-021 | Codes, device binding, passkeys, step tokens, calls, records and what is not built | decided |
 | [DEC-028](DEC-028-screening-choices.md) Implementation choices of the screening service | PAT-016, PAT-021 | What counts as a match, the two-person blocklist, the policy file, missing results, limits and records | decided |
 | [DEC-029](DEC-029-document-choices.md) Implementation choices of the document service | PAT-016, PAT-019, PAT-021 | Object store, file encryption, read grants, terms and signing, limits and records | decided |
+| [DEC-030](DEC-030-ekyc-choices.md) Implementation choices of the eKYC service | PAT-016, PAT-021 | Verdicts and the capture limit, age, the chip file, calls, thresholds, records and what is not built | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

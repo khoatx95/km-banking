@@ -1,0 +1,99 @@
+# The eKYC check of applicants (PRD-001 FR-023 to FR-025, FR-040, SAD-001). Secrets and addresses
+# come from the environment.
+spring:
+  application:
+    name: ekyc
+  # No operation takes a file. A multipart request is then not parsed at all.
+  servlet:
+    multipart:
+      enabled: false
+  threads:
+    virtual:
+      enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  jackson:
+    deserialization:
+      # A value that the service does not know is refused, not silently dropped.
+      fail-on-unknown-properties: true
+  datasource:
+    url: ${EKYC_DB_URL:jdbc:postgresql://localhost:5432/ekyc}
+    username: ${EKYC_DB_RUNTIME_USERNAME:ekyc_app}
+    password: ${EKYC_DB_RUNTIME_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+      # No statement of the service waits for ever: not for a lock, and not in total.
+      connection-init-sql: set lock_timeout = '5s'; set statement_timeout = '10s'
+  flyway:
+    url: ${spring.datasource.url}
+    user: ${EKYC_DB_USERNAME:ekyc}
+    password: ${EKYC_DB_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${EKYC_KAFKA_SERVERS:localhost:9092}
+    consumer:
+      group-id: ekyc
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      # One command moves images through several providers, so few are taken at once.
+      max-poll-records: 2
+    listener:
+      ack-mode: record
+    producer:
+      acks: all
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  shutdown: graceful
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  tracing:
+    sampling:
+      probability: 1.0
+  # Names and buckets the SLO rules read (slo.yaml).
+  opentelemetry:
+    resource-attributes:
+      service.namespace: kbi
+  otlp:
+    metrics:
+      export:
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 500ms
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+ekyc:
+  callers:
+    checks: risk,review
+  security:
+    issuer: ${EKYC_TOKEN_ISSUER:https://localhost:18443/realms/kbi}
+    jwk-set-uri: ${EKYC_TOKEN_KEYS_URI:https://localhost:18443/realms/kbi/protocol/openid-connect/certs}
+  services:
+    token-uri: ${EKYC_TOKEN_URL:https://localhost:18443/realms/kbi/protocol/openid-connect/token}
+    client-id: ekyc
+    client-secret: ${EKYC_CLIENT_SECRET:}
+    application: ${EKYC_APPLICATION_URL:https://localhost:18202}
+    document: ${EKYC_DOCUMENT_URL:https://localhost:18207}
+    integration: ${EKYC_INTEGRATION_URL:https://localhost:18203}
+  # Approved thresholds; another file is another version (SAD-001 Versioned policies).
+  policy: ${EKYC_POLICY:classpath:policy/ekyc-policy.yaml}
