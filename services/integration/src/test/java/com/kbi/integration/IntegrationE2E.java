@@ -166,7 +166,8 @@ class IntegrationE2E {
         .body("{}")
         .post("/v1/callbacks/e-signature")
         .then()
-        .statusCode(400);
+        // Unsigned, so it gets neither past the CSRF check nor to the signature.
+        .statusCode(401);
     as(token("SCREENING")).post("/v1/dead-letter-replays").then().statusCode(403);
     as(token("OPERATOR")).post("/v1/dead-letter-replays").then().statusCode(202);
   }
