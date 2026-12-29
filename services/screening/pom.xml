@@ -14,7 +14,7 @@
   <groupId>com.kbi</groupId>
   <artifactId>screening</artifactId>
   <version>0.1.0</version>
-  <description>Phone verification, devices, passkeys and step tokens (PRD-001, SAD-001)</description>
+  <description>Watchlist, blocklist and duplicate checks of an applicant (PRD-001, SAD-001)</description>
 
   <properties>
     <java.version>21</java.version>
