@@ -19,7 +19,7 @@ import java.util.UUID;
  * the other open applications. Runs within the transaction of the result.
  */
 public class Matching {
-  private static final String BLOCKLIST = "blocklist";
+  private static final String BLOCKLIST_NAME = "blocklist";
   private static final String CORE_BANKING = "core-banking";
   private static final String APPLICATIONS = "open-applications";
   private static final String WATCHLIST_DATA = "watchlist-data";
@@ -56,9 +56,9 @@ public class Matching {
         .forEach(matches::add);
     Optional<BlocklistImport> inForce = blocklist.inForce();
     String version = inForce.map(list -> Long.toString(list.version())).orElse("none");
-    lists.add(new ListVersion(BLOCKLIST, version));
+    lists.add(new ListVersion(BLOCKLIST_NAME, version));
     if (inForce.isPresent() && blocklist.holds(inForce.get().importId(), hash)) {
-      matches.add(exact(MatchSource.BLOCKLIST, BLOCKLIST, version, "blocklisted"));
+      matches.add(exact(MatchSource.BLOCKLIST_NAME, BLOCKLIST_NAME, version, "blocklisted"));
     }
     if (found.customer()) {
       matches.add(exact(MatchSource.EXISTING_CUSTOMER, CORE_BANKING, LIVE, "customer"));
