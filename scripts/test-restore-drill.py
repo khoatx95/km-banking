@@ -12,6 +12,10 @@ Keychain replaced by a fake.
   reason; writes to the live database repeat the drill, at most 3 times.
 - The report: recovery point (backup age) and recovery time (restore duration) and an unsafe
   backup name refused before anything runs.
+- A backup older than the service keeps them fails (PRD-003 AC-017).
+- The check of the restored log: its own scratch database, restored, checked by the service's class
+  through compose run with the signature copies read-only, then dropped, also after a failure; a
+  difference, a check that did not run and a missing image fail the drill.
 """
 from datetime import datetime, timezone
 import importlib.util
@@ -193,6 +197,85 @@ try:
             raise AssertionError("a missing password is refused")
         except drill.DrillError as error:
             expect("DEMO_DB_PASSWORD" in str(error), str(error))
+    # Backups that expire, and the service's own check of the restored log (AC-017).
+    config = {"database": DEMO, "image": "DEMO_IMAGE", "secrets": {name: "password" for name in SECRETS},
+              "settings": {}, "expireAfterDays": 35,
+              "restoreCheck": {"main": "com.kbi.demo.Check", "urlVariable": "DEMO_DB_URL",
+                               "url": "jdbc:postgresql://demo-db:5432/{database}",
+                               "environment": {"DEMO_SIGNATURE_DIRECTORY": "/backups/files"}}}
+    IMAGE = "localhost:5005/kbi/demo@sha256:" + "a" * 64
+
+    class ChainShell(FakeShell):
+        def __init__(self, check_output, check_status=0, image=IMAGE):
+            super().__init__(output())
+            self.check_output, self.check_status, self.image = check_output, check_status, image
+
+        def run(self, command, env=None, input=None, check=True):
+            if command[:2] == ["docker", "compose"]:
+                self.commands.append(list(command))
+                self.envs.append(dict(env or {}))
+                return subprocess.CompletedProcess(command, self.check_status, self.check_output, "boom")
+            if "_restore_chain" in command[-1]:
+                self.commands.append(list(command))
+                self.envs.append(dict(env or {}))
+                return subprocess.CompletedProcess(command, 0, "", "")
+            return super().run(command, env, input, check)
+
+        def state(self, service):
+            return {"current": self.image} if self.image else {}
+
+    def checked(sh, image=None, when=NOW):
+        with patch.dict(drill.deliver.SERVICES, {"demo": config}, clear=True), \
+                patch.object(drill, "REPORTS", REPORTS), patch.dict("os.environ", {}, clear=False):
+            for name in SECRETS:
+                drill.os.environ.pop(name, None)
+            return drill.drill("demo", sh=sh, say=lambda _: None, now=lambda: when, image=image)
+
+    def message(text):
+        return "not json\n" + json.dumps({"message": "started"}) + "\n" + json.dumps({"message": text}) + "\n"
+
+    sh = ChainShell(message("restore-check|passed|42"))
+    outcome = checked(sh, image="localhost:5005/kbi/demo@sha256:" + "d" * 64)
+    expect(outcome["result"] == "passed" and outcome["logCheckedTo"] == 42, f"a checked log passes: {outcome}")
+    _, restore, check, drop = sh.commands
+    expect("create database demo_restore_chain" in restore[-1]
+           and "/backups/20261217T120000Z-before-0.2.0.dump" in restore[-1]
+           and "kbi-local_demo-db-backups:/backups:ro" in restore, "the backup is restored into its own database")
+    expect("drop database if exists demo_restore_chain" in drop[-1] and "create database" not in drop[-1],
+           "and dropped afterwards")
+    for script_text in (restore[-1], drop[-1]):
+        expect(subprocess.run(["sh", "-n", "-c", script_text]).returncode == 0, f"valid sh: {script_text}")
+    expect(check[:4] == ["docker", "compose", "-f", str(drill.deliver.COMPOSE)] and "run" in check
+           and "--no-deps" in check and "--service-ports" not in check, "a one-off container beside the service")
+    expect("DEMO_DB_URL=jdbc:postgresql://demo-db:5432/demo_restore_chain" in check
+           and "DEMO_SIGNATURE_DIRECTORY=/backups/files" in check
+           and "kbi-local_demo-db-backups:/backups:ro" in check, "on the copy and its signature copies, read-only")
+    expect(check[check.index("--entrypoint"):] == ["--entrypoint", "/opt/java/bin/java", "demo", "-cp",
+                                                   "/app/demo.jar", "com.kbi.demo.Check", "2026-12-17T12:00:00Z"],
+           f"the check's own class, with the backup's time: {check}")
+    expect(sh.envs[2]["DEMO_IMAGE"].endswith("d" * 64), "the given release checks")
+    expect(not any(secret in str(argument) for command in sh.commands for argument in command
+                   for secret in SECRETS.values()), "no password appears on a command line")
+    sh = ChainShell(message("restore-check|passed|7"))
+    checked(sh)
+    expect(sh.envs[2]["DEMO_IMAGE"] == IMAGE, "by default the deployed release checks")
+
+    for sh, expected in (
+            (ChainShell(message("restore-check|failed|9|the entry differs from its hash"), 1),
+             "failed its check at position 9: the entry differs from its hash"),
+            (ChainShell("", 1), "did not run (1): boom"),
+            (ChainShell(message("restore-check|passed|3"), 1), "did not run"),
+            (ChainShell("", 0), "did not run")):
+        outcome = checked(sh)
+        expect(outcome["result"] == "failed" and expected in outcome["problems"][0]
+               and "drop database" in sh.commands[-1][-1], f"{expected}: {outcome['problems']}")
+    sh = ChainShell("", image=None)
+    outcome = checked(sh)
+    expect("no image" in outcome["problems"][0] and len(sh.commands) == 1, f"{outcome}")
+    sh = ChainShell(message("restore-check|passed|3"))
+    outcome = checked(sh, when=datetime(2027, 1, 22, 13, 0, tzinfo=timezone.utc))
+    expect("older than 35 days" in outcome["problems"][0] and len(sh.commands) == 1,
+           f"a backup past its age fails: {outcome['problems']}")
 finally:
     shutil.rmtree(REPORTS, ignore_errors=True)
 
@@ -201,4 +284,5 @@ print("Restore drill checks passed: a one-off container of the database image on
       "dropped on exit while the live one never is; missing Flyway history, a history that is not the start of the "
       "live one, missing grants, unreadable rows and a round trip that differs fail; a stopped drill fails with its "
       "reason; live writes repeat it at most 3 times; recovery point and time are reported; unsafe names and missing "
-      "passwords are refused.")
+      "passwords are refused; a backup past its age fails, and the service's check of the restored log runs on a "
+      "copy of its own that is always dropped.")

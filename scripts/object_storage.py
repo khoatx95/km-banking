@@ -6,7 +6,8 @@ An object is written once and later only deleted, never changed. So a backup cop
 as a file named by its SHA-256 digest, and a manifest of "<key> <digest>" lines records what one
 backup holds. A manifest carries the name of the database dump taken just before it. The newest
 manifests are kept, as many as the dumps, and a file no kept manifest names is removed: content that
-expired leaves the backups after that many backups.
+expired leaves the backups after that many backups. A service whose backups expire by age keeps every
+manifest until it is that old instead (deliver-local.py expire).
 
 Everything runs in one-off containers of the store's image, over the S3 API with curl, so the same
 steps work against any S3-compatible service. Credentials reach a container as environment variables
@@ -66,8 +67,9 @@ def bucket_script(objects):
             f"echo 's3.bucket.create -name {bucket}' | weed shell -master=127.0.0.1:9333 | grep -q 'created bucket'")
 
 
-def backup_script(objects, manifest):
-    """Copies the objects listed on stdin into the backups volume and writes their manifest."""
+def backup_script(objects, manifest, keep=MANIFESTS_KEPT):
+    """Copies the objects listed on stdin into the backups volume and writes their manifest. With `keep`,
+    only that many manifests stay; without it they leave by age (deliver-local.py expire)."""
     url = f"http://{objects['container']}:{objects['port']}/{objects['bucket']}"
     return CLIENT + f"""mkdir -p /backups/objects
 part=/backups/{manifest}.part
@@ -91,7 +93,7 @@ while read -r key sha; do
   listed=$((listed + 1))
 done
 mv "$part" /backups/{manifest}
-ls -1 /backups/*.manifest | sort -r | tail -n +{MANIFESTS_KEPT + 1} | xargs -r rm --
+{f"ls -1 /backups/*.manifest | sort -r | tail -n +{keep + 1} | xargs -r rm --" if keep else ""}
 cat /backups/*.manifest | awk '{{print $2}}' | sort -u > /tmp/wanted
 for file in /backups/objects/*; do
   [ -f "$file" ] || continue
@@ -148,11 +150,11 @@ def outcome(result):
     return (result.stderr or result.stdout).strip()[-600:]
 
 
-def backup(sh, env, objects, network, volume, listing, dump):
+def backup(sh, env, objects, network, volume, listing, dump, keep=MANIFESTS_KEPT):
     """Backs up the listed objects beside a database dump; returns the manifest's name."""
     manifest = manifest_name(dump)
     lines = "".join(f"{line}\n" for line in entries(listing))
-    result = sh.run(container(objects, network, volume, backup_script(objects, manifest)),
+    result = sh.run(container(objects, network, volume, backup_script(objects, manifest, keep)),
                     env=credentials(env, objects), input=lines, check=False)
     if result.returncode != 0:
         raise ObjectStorageError(f"the object backup failed: {outcome(result)}")

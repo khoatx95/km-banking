@@ -9,9 +9,14 @@ launchd and the Keychain replaced by a fake.
 - The drill restores into an empty store with no network and fails when an object the database names
   is missing or has another digest.
 - A scheduled run does nothing while the newest backup is young; the LaunchAgent runs hourly.
+- A service whose backups expire (PRD-003 FR-025): the expiry script, run on real files, removes every
+  dump and manifest past 35 days, keeps at most 5 delivery dumps and every younger daily one, and no
+  object another manifest names; a run that makes no backup still expires and reports the newest
+  dump; the alert rule fires, by promtool, after 26 hours without one or without any.
 """
 from datetime import datetime, timezone
 import importlib.util
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -19,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
@@ -91,6 +97,7 @@ class FakeShell:
         self.commands, self.envs, self.inputs = [], [], []
         self.listing, self.present, self.objects_status = listing, present, objects_status
         self.output, self.modified = output, modified
+        self.posts = []
 
     def run(self, command, env=None, input=None, check=True):
         self.commands.append(list(command))
@@ -111,6 +118,10 @@ class FakeShell:
 
     def keychain_get(self, name):
         return SECRETS.get(name)
+
+    def post(self, url, body):
+        self.posts.append((url, json.loads(body)))
+        return 200
 
     def state(self, service):
         return {"current": "localhost:5005/kbi/demo@sha256:" + "c" * 64}
@@ -242,9 +253,104 @@ try:
 finally:
     shutil.rmtree(directory, ignore_errors=True)
 
+# Expiry by age, run on real files: days old -> name.
+directory = Path(tempfile.mkdtemp(prefix="kbi-expiry-"))
+try:
+    dumps, store = directory / "backups", directory / "objects"
+    (dumps / "files").mkdir(parents=True)
+    (store / "objects").mkdir(parents=True)
+
+    def aged(path, days, text=""):
+        path.write_text(text)
+        os.utime(path, (time.time() - days * 86400,) * 2)
+
+    for day in range(1, 9):
+        aged(dumps / f"d{day}-before-0.{9 - day}.0.dump", day)
+    for day in (2, 20, 34, 35, 60):
+        aged(dumps / f"d{day}-scheduled.dump", day)
+    aged(dumps / "d40-before-0.0.1.dump", 40)
+    aged(dumps / "files/2026-01-01.json", 90)
+    shared, old, fresh = "a" * 64, "b" * 64, "c" * 64
+    aged(store / "young.manifest", 1, f"k1 {shared}\n")
+    aged(store / "running.manifest.part", 0, f"k3 {fresh}\n")
+    aged(store / "old.manifest", 36, f"k1 {shared}\nk2 {old}\n")
+    for digest in (shared, old, fresh):
+        aged(store / "objects" / digest, 36)
+    expiry = deliver.expiry_script(35).replace("/backups", str(dumps)).replace("/objects ]", f"{store} ]") \
+        .replace("cd /objects", f"cd {store}")
+    result = subprocess.run(["sh", "-c", expiry], capture_output=True, text=True)
+    expect(result.returncode == 0, f"the expiry script runs: {result.stderr}")
+    kept = sorted(path.name for path in dumps.glob("*.dump"))
+    expect(kept == sorted([f"d{day}-before-0.{9 - day}.0.dump" for day in range(1, 6)]
+                          + [f"d{day}-scheduled.dump" for day in (2, 20, 34)]),
+           f"5 delivery dumps and the daily ones younger than 35 days stay: {kept}")
+    expect((dumps / "files/2026-01-01.json").exists(), "signature copies are not erasable data and stay")
+    expect(sorted(path.name for path in (store / "objects").iterdir()) == [shared, fresh],
+           "an object leaves with the last manifest that names it")
+    expect(not (store / "old.manifest").exists() and (store / "young.manifest").exists(), "manifests leave by age")
+    # A volume with nothing in it, and a store without a manifest left.
+    for path in [*dumps.glob("*.dump"), *store.glob("*.manifest*")]:
+        path.unlink()
+    result = subprocess.run(["sh", "-c", expiry], capture_output=True, text=True)
+    expect(result.returncode == 0 and not list((store / "objects").iterdir()), f"empty volumes: {result.stderr}")
+finally:
+    shutil.rmtree(directory, ignore_errors=True)
+valid_sh(deliver.expiry_script(35))
+expect("tail -n +" not in storage.backup_script(OBJECTS, "a.manifest", None),
+       "with expiry by age no manifest leaves by count")
+
+# A scheduled run of an expiring service.
+EXPIRING = CONFIG | {"expireAfterDays": 35}
+now = datetime(2026, 12, 22, 12, 0, tzinfo=timezone.utc)
+taken = int(now.timestamp()) - 3600
+with patch.dict(backup.deliver.SERVICES, {"demo": EXPIRING}):
+    sh = FakeShell(modified=str(taken))
+    expect(backup.back_up("demo", 23, sh=sh, say=lambda _: None, now=lambda: now) is None, "no backup is due")
+    expect(any(c[-1] == deliver.expiry_script(35) for c in sh.commands), "old backups expire all the same")
+    url, body = sh.posts[0]
+    resource = body["resourceMetrics"][0]
+    point = resource["scopeMetrics"][0]["metrics"][0]
+    expect(url == "http://127.0.0.1:19090/api/v1/otlp/v1/metrics" and point["name"] == "kbi.backup.newest"
+           and point["gauge"]["dataPoints"][0]["asInt"] == str(taken)
+           and {a["key"]: a["value"]["stringValue"] for a in resource["resource"]["attributes"]}
+           == {"service.name": "demo", "service.namespace": "kbi"}, f"the newest dump's time is sent: {url} {body}")
+    with patch.object(FakeShell, "keychain_get", lambda self, name: None):
+        sh = FakeShell(modified=str(taken - 90000))
+        refused(lambda: backup.back_up("demo", 23, sh=sh, say=lambda _: None, now=lambda: now), backup.BackupError,
+                "a failed backup is reported")
+        expect(sh.posts, "and its age still reaches Prometheus")
+sh = FakeShell(modified=str(taken))
+backup.back_up("demo", 23, sh=sh, say=lambda _: None, now=lambda: now)
+expect(not sh.posts and len(sh.commands) == 1, "a service without an age limit sends nothing")
+
+# The alert, by promtool.
+directory = Path(tempfile.mkdtemp(prefix="kbi-rules-"))
+try:
+    (directory / "backups.yaml").write_bytes(deliver.backup_rules(["demo"]))
+    alert = {"exp_labels": {"severity": "critical", "service": "demo", "job": "kbi/demo"},
+             "exp_annotations": {"summary": "demo has had no successful backup for 26 hours"}}
+    cases = [
+        # A backup an hour old at the start, and no newer one: quiet at 25 hours, firing at 27.
+        {"interval": "1h", "input_series": [{"series": 'kbi_backup_newest_seconds{job="kbi/demo"}',
+                                             "values": "0x30"}],
+         "alert_rule_test": [{"eval_time": "25h", "alertname": "BackupMissing", "exp_alerts": []},
+                             {"eval_time": "27h", "alertname": "BackupMissing", "exp_alerts": [alert]}]},
+        {"interval": "1h", "input_series": [],
+         "alert_rule_test": [{"eval_time": "1h", "alertname": "BackupMissing", "exp_alerts": [alert]}]},
+    ]
+    (directory / "tests.json").write_text(json.dumps(
+        {"rule_files": ["backups.yaml"], "evaluation_interval": "1m", "tests": cases}))
+    promtool = subprocess.run([sys.executable, str(REPO / "scripts/tools.py"), "path", "promtool"],
+                              capture_output=True, text=True, check=True).stdout.strip()
+    result = subprocess.run([promtool, "test", "rules", "tests.json"], cwd=directory, capture_output=True, text=True)
+    expect(result.returncode == 0, f"the backup alert: {result.stdout}{result.stderr}")
+finally:
+    shutil.rmtree(directory, ignore_errors=True)
+
 valid = storage.ENTRY.match(f"{KEY} {DIGEST}")
 expect(valid, "the key layout of the service")
 
 print("Backup checks passed: valid sh with credentials only in the environment and only well-formed names; the "
       "database is dumped before its objects are copied; the drill restores into an empty store without a network "
-      "and fails on a missing or altered object; scheduled runs keep backups under 24 hours apart.")
+      "and fails on a missing or altered object; scheduled runs keep backups under 24 hours apart; expiring "
+      "services lose every backup after 35 days and raise an alert after 26 hours without one.")

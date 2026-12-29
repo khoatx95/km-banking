@@ -60,15 +60,20 @@ stopped. After a restart of the `bao` container, OpenBao unseals itself from its
 | `erasure of application ... is overdue` | A service did not confirm an erasure in time | Check the named services |
 | `UNKNOWN_TOPIC_OR_PARTITION` warnings | A source service is not delivered, so its topic does not exist | None; the consumer finds the topic within 5 minutes of its creation |
 | Events on a dead-letter topic | An event was invalid or could not be processed | Fix the cause, then `POST /v1/dead-letter-replays` as an operator. Dead letters stay 7 days; those of `*.audit-checkpointed.v1` are not replayed, the next checkpoint replaces them |
+| The restore drill reports `the restored log failed its check` | The backup holds a changed or missing entry, or a signature differs from it | Treat it as a security incident, as for a failed verification; keep the backup volume |
 | Staff API answers 503 | The database is unavailable, locked or out of connections | Check `kbi-local-audit-db-1`; recording resumes from Kafka by itself |
 | A confirmed hold is not published | The connector is stopped | `docker logs kbi-local-connect-1`; deliver again to register the connector. PostgreSQL keeps at most 2 GB of change log for it; beyond that the slot is lost and the connector has to be recreated |
 
 ## Backup and restore
 
-- The database is dumped before each delivery and by `python3 scripts/backup.py audit`
-  (`--schedule` for a daily agent); the restore drill is
-  `python3 scripts/restore-drill.py audit`. Restoring is described in
+- The database is dumped before each delivery and every day: delivery schedules
+  `python3 scripts/backup.py audit` as a LaunchAgent (log `~/Library/Logs/kbi-backup-audit.log`).
+  A backup is deleted after 35 days. The restore drill is `python3 scripts/restore-drill.py audit`;
+  it also checks the hash chain and signatures of the restored copy. Restoring is described in
   [local delivery](../../deploy/local/README.md#data).
+- Alert `BackupMissing` (Prometheus): no successful backup for 26 hours. Read the log, check that
+  Docker and `kbi-local-audit-db-1` run, then run `python3 scripts/backup.py audit`. After 35 days
+  without one, no backup is left.
 - Each backup also copies the new daily signature files into `files/` of the volume
   `kbi-local_audit-db-backups`, never over a copy. To put back a lost signature file, copy it from
   there into `kbi-local_audit-signatures`, owned by user 65532.

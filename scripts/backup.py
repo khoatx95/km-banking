@@ -7,19 +7,25 @@ Usage: python3 scripts/backup.py <service> [--if-older-than HOURS]
        python3 scripts/backup.py <service> --schedule | --unschedule
 
 A backup is a pg_dump of the database and, for a service with object storage, a copy of every object
-the database names, both in volumes of the deployment; the last 5 are kept. The database and the
-object store must be running. With --if-older-than, nothing is done while the newest dump is younger.
+the database names, both in volumes of the deployment. The database and the object store must be
+running. With --if-older-than, no backup is made while the newest dump is younger.
+
+The last 5 are kept (DEC-013 K26 Q2). A service with "expireAfterDays" (PRD-003 FR-025, DEC-019 Q6)
+keeps every backup until it is that old, and of its delivery backups at most the last 5; each run
+removes what is due, and sends the time of the newest dump to Prometheus, which raises an alert when
+there was no successful backup for 26 hours.
 
 --restore-objects copies the objects of one backup back into the running store, creating the bucket
 first; restore the database of the same name beforehand (services/<service>/RUNBOOK.md).
 
 --schedule installs a macOS LaunchAgent for this user that looks every hour and backs up when the
 newest dump is older than 23 hours, so backups are at most 24 hours apart while the machine is on and
-Docker runs. It logs to ~/Library/Logs/kbi-backup-<service>.log. --unschedule removes it.
+Docker runs. Delivery schedules it for a service whose backups expire. It logs to ~/Library/Logs/kbi-backup-<service>.log. --unschedule removes it.
 """
 import argparse
 from datetime import datetime, timezone
 import importlib.util
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -57,25 +63,58 @@ def secrets_of(sh, config):
     return env
 
 
-def newest_age_hours(sh, database, now):
-    """The age of the newest dump in the backups volume, or None without one."""
+def newest_taken(sh, database):
+    """When the newest dump of the backups volume was written, in Unix seconds, or None without one."""
     command = ["docker", "run", "--rm", "--network", "none", "-v",
                f"{deliver.PROJECT}_{database['backups']}:/backups:ro", deliver.DATABASE_IMAGE, "sh", "-c",
                "ls -1t /backups/*.dump 2>/dev/null | head -n 1 | xargs -r stat -c %Y"]
     modified = sh.run(command).stdout.strip()
-    return (now.timestamp() - int(modified)) / 3600 if modified else None
+    return int(modified) if modified else None
+
+
+def newest_age_hours(sh, database, now):
+    """The age of the newest dump in the backups volume, or None without one."""
+    taken = newest_taken(sh, database)
+    return None if taken is None else (now.timestamp() - taken) / 3600
+
+
+def metric(service, taken, now):
+    """The OTLP JSON body of the time of the newest dump; Prometheus names it kbi_backup_newest_seconds."""
+    attributes = [{"key": key, "value": {"stringValue": value}}
+                  for key, value in (("service.name", service), ("service.namespace", "kbi"))]
+    point = {"timeUnixNano": str(int(now.timestamp() * 1_000_000_000)), "asInt": str(taken)}
+    return json.dumps({"resourceMetrics": [{"resource": {"attributes": attributes}, "scopeMetrics": [{
+        "scope": {"name": "kbi.backup"},
+        "metrics": [{"name": "kbi.backup.newest", "unit": "s", "gauge": {"dataPoints": [point]}}]}]}]}).encode()
+
+
+def report_newest(sh, service, database, say, now):
+    """Sends the newest dump's time for the alert; a Prometheus that does not answer stops nothing."""
+    taken = newest_taken(sh, database)
+    if taken is None:
+        return
+    url = f"http://127.0.0.1:{os.environ.get('PROMETHEUS_PORT', '19090')}/api/v1/otlp/v1/metrics"
+    status = sh.post(url, metric(service, taken, now()))
+    if status != 200:
+        say(f"WARNING: {service}: Prometheus did not take the backup metric (status {status})")
 
 
 def back_up(service, older_than=None, sh=None, say=print, now=lambda: datetime.now(timezone.utc)):
     sh = sh or deliver.Shell()
     config = deliver.SERVICES[service]
-    if older_than is not None:
-        age = newest_age_hours(sh, config["database"], now())
-        if age is not None and age < older_than:
-            return None
-    saved = deliver.backup_all(sh, secrets_of(sh, config), config, "scheduled" if older_than else "manual")
-    say(f"{now().isoformat(timespec='seconds')} {service}: backup {saved}")
-    return saved
+    try:
+        if older_than is not None:
+            age = newest_age_hours(sh, config["database"], now())
+            if age is not None and age < older_than:
+                return None
+        saved = deliver.backup_all(sh, secrets_of(sh, config), config, "scheduled" if older_than else "manual")
+        say(f"{now().isoformat(timespec='seconds')} {service}: backup {saved}")
+        return saved
+    finally:
+        # Also after a failed or skipped backup: old backups still expire, and the alert sees the age.
+        if config.get("expireAfterDays"):
+            deliver.expire(sh, config)
+            report_newest(sh, service, config["database"], say, now)
 
 
 def restore_objects(service, manifest, sh=None, say=print):

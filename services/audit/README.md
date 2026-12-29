@@ -20,7 +20,7 @@ One Maven module, hexagonal
 | `domain` | Chain and hashes, gap progress, legal hold rules, record periods |
 | `application.port.in` / `.out` | One inbound port per operation; the outbound ports |
 | `application.service`, `application.model` | Use cases and their results |
-| `adapter.in.web` / `.messaging` / `.scheduling` | REST API, Kafka listeners, scheduled jobs |
+| `adapter.in.web` / `.messaging` / `.scheduling` / `.cli` | REST API, Kafka listeners, scheduled jobs, the check of a restored backup |
 | `adapter.out.persistence` / `.storage` / `.kms` / `.messaging` / `.metrics` | PostgreSQL, signature files, OpenBao, replay switch, metrics and trace |
 | `bootstrap` | Configuration, security and wiring |
 
@@ -38,6 +38,9 @@ Repository checks that apply run from the repository root; see
 [integration test catalog](../../knowledge/standards/15-integration-tests.md). The service's
 capabilities and the rules that do not apply to it are in
 [integration-tests.json](integration-tests.json).
+
+`bootstrap.RestoreCheckApplication` is a second entry point: the restore drill runs it against a
+restored backup, and it starts no web server, consumer or job.
 
 ## Standards that shape it
 

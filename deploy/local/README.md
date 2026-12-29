@@ -27,12 +27,14 @@ The script:
    ([DEC-013](../../knowledge/decisions/DEC-013-factory-rules.md#rules) K32 Q2);
 5. signs it with Cosign, attests its SBOM and SLSA build provenance, and verifies all three;
 6. for a service with a database, creates or updates its runtime role and, with object storage, its
-   bucket, and backs the database and its objects up; deploys the digest with
+   bucket, backs the database and its objects up and drills the restore; deploys the digest with
    Compose, waits for the health check and runs smoke tests; on failure it redeploys the previous
    digest and keeps the data, which the previous release was shown to handle (DEC-013 K32 Q3);
 7. records the deployed and previous digest in `deploy/local/.state/` and tags the commit
    `<service>-v<version>` locally, with release notes generated from the commits
-   ([release notes](../../config/commits/README.md#release-notes)).
+   ([release notes](../../config/commits/README.md#release-notes));
+8. for a service whose backups expire, schedules its daily backup (`scripts/backup.py --schedule`)
+   and fails when that does not work, with the release already deployed.
 
 How to operate a deployed service, including restore, manual rollback and key rotation, is in its
 runbook, `services/<name>/RUNBOOK.md`
@@ -99,6 +101,13 @@ outside the stack trusts the local authority, whose certificate is in the Keycha
   `kbi-local_<name>-db-backups`; the last 5 are kept. The recovery point is the last backup: the
   last delivery, or at most 24 hours ago with scheduled backups
   (`python3 scripts/backup.py <name> --schedule`).
+- **Expiry** (PRD-003 FR-025, [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q6):
+  an onboarding service (`expireAfterDays` in `SERVICES`, now `audit`) keeps every backup until it is
+  35 days old, and of its delivery backups at most the last 5. Delivery and every run of
+  `scripts/backup.py` remove what is due, so it happens while the machine is on and Docker runs.
+  Delivery schedules these services' daily backup. Each run of `scripts/backup.py` sends the time of
+  the newest dump to Prometheus, which raises `BackupMissing` after 26 hours without a successful
+  backup. The signature copies do not expire: they hold hashes only.
   Then a restore drill (`python3 scripts/restore-drill.py <name> [--backup <file>]`) restores
   that backup into the scratch database `<name>_restore_drill`, checks its Flyway history and the
   runtime role's grants and reads, dumps and restores the live database into
@@ -110,10 +119,15 @@ outside the stack trusts the local authority, whose certificate is in the Keycha
   rollback keeps the data (DEC-013 K32 Q3); restoring is a manual step for real corruption, by hand
   with `pg_restore --clean --if-exists --single-transaction` from a container on the database's
   network (`kbi-local_<name>-data`) that mounts that volume.
+  For a service with `restoreCheck` (now `audit`), the drill also restores the backup into
+  `<name>_restore_chain` and runs the service's own check of its log there, from the release being
+  delivered: hashes, and the signatures against the copies in the backup (PRD-003 AC-017). A backup
+  older than the service keeps them fails the drill.
 - **Objects**:
   an object is written once and only ever deleted. After the dump, each object the database names is
   copied once, as a file named by its SHA-256 digest, into `kbi-local_<name>-store-backups`, with a
-  manifest of the dump's name; 5 manifests are kept and unnamed files removed. The restore drill
+  manifest of the dump's name; 5 manifests are kept, or all of them until they expire by age, and
+  unnamed files removed. The restore drill
   restores the manifest into an empty store inside a container without a network and checks every
   object the restored database names. `python3 scripts/backup.py <name> --restore-objects <file>`
   restores them into the running store. The store is on an internal network that only its service

@@ -96,9 +96,26 @@ user.
 |---|---|
 | NFR-006, TLS for each connection | Traces and metrics are sent without TLS. They hold no personal data and stay on the local Docker network |
 | NFR-006, AES-256 for volumes and backups | Neither the volumes nor the backups are encrypted by the stack; only the disk encryption of the machine covers them |
-| FR-025, SAD-003 Backups | No daily schedule by default, no deletion after 35 days and no alert for a missing backup |
+| FR-025 | Backups are not encrypted by the stack (the row above) |
 | NFR-005, AC-014 | The load test with 500 million entries has not run |
-| AC-017 | The restore drill compares the restored database with the live one; it does not run the chain verification on the restored copy |
+
+### Backups and the restore check
+
+Added later on 2026-12-29, when the user asked to close the backup and restore-drill gaps. Claude chose
+these under the same delegation.
+
+| Topic | Choice | Reason |
+|---|---|---|
+| Check of a restored copy | A second entry point of the service, run by the restore drill in a one-off container; it reads only | One implementation of the hash input; the service itself would consume events into the copy |
+| What it checks | The chain to the head of the copy, each signature, and that every day signed before the backup lies inside it | A backup ends where it was taken |
+| Which signatures | The copies in the backups volume | A real restore has these |
+| Which release checks | The one being delivered | The deployed one may not have the check |
+| Delivery backups | At most 5, and none older than 35 days; every other backup 35 days | DEC-019 Q6 |
+| Alert | `scripts/backup.py` sends the newest dump's time to Prometheus, which alerts after 26 hours or without any | The backup job runs on the host, and no component sees it otherwise |
+| Schedule | Delivery installs the LaunchAgent for a service whose backups expire | FR-025 needs a daily backup without an extra step |
+
+The alert shows on the Prometheus page only, and only while the stack runs; expiry likewise needs the machine
+on and Docker running.
 
 ### User decision
 

@@ -16,7 +16,8 @@ Usage: python3 scripts/deliver-local.py <service>
 6. Runs the end-to-end tests against the digest in a throwaway stack (scripts/test-deployed.py),
    then the release deployed now against the schema the digest migrated (DEC-013 K32 Q2). Then creates
    or updates the database's runtime role and backs the database up (pg_dump, the last 5 kept in a
-   volume) and restores that backup in a restore drill (scripts/restore-drill.py). Then deploys the
+   volume; a service with "expireAfterDays" keeps them by age instead) and restores that backup in a
+   restore drill (scripts/restore-drill.py). Then deploys the
    digest with Docker Compose, waits for the health check and runs smoke tests. On failure it redeploys the previous digest and keeps the data, which the previous
    release was shown to handle (DEC-013 K32 Q3), and exits 1; the backup stays for a manual restore.
    A service with object storage gets its bucket, its objects are backed up with the
@@ -25,6 +26,7 @@ Usage: python3 scripts/deliver-local.py <service>
    service that has one to deploy/local/.state/releases/ and tags the commit
    `<service>-v<version>` in the local Git repository with an annotated tag that carries the
    release notes (scripts/changelog.py, DEC-013 K27); it pushes nothing.
+8. Schedules the daily backup of a service whose backups expire (PRD-003 FR-025).
 
 Warning mode (DEC-012): while config/verification/mode.json says "warn", a failed image check,
 failed end-to-end tests, a failed restore drill or a failed signature check is reported as a
@@ -127,6 +129,13 @@ SERVICES = {
                      "backups": "audit-db-backups", "network": "audit-data"},
         # The signature of each day (SAD-003 Signatures).
         "files": "audit-signatures",
+        # An onboarding service: a backup never outlives this (PRD-003 FR-025, DEC-019 Q6).
+        "expireAfterDays": 35,
+        # The restore drill checks the hash chain of the restored copy with the service's own code (AC-017).
+        "restoreCheck": {"main": "com.kbi.audit.bootstrap.RestoreCheckApplication",
+                         "urlVariable": "AUDIT_DB_URL",
+                         "url": "jdbc:postgresql://audit-db:5432/{database}?sslmode=verify-full&sslrootcert=/certs/ca.pem",
+                         "environment": {"AUDIT_SIGNATURE_DIRECTORY": "/backups/files"}},
         "platform": {
             "kafka": {"user": "audit", "secret": "AUDIT_KAFKA_PASSWORD", "write_prefixes": ["audit."],
                       "read_topics": AUDIT_CONSUMED + AUDIT_DEAD_LETTERS, "groups": ["audit"],
@@ -164,6 +173,8 @@ PROJECT = "kbi-local"  # the Compose project name in deploy/local/compose.yaml
 PROMETHEUS_IMAGE = "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
 DATABASE_IMAGE = "postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
 BACKUPS_KEPT = 5
+# A service whose backups expire raises an alert when it had no successful backup for this long.
+BACKUP_ALERT_HOURS = 26
 COMMAND_TIMEOUT = 1800  # seconds; a Docker that stopped answering must not hang a run for hours
 
 
@@ -196,6 +207,17 @@ class Shell:
             return error.code, ""
         except OSError as error:
             return 0, str(error)
+
+    def post(self, url, body):
+        """HTTP status of a POST of JSON to a port of this machine, or 0 when nothing answers."""
+        request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                return response.status
+        except urllib.error.HTTPError as error:
+            return error.code
+        except OSError:
+            return 0
 
     def tool(self, name):
         return self.run([sys.executable, str(REPO / "scripts/tools.py"), "path", name]).stdout.strip()
@@ -259,21 +281,42 @@ def socket_group(sh):
     return result.stdout.strip() or "0"
 
 
-def prometheus_files():
+def backup_rules(names):
+    """One alert for each service whose backups expire: no successful backup for 26 hours, after which a
+    service would in time have none left (SAD-003 Backups). scripts/backup.py sends the metric."""
+    rules = ["groups:", "  - name: backups", "    rules:"]
+    for name in names:
+        series = f'kbi_backup_newest_seconds{{job="kbi/{name}"}}[30d]'
+        rules += ["      - alert: BackupMissing",
+                  "        expr: |",
+                  f"          time() - last_over_time({series}) > {BACKUP_ALERT_HOURS * 3600}",
+                  f"          or absent_over_time({series})",
+                  "        for: 15m",
+                  "        labels:",
+                  "          severity: critical",
+                  f"          service: {name}",
+                  "        annotations:",
+                  f"          summary: {name} has had no successful backup for {BACKUP_ALERT_HOURS} hours"]
+    return ("\n".join(rules) + "\n").encode()
+
+
+def prometheus_files(backed_up=()):
     """Prometheus's configuration and the SLO rules Sloth generated from each service's slo.yaml
     (DEC-013 K38 Q2, Q3), by their path in the configuration volume."""
     files = {"prometheus.yml": (REPO / "deploy/local/prometheus.yml").read_bytes()}
     for name in SERVICES:
         files[f"rules/{name}.yaml"] = (REPO / "services" / name / "slo-rules.yaml").read_bytes()
+    if backed_up:
+        files["rules/backups.yaml"] = backup_rules(backed_up)
     return files
 
 
-def provision_prometheus(sh, env, project=None):
+def provision_prometheus(sh, env, project=None, backed_up=()):
     """Copy Prometheus's files into its configuration volume, as a tar on stdin (no host mount), and
     restart it so that it loads them."""
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w") as archive:
-        for path, data in sorted(prometheus_files().items()):
+        for path, data in sorted(prometheus_files(backed_up).items()):
             info = tarfile.TarInfo(path)
             info.size, info.mode = len(data), 0o444
             archive.addfile(info, io.BytesIO(data))
@@ -376,13 +419,43 @@ def backup_command(database, sql_tool, arguments):
             f"{sql_tool} -h {database['container']} -U {database['owner']} -d {database['name']} {arguments}"]
 
 
-def backup(sh, env, database, label):
-    """pg_dump in custom format before a deployment; only the last BACKUPS_KEPT are kept (DEC-013 K26 Q2)."""
+def backup(sh, env, database, label, keep=BACKUPS_KEPT):
+    """pg_dump in custom format; with `keep`, only that many dumps stay (DEC-013 K26 Q2). Without it
+    the dumps of a service leave by age instead (expire)."""
     name = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{label}.dump"
-    prune = f"&& ls -1t /backups/*.dump | tail -n +{BACKUPS_KEPT + 1} | xargs -r rm --"
+    prune = f"&& ls -1t /backups/*.dump | tail -n +{keep + 1} | xargs -r rm --" if keep else ""
     sh.run(backup_command(database, "pg_dump", f"-Fc -f /backups/{name} {prune}"),
            env={"PGPASSWORD": env[database["ownerSecret"]]})
     return name
+
+
+def expiry_script(days):
+    """Removes what is older than `days` from the backup volumes of one service, an hour early so that an
+    hourly run leaves nothing older: every dump, also one of the last BACKUPS_KEPT delivery dumps, which
+    are otherwise the only dumps removed by count (PRD-003 FR-025, DEC-019 Q6). Object manifests leave by
+    the same age, and with them the objects that no other manifest names. The signature files stay: they
+    hold hashes only, and verification needs every day."""
+    minutes = days * 24 * 60 - 60
+    return ("set -e; cd /backups; "
+            f"ls -1t -- *.dump 2>/dev/null | grep -e '-before-' | tail -n +{BACKUPS_KEPT + 1} | xargs -r rm --; "
+            f"find . -maxdepth 1 -name '*.dump' -mmin +{minutes} -delete; "
+            "if [ -d /objects ]; then cd /objects; "
+            f"find . -maxdepth 1 -name '*.manifest*' -mmin +{minutes} -delete; "
+            'for file in objects/*; do [ -f "$file" ] || continue; '
+            'grep -qhs " ${file##*/}$" ./*.manifest ./*.manifest.part || rm -- "$file"; done; fi')
+
+
+def expire(sh, config):
+    """Applies the age limit of a service's backups; nothing for a service without one."""
+    days = config.get("expireAfterDays")
+    if not days:
+        return
+    database, objects = config["database"], config.get("objects")
+    volumes = ["-v", f"{PROJECT}_{database['backups']}:/backups"]
+    if objects:
+        volumes += ["-v", f"{PROJECT}_{objects['backups']}:/objects"]
+    sh.run(["docker", "run", "--rm", "--network", "none", *volumes, DATABASE_IMAGE, "sh", "-c",
+            expiry_script(days)])
 
 
 def provision_bucket(sh, env, objects, project=None):
@@ -415,12 +488,14 @@ def backup_all(sh, env, config, label):
     """Back up the database and, after it, the objects it names and the service's files; returns the
     dump's name."""
     database, objects = config["database"], config.get("objects")
-    saved = backup(sh, env, database, label)
+    expiring = config.get("expireAfterDays")
+    saved = backup(sh, env, database, label, keep=None if expiring else BACKUPS_KEPT)
     if objects:
         try:
             object_storage.backup(sh, env, objects, f"{PROJECT}_{objects['network']}",
                                   f"{PROJECT}_{objects['backups']}",
-                                  object_listing(sh, env, database, objects), saved)
+                                  object_listing(sh, env, database, objects), saved,
+                                  keep=None if expiring else object_storage.MANIFESTS_KEPT)
         except object_storage.ObjectStorageError as error:
             raise DeliveryError(str(error)) from None
     if config.get("files"):
@@ -428,6 +503,7 @@ def backup_all(sh, env, config, label):
         sh.run(["docker", "run", "--rm", "--network", "none", "-v", f"{PROJECT}_{config['files']}:/files:ro",
                 "-v", f"{PROJECT}_{database['backups']}:/backups", DATABASE_IMAGE, "sh", "-c",
                 COPY_NEW_FILES])
+    expire(sh, config)
     return saved
 
 
@@ -601,15 +677,19 @@ def deliver(service, sh=None, say=print):
             # The backup must restore before the new release migrates the data (STD-DB-09, STD-REL-09);
             # the passwords reach the drill as environment variables.
             secrets = {name: env[name] for name in (database["ownerSecret"], database["runtimeSecret"])}
-            result = sh.run([sys.executable, str(REPO / "scripts/restore-drill.py"), service, "--backup", saved],
-                            env=secrets, check=False)
+            command = [sys.executable, str(REPO / "scripts/restore-drill.py"), service, "--backup", saved]
+            if config.get("restoreCheck"):
+                # The new release checks the restored copy; the one deployed may not know how.
+                command += ["--image", image]
+            result = sh.run(command, env=secrets, check=False)
             for line in result.stdout.splitlines()[:2]:
                 say(f"  {line.strip()}")
             checked(f"restore drill {service}", result.returncode, result.stdout,
                     f"backup {saved} failed its restore drill (scripts/restore-drill.py); nothing was deployed", say)
 
     say("- metrics and traces: Prometheus configuration, SLO rules and Jaeger")
-    provision_prometheus(sh, env)
+    provision_prometheus(sh, env, backed_up=[name for name, other in SERVICES.items() if other.get("expireAfterDays")
+                                              and (name == service or sh.state(name).get("current"))])
     # The services send their traces there; nothing else starts it.
     compose(sh, env, "up", "-d", "--wait", "jaeger")
 
@@ -647,6 +727,12 @@ def deliver(service, sh=None, say=print):
     release_notes = changelog.notes(release_version.commits_since(service, tag)) or "No releasable changes."
     sh.run(["git", "tag", "-a", "--cleanup=verbatim", f"{service}-v{version}", "-m", f"{service} {version}\n\n{release_notes}", commit])
     say(f"{service} {version} is deployed: {image}; tagged {service}-v{version}.")
+    if config.get("expireAfterDays"):
+        say("- daily backups")
+        result = sh.run([sys.executable, str(REPO / "scripts/backup.py"), service, "--schedule"], check=False)
+        if result.returncode != 0:
+            raise DeliveryError(f"{service} {version} is deployed, but its daily backup is not scheduled: "
+                                f"{(result.stderr or result.stdout).strip()[-600:]}")
     return 0
 
 

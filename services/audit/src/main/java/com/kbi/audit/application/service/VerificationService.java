@@ -9,7 +9,6 @@ import com.kbi.audit.application.port.out.SignatureStore;
 import com.kbi.audit.application.port.out.SigningKey;
 import com.kbi.audit.application.port.out.UnitOfWork;
 import com.kbi.audit.domain.AuditFact;
-import com.kbi.audit.domain.Chain;
 import com.kbi.audit.domain.ChainBreak;
 import com.kbi.audit.domain.ChainHead;
 import com.kbi.audit.domain.ChainedEntry;
@@ -22,16 +21,14 @@ import java.util.Optional;
 
 /** Walks the chain and checks every signature against it (FR-019). */
 public class VerificationService implements VerifyChainUseCase {
-  private static final int BATCH = 1000;
-
   private final LedgerRepository ledger;
   private final LedgerHistory history;
   private final SignatureStore signatures;
-  private final SigningKey key;
   private final UnitOfWork unitOfWork;
   private final Journal journal;
   private final AuditSignals signals;
   private final Clock clock;
+  private final ChainWalk walk;
 
   /** Creates the verification service from its collaborators. */
   public VerificationService(
@@ -46,11 +43,11 @@ public class VerificationService implements VerifyChainUseCase {
     this.ledger = ledger;
     this.history = history;
     this.signatures = signatures;
-    this.key = key;
     this.unitOfWork = unitOfWork;
     this.journal = journal;
     this.signals = signals;
     this.clock = clock;
+    this.walk = new ChainWalk(history, key);
   }
 
   @Override
@@ -58,7 +55,7 @@ public class VerificationService implements VerifyChainUseCase {
     ChainHead anchor = history.anchor();
     ChainHead head = ledger.head();
     Optional<ChainBreak> difference =
-        chain(anchor, head).or(() -> signed(anchor, head)).or(() -> missingDays(anchor));
+        walk.chain(anchor, head).or(() -> signed(anchor, head)).or(() -> missingDays(anchor));
     VerificationResult result = new VerificationResult(head.position(), difference.orElse(null));
     String outcome = result.passed() ? "PASSED" : "FAILED";
     List<String> reasons =
@@ -73,49 +70,21 @@ public class VerificationService implements VerifyChainUseCase {
     return result;
   }
 
-  private Optional<ChainBreak> chain(ChainHead anchor, ChainHead head) {
-    ChainHead from = anchor;
-    while (from.position() < head.position()) {
-      List<ChainedEntry> entries = history.after(from.position(), BATCH);
-      if (entries.isEmpty()) {
-        return Optional.of(new ChainBreak(from.position() + 1, "the last entries are missing"));
-      }
-      Optional<ChainBreak> difference = Chain.check(from, entries);
-      if (difference.isPresent()) {
-        return difference;
-      }
-      ChainedEntry last = entries.getLast();
-      from = new ChainHead(last.position(), last.hash(), last.recordedAt());
-    }
-    return Optional.empty();
-  }
-
   private Optional<ChainBreak> signed(ChainHead anchor, ChainHead head) {
     for (DailySignature signature : signatures.all()) {
       long position = signature.position();
-      if (!key.verify(signature.signedText(), signature.signature())) {
-        return Optional.of(new ChainBreak(position, "a signature does not verify"));
+      Optional<ChainBreak> difference = walk.unverified(signature);
+      if (difference.isEmpty()) {
+        difference =
+            position > head.position() && position > ledger.head().position()
+                ? Optional.of(new ChainBreak(position, "signed entries are missing"))
+                : walk.changed(anchor, signature);
       }
-      if (position > head.position() && position > ledger.head().position()) {
-        return Optional.of(new ChainBreak(position, "signed entries are missing"));
-      }
-      Optional<String> stored = hashAt(anchor, position);
-      if (stored.isPresent() && !stored.get().equals(signature.hash())) {
-        return Optional.of(new ChainBreak(position, "the entry differs from its signed hash"));
+      if (difference.isPresent()) {
+        return difference;
       }
     }
     return Optional.empty();
-  }
-
-  /** The hash now stored at a position; none for a position inside the removed periods. */
-  private Optional<String> hashAt(ChainHead anchor, long position) {
-    if (position == anchor.position()) {
-      return Optional.of(anchor.hash());
-    }
-    if (position < anchor.position()) {
-      return Optional.empty();
-    }
-    return history.at(position).map(ChainedEntry::hash);
   }
 
   private Optional<ChainBreak> missingDays(ChainHead anchor) {

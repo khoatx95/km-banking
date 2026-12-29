@@ -298,6 +298,47 @@ for service, config in DEPLOYED.items():
     expect(f"  {config['database']['network']}:\n    internal: true" in compose_text,
            f"{service}'s database network is declared internal in the Compose file")
 
+# A service whose backups expire (PRD-003 FR-025): no dump leaves by count alone, the age limit runs
+# after the backup, the restore drill gets the new image to check the restored log with, Prometheus gets
+# an alert for a missing backup, and delivery schedules the daily backup.
+EXPIRING = DEMO | {"expireAfterDays": 35,
+                   "restoreCheck": {"main": "com.kbi.demo.Check", "urlVariable": "DEMO_DB_URL", "url": "{database}"}}
+expiring = FakeShell()
+result, text = run_delivery(expiring, config=EXPIRING)
+expect(result == 0, f"{result}\n{text}")
+dumps = [i for i, c in enumerate(expiring.commands) if any("pg_dump" in str(a) for a in c)]
+expect(dumps and "xargs" not in expiring.commands[dumps[0]][-1], "the dump removes no older one by count")
+expiry = [i for i, c in enumerate(expiring.commands) if c[:2] == ["docker", "run"] and c[-1] == deliver.expiry_script(35)]
+expect(expiry and dumps[0] < expiry[0] and "kbi-local_demo-db-backups:/backups" in expiring.commands[expiry[0]]
+       and expiring.commands[expiry[0]][expiring.commands[expiry[0]].index("--network") + 1] == "none",
+       "the age limit applies to the backups volume, without a network")
+drill = expiring.ran("--backup")[0]
+expect(drill[-2:] == ["--image", DIGEST], f"the drill checks with the new release: {drill}")
+scheduled = [i for i, c in enumerate(expiring.commands) if c[-2:] == ["demo", "--schedule"]]
+tagged = [i for i, c in enumerate(expiring.commands) if c[:2] == ["git", "tag"]]
+expect(scheduled and tagged[0] < scheduled[0], "the daily backup is scheduled after the release")
+copy = [i for i, c in enumerate(expiring.commands) if "kbi-local_prometheus-config:/etc/prometheus" in c][0]
+files = tarfile.open(fileobj=io.BytesIO(base64.b64decode(expiring.inputs[copy])))
+rules = files.extractfile("rules/backups.yaml").read().decode()
+expect('kbi_backup_newest_seconds{job="kbi/demo"}' in rules and str(26 * 3600) in rules,
+       f"Prometheus alerts after 26 hours without a backup:\n{rules}")
+expect(not sh.ran("--schedule") and not any("--image" in c for c in sh.ran("--backup")),
+       "a service without an age limit or a log check is delivered as before")
+
+
+class Unschedulable(FakeShell):
+    def run(self, command, env=None, input=None, check=True):
+        result = super().run(command, env, input, check)
+        if command[-1] == "--schedule":
+            return subprocess.CompletedProcess(command, 1, "", "ERROR: launchctl refused")
+        return result
+
+
+refusing = Unschedulable()
+result, text = run_delivery(refusing, config=EXPIRING)
+expect(isinstance(result, deliver.DeliveryError) and "not scheduled" in str(result) and refusing.saved,
+       f"an unscheduled backup fails the delivery after the release is recorded: {result}")
+
 # A service without a database that mounts the engine's socket (the sandbox runner).
 WORKER = {key: value for key, value in DEMO.items() if key != "database"} | {"socket": True}
 worker = FakeShell(state={"current": OLD})
