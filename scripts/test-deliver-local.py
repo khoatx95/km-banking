@@ -111,11 +111,12 @@ OLD = "localhost:5005/kbi/demo@sha256:" + "b" * 64
 
 class FakeShell:
     def __init__(self, dirty=False, check_status=0, healthy=True, deploy_fails=False, state=None, e2e_status=0,
-                 drill_status=0):
+                 drill_status=0, schema=True):
         self.commands, self.envs, self.inputs, self.keychain = [], [], [], {}
         self.states = {"demo": dict(state or {})}
         self.dirty, self.check_status, self.is_healthy, self.deploy_fails = dirty, check_status, healthy, deploy_fails
         self.saved, self.e2e_status, self.drill_status = None, e2e_status, drill_status
+        self.schema = schema
 
     def run(self, command, env=None, input=None, check=True):
         self.commands.append(list(command))
@@ -127,6 +128,8 @@ class FakeShell:
             out = " M services/demo/pom.xml" if self.dirty else ""
         elif command[:2] == ["git", "rev-parse"]:
             out = "c" * 40
+        elif input and "from pg_tables" in input:
+            out = "t" if self.schema else "f"
         elif command[:2] == ["docker", "inspect"]:
             out = json.dumps([DIGEST])
         elif "check-image.py" in joined:
@@ -256,6 +259,20 @@ expect(sh.envs[drills[0]] == {"DEMO_DB_PASSWORD": sh.keychain["DEMO_DB_PASSWORD"
                               "DEMO_DB_RUNTIME_PASSWORD": sh.keychain["DEMO_DB_RUNTIME_PASSWORD"]},
        "the drill gets the database passwords, and only them, from the environment")
 expect("Restore drill of demo: passed" in text, "the drill's result is reported")
+# The first release finds a database without a schema: there is nothing to restore yet.
+def drilled(sh):
+    return any("restore-drill.py" in " ".join(map(str, command)) for command in sh.commands)
+
+
+first = FakeShell(schema=False, drill_status=1)
+result, text = run_delivery(first)
+expect(result == 0 and not drilled(first) and "no restore drill" in text,
+       f"a first delivery has nothing to drill: {result} {text}")
+# After a release, an empty database is a loss, so the drill runs and stops the delivery.
+emptied = FakeShell(schema=False, drill_status=1, state={"current": OLD})
+result, text = run_delivery(emptied)
+expect(isinstance(result, deliver.DeliveryError) and drilled(emptied),
+       f"a database emptied after a release fails its drill: {result}")
 compose_text = (REPO / "deploy/local/compose.yaml").read_text()
 databases = re.findall(r"^\s+image: (postgres:\S+)$", compose_text, re.M)
 expect(all(image == deliver.DATABASE_IMAGE for image in databases),

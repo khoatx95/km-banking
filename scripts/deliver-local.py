@@ -343,6 +343,12 @@ def psql(sh, env, database, sql, project=None):
                    "-U", database["owner"], "-d", database["name"], input=sql, project=project).stdout.strip()
 
 
+def schemaless(sh, env, database):
+    """Whether the database holds no table at all; only a clear answer counts."""
+    return psql(sh, env, database, "select exists (select 1 from pg_tables where schemaname not in "
+                                   "('pg_catalog', 'information_schema'))") == "f"
+
+
 def provision_runtime_role(sh, env, database, project=None):
     """Create or update the runtime role; migrations grant it data access (DEC-013 K26 Q1)."""
     role, password = database["runtime"], env[database["runtimeSecret"]]
@@ -586,16 +592,21 @@ def deliver(service, sh=None, say=print):
         saved = backup_all(sh, env, config, f"before-{version}")
         say(f"  backup {saved} in volume {PROJECT}_{database['backups']}")
 
-        say("- restore drill of the backup")
-        # The backup must restore before the new release migrates the data (STD-DB-09, STD-REL-09);
-        # the passwords reach the drill as environment variables.
-        secrets = {name: env[name] for name in (database["ownerSecret"], database["runtimeSecret"])}
-        result = sh.run([sys.executable, str(REPO / "scripts/restore-drill.py"), service, "--backup", saved],
-                        env=secrets, check=False)
-        for line in result.stdout.splitlines()[:2]:
-            say(f"  {line.strip()}")
-        checked(f"restore drill {service}", result.returncode, result.stdout,
-                f"backup {saved} failed its restore drill (scripts/restore-drill.py); nothing was deployed", say)
+        if previous is None and schemaless(sh, env, database):
+            # Before the first release has started, no migration has run. Once a release was deployed,
+            # an empty database is a loss and the drill fails on it.
+            say("- no restore drill: the database has no schema yet and no release was deployed")
+        else:
+            say("- restore drill of the backup")
+            # The backup must restore before the new release migrates the data (STD-DB-09, STD-REL-09);
+            # the passwords reach the drill as environment variables.
+            secrets = {name: env[name] for name in (database["ownerSecret"], database["runtimeSecret"])}
+            result = sh.run([sys.executable, str(REPO / "scripts/restore-drill.py"), service, "--backup", saved],
+                            env=secrets, check=False)
+            for line in result.stdout.splitlines()[:2]:
+                say(f"  {line.strip()}")
+            checked(f"restore drill {service}", result.returncode, result.stdout,
+                    f"backup {saved} failed its restore drill (scripts/restore-drill.py); nothing was deployed", say)
 
     say("- metrics: Prometheus configuration and SLO rules")
     provision_prometheus(sh, env)

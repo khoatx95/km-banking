@@ -200,9 +200,10 @@ def kafka_access(spec):
     for prefix in spec.get("write_prefixes", []):
         lines.append(f"{KAFKA}kafka-acls.sh {ADMIN} --add {user} --operation Write --operation Describe "
                      f"--topic {prefix} --resource-pattern-type prefixed")
-    for name in spec.get("read_topics", []):
-        lines.append(f"{KAFKA}kafka-acls.sh {ADMIN} --add {user} --operation Read --operation Describe "
-                     f"--topic {name}")
+    if spec.get("read_topics"):
+        # One call for all of them: each run of the tool starts a JVM.
+        topics = " ".join(f"--topic {name}" for name in spec["read_topics"])
+        lines.append(f"{KAFKA}kafka-acls.sh {ADMIN} --add {user} --operation Read --operation Describe {topics}")
     for prefix in spec.get("internal_prefix", []):
         lines.append(f"{KAFKA}kafka-acls.sh {ADMIN} --add {user} --operation Read --operation Write "
                      f"--operation Describe --operation DescribeConfigs --topic {prefix} "

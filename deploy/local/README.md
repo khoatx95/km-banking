@@ -104,7 +104,8 @@ outside the stack trusts the local authority, whose certificate is in the Keycha
   runtime role's grants and reads, dumps and restores the live database into
   `<name>_restore_check` and compares both (Flyway history, constraints, indexes, grants, row
   counts and content digests), measures the recovery point and time, and drops both scratch
-  databases. A backup that fails its drill stops the delivery before the deployment; the report
+  databases. A first delivery has no drill: its database has no
+  schema until the service has started once. A backup that fails its drill stops the delivery before the deployment; the report
   is in `build/reports/restore-drill/<name>.json`. A
   rollback keeps the data (DEC-013 K32 Q3); restoring is a manual step for real corruption, by hand
   with `pg_restore --clean --if-exists --single-transaction` from a container on the database's
