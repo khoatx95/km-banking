@@ -1307,10 +1307,16 @@
         "SQL assertions"
       ],
       "catalogVerification": "Retention and deletion policies",
-      "state": "not-yet-applicable",
-      "trigger": "database",
-      "verifiers": [],
-      "unverified": "A service owns a database. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "DB-004 and IDEM-004 for services with a database and a retention rule. Each period is the service's requirement; that every stored field has one is a review question. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "distributed-systems/assume-partial-failure",
@@ -1326,10 +1332,16 @@
         "WireMock"
       ],
       "catalogVerification": "Dependency failure scenarios",
-      "state": "not-yet-applicable",
-      "trigger": "remote-calls",
-      "verifiers": [],
-      "unverified": "A service calls another service or an external system. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "EXT-006 to EXT-008 for services that call another system. Only the failures those tests force are shown. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "distributed-systems/assume-duplicate-delivery",
@@ -1344,10 +1356,16 @@
         "JUnit"
       ],
       "catalogVerification": "Duplicate message handling",
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "unverified": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-009 and IDEM-002 for services that consume messages. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "distributed-systems/eventual-consistency",
@@ -1362,10 +1380,16 @@
         "Testcontainers"
       ],
       "catalogVerification": "State converges within a deadline",
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "unverified": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "CONS-004 and CONS-005 for services that publish or consume events. The tests wait for convergence with their own limit; no deadline under load is proven. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "distributed-systems/reliable-event-publishing",
@@ -1379,10 +1403,16 @@
         "Kafka and PostgreSQL Testcontainers"
       ],
       "catalogVerification": "Event survives specified failure scenarios",
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "unverified": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "CONS-002 to CONS-004 for services with a transactional outbox. A restart of the relay and a lost replication slot are not tested. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "distributed-systems/distributed-transaction-management",
@@ -1415,10 +1445,16 @@
         "JUnit"
       ],
       "catalogVerification": "Required event processing order",
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "unverified": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-010 for services that need an order. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "distributed-systems/timeout-everywhere",
@@ -1459,10 +1495,16 @@
         "JUnit"
       ],
       "catalogVerification": "Maximum attempts and retry behavior",
-      "state": "not-yet-applicable",
-      "trigger": "remote-calls",
-      "verifiers": [],
-      "unverified": "A service calls another service or an external system. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "RES-001 to RES-004 for services that retry. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "distributed-systems/circuit-breaker",
@@ -1486,7 +1528,7 @@
           "check": "scripts/check-integration-tests.py"
         }
       ],
-      "unverified": "Services that call another through a circuit breaker show it opening, refusing calls while open and closing after successful trial calls (RES-005, RES-006); the evidence gate requires those tests when the capability is declared (DEC-013 K7). No service makes such calls yet."
+      "unverified": "Services that call another through a circuit breaker show it opening, refusing calls while open and closing after successful trial calls (RES-005, RES-006); the evidence gate requires those tests when the capability is declared (DEC-013 K7). audit does, for its signing service."
     },
     {
       "id": "distributed-systems/bulkhead-isolation",
@@ -1503,9 +1545,9 @@
       ],
       "catalogVerification": "Resource isolation under concurrent workloads",
       "state": "not-yet-applicable",
-      "trigger": "remote-calls",
       "verifiers": [],
-      "unverified": "A service calls another service or an external system. That service's tests show this and are listed here as verifiers."
+      "trigger": "pattern-adoption",
+      "unverified": "A service declares the Bulkhead pattern; RES-007 then shows its limit. audit has one outbound dependency and no bulkhead."
     },
     {
       "id": "distributed-systems/backpressure",
@@ -1540,9 +1582,9 @@
       ],
       "catalogVerification": "Fallback behavior",
       "state": "not-yet-applicable",
-      "trigger": "first-service",
       "verifiers": [],
-      "unverified": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+      "trigger": "fallback",
+      "unverified": "A service falls back when a dependency fails; RES-009 then shows it. audit retries and reports instead."
     },
     {
       "id": "distributed-systems/failure-isolation",
@@ -1687,10 +1729,9 @@
         "OpenTelemetry"
       ],
       "catalogVerification": "Number of downstream calls",
-      "state": "not-yet-applicable",
-      "trigger": "remote-calls",
+      "state": "manual",
       "verifiers": [],
-      "unverified": "A service calls another service or an external system. That service's tests show this and are listed here as verifiers."
+      "unverified": "No requirement sets a budget of downstream calls; review the calls each request and job makes."
     },
     {
       "id": "performance-and-scalability/asynchronous-processing",
@@ -1707,10 +1748,16 @@
         "ArchUnit"
       ],
       "catalogVerification": "Asynchronous execution and completion",
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "unverified": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-004 and JOB-001: work runs outside the request and completes. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "performance-and-scalability/load-shedding",
@@ -2370,10 +2417,16 @@
         "JaCoCo"
       ],
       "catalogVerification": "Specified error scenarios",
-      "state": "not-yet-applicable",
-      "trigger": "remote-calls",
-      "verifiers": [],
-      "unverified": "A service calls another service or an external system. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "EXT-006, EXT-008, MSG-005, MSG-007 and ERR-001 to ERR-006, by capability. Which further error scenarios a requirement names is a review question. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "testing/concurrency-testing",
@@ -2528,7 +2581,7 @@
           "check": "scripts/check-integration-tests.py"
         }
       ],
-      "unverified": "Services continue a caller's W3C traceparent and log its trace.id in ECS (DEC-013 K6); the evidence gate requires the tracing tests of a declaring service. No service exists yet."
+      "unverified": "Services continue a caller's W3C traceparent and log its trace.id in ECS (DEC-013 K6); the evidence gate requires the tracing tests of a declaring service."
     },
     {
       "id": "observability/correlation",
@@ -2543,10 +2596,16 @@
         "Kafka integration tests"
       ],
       "catalogVerification": "Request ID and event ID propagation",
-      "state": "not-yet-applicable",
-      "trigger": "first-service",
-      "verifiers": [],
-      "unverified": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "OBS-004 and OBS-005: the W3C trace context crosses calls and messages. No separate request ID is returned to a caller (ERR-007 applies only when required). The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "observability/actionable-metrics",
@@ -2616,10 +2675,16 @@
         "JUnit"
       ],
       "catalogVerification": "Required business metrics",
-      "state": "not-yet-applicable",
-      "trigger": "security",
-      "verifiers": [],
-      "unverified": "A service authenticates and authorizes requests. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "OBS-003 for services with business metrics. Which metrics the business needs is a review question. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "observability/slo-driven-monitoring",
@@ -2650,7 +2715,7 @@
           "check": "scripts/check-slo.py"
         }
       ],
-      "unverified": "Each service declares its SLOs in services/<name>/slo.yaml (DEC-013 K38 Q1). scripts/check-slo.py validates them with Sloth, fails when slo-rules.yaml is not what Sloth generates, and runs promtool check and test rules; the local Prometheus evaluates the rules (DEC-013 K38 Q2). No service declares SLOs yet; whether the objectives fit the users is a review question."
+      "unverified": "Each service declares its SLOs in services/<name>/slo.yaml (DEC-013 K38 Q1). scripts/check-slo.py validates them with Sloth, fails when slo-rules.yaml is not what Sloth generates, and runs promtool check and test rules; the local Prometheus evaluates the rules (DEC-013 K38 Q2). audit declares its objectives; whether the objectives fit the users is a review question."
     },
     {
       "id": "observability/sensitive-data-protection",

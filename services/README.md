@@ -4,7 +4,7 @@ Each application, with its responsibility:
 
 | Application | Responsibility |
 |---|---|
-| none yet | |
+| [audit](audit/README.md) | Tamper-evident audit log of customer onboarding (PRD-003) |
 
 Place each application in `services/<application-name>/`. An application may
 contain multiple modules. Java production code belongs in `src/main/java/`

@@ -8,6 +8,7 @@
     "database": "A service owns a database",
     "events": "A service publishes or consumes events",
     "remote-calls": "A service calls another service or an external system",
+    "fallback": "A service falls back to another behaviour when a dependency fails",
     "service-interaction": "Services interact through contracts and cross-service workflows",
     "security": "A service authenticates and authorizes requests",
     "multi-tenancy": "A service serves several tenants",

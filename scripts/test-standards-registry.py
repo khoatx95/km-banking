@@ -78,17 +78,17 @@ with tempfile.TemporaryDirectory(prefix="kbi standards registry ") as temporary:
          "prd-blocks rule 'plantuml' is not defined")
     case("enforced without gate", lambda r: [v.update(gate=False) for v in find(r, "STD-DEP-02")["verifiers"]],
          "enforced without a gating verifier")
-    case("not-yet-applicable with verifiers", lambda r: find(r, "STD-MSG-02")["verifiers"].append(
+    case("not-yet-applicable with verifiers", lambda r: find(r, "STD-REL-05")["verifiers"].append(
         {"tool": "spectral", "rule": "spectral:oas", "gate": False, "check": "scripts/check-api.sh"}),
          "not-yet-applicable must not list verifiers")
-    case("not-yet-applicable without applicableWhen", lambda r: find(r, "STD-MSG-02").pop("applicableWhen"),
+    case("not-yet-applicable without applicableWhen", lambda r: find(r, "STD-REL-05").pop("applicableWhen"),
          "not-yet-applicable needs applicableWhen")
     # The cases turn a standard that waits for a trigger into a deferred one.
-    case("deferred without unverified", lambda r: find(r, "STD-MSG-02").update(state="deferred"),
+    case("deferred without unverified", lambda r: find(r, "STD-REL-05").update(state="deferred"),
          "deferred needs unverified")
     case("missing trigger",
-         lambda r: (find(r, "STD-MSG-02").update(state="deferred", unverified="Not decided."),
-                    find(r, "STD-MSG-02").pop("trigger")),
+         lambda r: (find(r, "STD-REL-05").update(state="deferred", unverified="Not decided."),
+                    find(r, "STD-REL-05").pop("trigger")),
          "deferred needs a trigger from config/follow-ups/triggers.json")
     case("manual without review", lambda r: find(r, "STD-ARCH-05").pop("manualReview"), "manual needs manualReview")
     case("duplicate id", lambda r: find(r, "STD-CODE-02").update(id="STD-CODE-01"), "ids are unique")

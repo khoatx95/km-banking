@@ -293,9 +293,9 @@
         "jqwik"
       ],
       "state": "not-yet-applicable",
-      "trigger": "http-api",
       "verifiers": [],
-      "applicableWhen": "A service exposes HTTP endpoints. That service's tests show this and are listed here as verifiers."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the State pattern."
     },
     {
       "id": "application/dependency-injection",
@@ -626,9 +626,9 @@
         "jqwik"
       ],
       "state": "not-yet-applicable",
-      "trigger": "first-service",
       "verifiers": [],
-      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Entity pattern."
     },
     {
       "id": "domain-driven-design/value-object",
@@ -747,7 +747,7 @@
       ],
       "state": "deferred",
       "verifiers": [],
-      "trigger": "events",
+      "trigger": "decision",
       "unverified": "The domain event envelope and immutable payload policy are not decided. Integration events are covered by the AsyncAPI checks. Emission on valid transitions needs tests."
     },
     {
@@ -877,7 +877,7 @@
           "check": "scripts/check-integration-tests.py"
         }
       ],
-      "unverified": "Services that designate optimistically locked entities show a stale version refused by the adapter and by the database, If-Match required (428) and a stale If-Match refused (412) (DB-011, CON-004). No service exists yet. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+      "unverified": "Services that designate optimistically locked entities show a stale version refused by the adapter and by the database, If-Match required (428) and a stale If-Match refused (412) (DB-011, CON-004). No service locks optimistically yet: audit locks its chain head. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "persistence/pessimistic-locking",
@@ -991,10 +991,16 @@
         "JUnit",
         "DB constraints/triggers where used"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "http-api",
-      "verifiers": [],
-      "applicableWhen": "A service exposes HTTP endpoints. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "AUDIT-01, AUDIT-02 and AUDIT-04, by capability. Which actions have to be audited is each service's requirement. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "persistence/cursor-pagination",
@@ -1141,8 +1147,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. AsyncAPI contracts and broker tests assert correlated state transitions and compensation on each declared failure path (PAT-003)."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Saga Choreography pattern in architecture.json."
     },
     {
       "id": "distributed-transaction/saga-orchestration",
@@ -1162,8 +1168,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Tests assert the transition graph, compensations, retry, and restart recovery (PAT-003)."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Saga Orchestration pattern in architecture.json."
     },
     {
       "id": "distributed-transaction/transactional-outbox",
@@ -1181,10 +1187,16 @@
         "JUnit",
         "DB constraints"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "CONS-002 to CONS-004. A crash of the relay is not forced. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "distributed-transaction/transactional-inbox",
@@ -1202,10 +1214,16 @@
         "UNIQUE constraint",
         "JUnit"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "IDEM-002, MSG-009 and CONS-008. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "distributed-transaction/two-phase-commit-2pc",
@@ -1225,8 +1243,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. XA integration tests inject prepare and commit failures and assert recovery decisions (PAT-009)."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Two-Phase Commit (2PC) pattern in architecture.json."
     },
     {
       "id": "distributed-transaction/compensating-transaction",
@@ -1245,8 +1263,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Tests assert semantic reversal, repeated compensation safety and failure recovery (PAT-032)."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Compensating Transaction pattern in architecture.json."
     },
     {
       "id": "distributed-transaction/idempotent-consumer",
@@ -1264,10 +1282,16 @@
         "UNIQUE constraint",
         "JUnit"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-009, IDEM-002 and CON-006, also for deliveries at the same time. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "distributed-transaction/event-sourcing",
@@ -1288,8 +1312,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Tests assert that replay reproduces aggregate state, expected stream versions and append-only permissions (PAT-010, PAT-022, PAT-033). DEC-005 Q5 already requires the declaration to agree with `data: event-sourcing`."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Event Sourcing pattern in architecture.json."
     },
     {
       "id": "distributed-transaction/change-data-capture-cdc",
@@ -1306,10 +1330,16 @@
         "TC PostgreSQL + Debezium + broker",
         "JUnit"
       ],
-      "state": "not-yet-applicable",
-      "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Testcontainers PostgreSQL, Debezium and broker tests assert committed changes emitted, rolled-back changes absent, restart recovery and duplicates (PAT-030)."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "CONS-003 and CONS-004. A restart of Kafka Connect and a lost replication slot are not tested. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "messaging/publish-subscribe",
@@ -1329,8 +1359,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Broker tests assert that each subscriber group receives the event; AsyncAPI checks already validate the contract (PAT-040)."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Publish–Subscribe pattern in architecture.json."
     },
     {
       "id": "messaging/competing-consumers",
@@ -1349,8 +1379,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Broker tests assert group assignment and duplicate-safe effects (PAT-013, PAT-040)."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Competing Consumers pattern in architecture.json."
     },
     {
       "id": "messaging/producer-consumer",
@@ -1371,8 +1401,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Broker tests assert contract and delivery; ARCH-ADAPTER-SEPARATION already forbids direct adapter dependencies."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Producer–Consumer pattern in architecture.json."
     },
     {
       "id": "messaging/request-reply",
@@ -1391,8 +1421,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Broker tests assert correlation IDs, reply routing, timeouts and unmatched responses."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Request–Reply pattern in architecture.json."
     },
     {
       "id": "messaging/message-router",
@@ -1411,8 +1441,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Parameterized tests assert the routing table and the default branch."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Message Router pattern in architecture.json."
     },
     {
       "id": "messaging/message-filter",
@@ -1431,8 +1461,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Tests assert accepted and rejected fixtures and no downstream action for filtered input."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Message Filter pattern in architecture.json."
     },
     {
       "id": "messaging/message-translator",
@@ -1453,8 +1483,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Tests assert mappings and schema validity; MapStruct mappings already fail on unmapped targets (Data Mapper)."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Message Translator pattern in architecture.json."
     },
     {
       "id": "messaging/message-enricher",
@@ -1473,8 +1503,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Tests assert the enriched fields and the dependency failure policy."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Message Enricher pattern in architecture.json."
     },
     {
       "id": "messaging/splitter",
@@ -1492,8 +1522,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Tests assert output cardinality, correlation IDs and content preservation."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Splitter pattern in architecture.json."
     },
     {
       "id": "messaging/aggregator",
@@ -1512,8 +1542,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Tests assert grouping, completion, and duplicate and missing parts."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Aggregator pattern in architecture.json."
     },
     {
       "id": "messaging/dead-letter-queue",
@@ -1530,10 +1560,16 @@
         "TC broker",
         "JUnit"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-005 and MSG-007. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "messaging/retry-topic",
@@ -1552,8 +1588,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Kafka tests assert the retry destination, attempt count, terminal routing and ordering policy (PAT-020, PAT-041)."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Retry Topic pattern in architecture.json."
     },
     {
       "id": "messaging/claim-check",
@@ -1572,8 +1608,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Tests assert reference retrieval, integrity, missing payloads and cleanup."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Claim Check pattern in architecture.json."
     },
     {
       "id": "messaging/fan-out",
@@ -1592,8 +1628,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Broker tests assert that each declared destination receives the message."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Fan-out pattern in architecture.json."
     },
     {
       "id": "messaging/fan-in",
@@ -1612,8 +1648,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Broker tests assert convergence from every declared input and the correlation policy."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Fan-in pattern in architecture.json."
     },
     {
       "id": "resilience/circuit-breaker",
@@ -1640,7 +1676,7 @@
           "check": "scripts/check-integration-tests.py"
         }
       ],
-      "unverified": "Services that call another through a circuit breaker show it opening, refusing calls while open and closing after successful trial calls (RES-005, RES-006; DEC-013 K7). No service makes such calls yet; thresholds are configuration, not proven right under load."
+      "unverified": "Services that call another through a circuit breaker show it opening, refusing calls while open and closing after successful trial calls (RES-005, RES-006; DEC-013 K7). Thresholds are configuration, not proven right under load."
     },
     {
       "id": "resilience/retry",
@@ -1838,8 +1874,8 @@
       ],
       "state": "not-yet-applicable",
       "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. StepVerifier or broker tests assert demand or bounded queues, pause and resume, and overflow policy."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Backpressure pattern in architecture.json."
     },
     {
       "id": "resilience/load-shedding",
@@ -2468,9 +2504,9 @@
         "JUnit"
       ],
       "state": "not-yet-applicable",
-      "trigger": "security",
       "verifiers": [],
-      "applicableWhen": "A service authenticates and authorizes requests. That service's tests show this and are listed here as verifiers."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares attribute-based access control. audit decides by role only."
     },
     {
       "id": "security-observability/policy-enforcement-point",
@@ -2652,10 +2688,16 @@
         "WireMock",
         "captured logs"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "first-service",
-      "verifiers": [],
-      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "OBS-004 and OBS-005; the W3C trace ID is the correlation ID. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "security-observability/distributed-tracing",
@@ -2672,10 +2714,16 @@
         "OpenTelemetry SDK in-memory span exporter",
         "JUnit"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "first-service",
-      "verifiers": [],
-      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "OBS-004 and OBS-005 show propagation. Parent and child spans are not asserted. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "security-observability/structured-logging",

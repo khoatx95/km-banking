@@ -1594,10 +1594,16 @@
         "scheduled-job tests",
         "OPA"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "database",
-      "verifiers": [],
-      "applicableWhen": "A service owns a database. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "DB-004, IDEM-004 and JOB-001 show removal after a period. That a test uses a fixed clock is a review question. Backups expire by age and are checked by scripts/test-backup.py. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "STD-DB-09",
@@ -1697,10 +1703,16 @@
         "JSON Schema",
         "JUnit"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-002, MSG-003 and CONTRACT-005. Only the attributes and the binding the contracts declare. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "STD-MSG-03",
@@ -1730,7 +1742,7 @@
           "check": "scripts/check-api.sh"
         }
       ],
-      "unverified": "The payload is JSON Schema in api/asyncapi.yaml, without a registry (DEC-010 Q4, STC-008). A consumer validates every event against that schema at runtime (DEC-011 Q1); no service has a consumer yet."
+      "unverified": "The payload is JSON Schema in api/asyncapi.yaml, without a registry (DEC-010 Q4, STC-008). A consumer validates every event against that schema at runtime (DEC-011 Q1)."
     },
     {
       "id": "STD-MSG-04",
@@ -1838,10 +1850,16 @@
         "Toxiproxy",
         "JUnit"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-008 and MSG-011. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "STD-MSG-08",
@@ -1859,10 +1877,16 @@
         "JUnit virtual/fixed clock",
         "broker tests"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-006, RES-003 and RES-004. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "STD-MSG-09",
@@ -1880,10 +1904,16 @@
         "Broker Testcontainers",
         "JUnit"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-007 for services with a dead-letter topic. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "STD-MSG-10",
@@ -1901,10 +1931,16 @@
         "Database UNIQUE constraints",
         "broker replay tests"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-009 and IDEM-002. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "STD-MSG-11",
@@ -1922,10 +1958,16 @@
         "Broker Testcontainers",
         "JUnit sequence assertions"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-010 for services that need an order. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "STD-OBS-01",
@@ -1944,10 +1986,10 @@
         "OTel SDK in-memory exporter",
         "collector config validation"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "first-service",
+      "state": "deferred",
       "verifiers": [],
-      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+      "trigger": "decision",
+      "unverified": "Which spans, resource attributes and exporter settings are required is not decided. Trace propagation is checked as STD-OBS-02."
     },
     {
       "id": "STD-OBS-02",
@@ -1965,10 +2007,16 @@
         "OTel propagator tests",
         "WireMock"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "first-service",
-      "verifiers": [],
-      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "OBS-004 and OBS-005. Spans beyond the propagated context are not asserted. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "STD-OBS-03",
@@ -2040,10 +2088,16 @@
         "WireMock",
         "JUnit"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "first-service",
-      "verifiers": [],
-      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "OBS-004 and OBS-005; the W3C trace ID is the correlation ID. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "STD-OBS-06",
@@ -2061,10 +2115,9 @@
         "Micrometer MeterRegistry tests",
         "promtool"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "security",
+      "state": "manual",
       "verifiers": [],
-      "applicableWhen": "A service authenticates and authorizes requests. That service's tests show this and are listed here as verifiers."
+      "manualReview": "Review metric names, tags and units against DEC-013 K26 Q3 and that no tag has unbounded values."
     },
     {
       "id": "STD-OBS-07",
@@ -2128,7 +2181,7 @@
           "check": "scripts/check-slo.py"
         }
       ],
-      "unverified": "Each service declares its SLOs in services/<name>/slo.yaml (DEC-013 K38 Q1). scripts/check-slo.py validates them with Sloth, fails when slo-rules.yaml is not what Sloth generates, and runs promtool check and test rules; the local Prometheus evaluates the rules (DEC-013 K38 Q2). No service declares SLOs yet; whether the objectives fit the users is a review question."
+      "unverified": "Each service declares its SLOs in services/<name>/slo.yaml (DEC-013 K38 Q1). scripts/check-slo.py validates them with Sloth, fails when slo-rules.yaml is not what Sloth generates, and runs promtool check and test rules; the local Prometheus evaluates the rules (DEC-013 K38 Q2). audit declares its objectives; whether the objectives fit the users is a review question."
     },
     {
       "id": "STD-OBS-09",
@@ -2267,10 +2320,16 @@
         "REST Assured",
         "Karate"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "first-service",
-      "verifiers": [],
-      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "github-actions",
+          "rule": "delivery-verification.yml",
+          "gate": true,
+          "check": ".github/workflows/delivery-verification.yml"
+        }
+      ],
+      "unverified": "Each service's end-to-end tests (classes named *E2E) run against its deployed image: by delivery before it deploys, and by CI on main (DEC-013 K25). Which workflows are critical is a review question; other branches do not run them."
     },
     {
       "id": "STD-TEST-05",
@@ -2541,10 +2600,16 @@
         "Resilience4j + JUnit",
         "OPA"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "remote-calls",
-      "verifiers": [],
-      "applicableWhen": "A service calls another service or an external system. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "RES-001 to RES-004 for services that retry. A total deadline over all attempts is not checked (audit has none, DEC-022). The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "STD-REL-03",
@@ -2561,10 +2626,16 @@
       "candidateTools": [
         "Resilience4j + JUnit"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "remote-calls",
-      "verifiers": [],
-      "applicableWhen": "A service calls another service or an external system. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "RES-005 and RES-006 for services with a circuit breaker. Thresholds are not proven right under load. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "STD-REL-04",
@@ -2610,9 +2681,9 @@
         "k6"
       ],
       "state": "not-yet-applicable",
-      "trigger": "remote-calls",
       "verifiers": [],
-      "applicableWhen": "A service calls another service or an external system. That service's tests show this and are listed here as verifiers."
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the Bulkhead pattern. The database pool limit is shown by RESOURCE-002."
     },
     {
       "id": "STD-REL-06",
@@ -2710,10 +2781,16 @@
       "candidateTools": [
         "Automated backup/restore and failover drills"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "database",
-      "verifiers": [],
-      "applicableWhen": "A service owns a database. That service's tests show this and are listed here as verifiers."
+      "state": "report-only",
+      "verifiers": [
+        {
+          "tool": "restore-drill",
+          "rule": "recovery-measurement",
+          "gate": false,
+          "check": "scripts/test-restore-drill.py"
+        }
+      ],
+      "unverified": "Each restore drill reports the recovery point (the backup's age) and the restore time of a delivery backup; no limit is set for the local stack. PRD-003 AC-019 sets one for a hosted environment."
     },
     {
       "id": "STD-REL-10",
@@ -2915,10 +2992,16 @@
         "JUnit",
         "flag configuration schema"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "feature-flags",
-      "verifiers": [],
-      "applicableWhen": "Convention decided (DEC-013 K11 Q13d): boolean @ConfigurationProperties under <service>.features.*, default false, both branches tested (CFG-007). Applies when a service introduces a flag."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "CFG-006 and CFG-007 for services with a feature flag. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "STD-CFG-07",

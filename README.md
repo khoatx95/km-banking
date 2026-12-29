@@ -2,7 +2,8 @@
 
 Engineering knowledge, verification tooling and applications of KM Banking.
 
-No application exists yet.
+One application exists: [audit](services/audit/README.md), the tamper-evident audit log of
+customer onboarding. It runs on the local Docker Compose stack with synthetic data.
 
 ## Layout
 

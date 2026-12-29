@@ -1214,10 +1214,9 @@
         "SonarQube",
         "integration tests"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "first-service",
+      "state": "manual",
       "verifiers": [],
-      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+      "manualReview": "Review that no call to another system runs inside a unit of work; no ArchUnit rule or test shows it."
     },
     {
       "id": "ARCH-TX-006",
@@ -1768,10 +1767,16 @@
         "Schema Registry",
         "Testcontainers"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-009 and IDEM-002 for services that consume messages. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "ARCH-EVT-008",
@@ -1783,10 +1788,16 @@
         "Schema Registry",
         "Testcontainers"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-005 to MSG-007 for services that consume messages. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "ARCH-EVT-009",
@@ -1798,10 +1809,16 @@
         "Schema Registry",
         "Testcontainers"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "CONS-002 to CONS-004 for services with a transactional outbox; a crash of the relay is not forced. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "ARCH-DEP-001",
@@ -2118,10 +2135,16 @@
         "Maven Enforcer",
         "OPA/Conftest"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "remote-calls",
-      "verifiers": [],
-      "applicableWhen": "A service calls another service or an external system. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "EXT-003 and DATA-09 for services that call another system: credentials are sent and an untrusted certificate is refused. Which callers a service accepts is checked by its authorization rules. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "ARCH-MS-008",

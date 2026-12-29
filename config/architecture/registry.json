@@ -476,10 +476,16 @@
         }
       ],
       "level": "integration",
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "manualReview": "MSG-006, MSG-007, MSG-009, MSG-010 and MSG-011 for services that consume messages. Delay is covered only as a restart of the consumer. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "ARCH-017",
@@ -495,10 +501,16 @@
         }
       ],
       "level": "integration",
-      "state": "not-yet-applicable",
-      "trigger": "remote-calls",
-      "verifiers": [],
-      "applicableWhen": "A service calls another service or an external system. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "manualReview": "EXT-006, EXT-007 and RES-008 for services that call another system. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "ARCH-018",
