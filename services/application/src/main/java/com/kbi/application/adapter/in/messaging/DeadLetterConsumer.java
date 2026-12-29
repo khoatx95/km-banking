@@ -22,7 +22,7 @@ public class DeadLetterConsumer {
   public static final String ID = "application-replay";
 
   /** The dead-letter topics, one for each consumed topic (SAD-003 Contracts). */
-  public static final List<String> TOPICS =
+  public static final List<String> DEAD_LETTER_TOPICS =
       List.of(
           deadLetterOf(LifecycleConsumer.STATUS_CHANGED),
           deadLetterOf(LifecycleConsumer.ACCOUNT_CLOSED),
@@ -46,7 +46,7 @@ public class DeadLetterConsumer {
 
   /** The dead-letter topics a replay reads. */
   public String[] topics() {
-    return TOPICS.toArray(String[]::new);
+    return DEAD_LETTER_TOPICS.toArray(String[]::new);
   }
 
   @KafkaListener(

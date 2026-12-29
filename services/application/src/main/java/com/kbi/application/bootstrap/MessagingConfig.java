@@ -46,7 +46,7 @@ class MessagingConfig {
                     "application.audit-recorded.v1",
                     "application.audit-checkpointed.v1",
                     "application.heartbeat.application"),
-                DeadLetterConsumer.TOPICS.stream())
+                DeadLetterConsumer.DEAD_LETTER_TOPICS.stream())
             .map(name ->
                 TopicBuilder.name(name)
                     .partitions(PARTITIONS)
