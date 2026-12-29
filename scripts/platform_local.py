@@ -285,6 +285,64 @@ def provision_bao(sh, env, compose, specs, project=None):
     compose(sh, env, "exec", "-T", "bao", "sh", "-s", input=bao_script(env, specs), project=project)
 
 
+def client_script(spec, client_id, scope_ids):
+    """The kcadm commands that give the client its audiences: one optional scope each, so that a
+    token is made for one audience at a time."""
+    return "".join(f"/opt/keycloak/bin/kcadm.sh update clients/{client_id}/optional-client-scopes/"
+                   f"{scope_ids['aud-' + audience]} -r {spec['realm']} --config /tmp/kcadm.config\n"
+                   for audience in spec["audiences"])
+
+
+def provision_clients(sh, env, compose, specs, project=None):
+    """The Keycloak clients with which services call each other: client credentials with one
+    optional scope for each audience. A spec has "realm", "client", "secret" (the name of the
+    environment value) and "audiences". Run again, it updates the clients: a realm that was imported
+    before is not imported again. The client secret travels on standard input."""
+    if not specs:
+        return
+
+    def keycloak(script, input=None):
+        return compose(sh, env, "exec", "-T", "keycloak", "bash", "-c", script, input=input,
+                       project=project).stdout
+
+    def kcadm(arguments, input=None):
+        return keycloak(f"/opt/keycloak/bin/kcadm.sh {arguments} --config /tmp/kcadm.config", input)
+
+    def ids(listing):
+        return dict(reversed(line.split(",", 1)) for line in listing.split() if "," in line)
+
+    # Keycloak serves TLS only, with a certificate of the stack's own authority.
+    keycloak("rm -f /tmp/provision.p12 && keytool -importcert -noprompt -alias authority -file /certs/ca.pem "
+             "-keystore /tmp/provision.p12 -storetype PKCS12 -storepass changeit >/dev/null 2>&1")
+    kcadm("config truststore --trustpass changeit /tmp/provision.p12")
+    keycloak('KC_CLI_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD" /opt/keycloak/bin/kcadm.sh config credentials '
+             "--server https://localhost:8443 --realm master --user admin --config /tmp/kcadm.config")
+    for spec in specs:
+        realm = spec["realm"]
+        scopes = ids(kcadm(f"get client-scopes -r {realm} --fields id,name --format csv --noquotes"))
+        for audience in spec["audiences"]:
+            if f"aud-{audience}" not in scopes:
+                kcadm(f"create client-scopes -r {realm} -f -", input=json.dumps({
+                    "name": f"aud-{audience}", "protocol": "openid-connect",
+                    "protocolMappers": [{"name": "audience", "protocol": "openid-connect",
+                                         "protocolMapper": "oidc-audience-mapper",
+                                         "config": {"included.custom.audience": audience,
+                                                    "access.token.claim": "true"}}]}))
+        scopes = ids(kcadm(f"get client-scopes -r {realm} --fields id,name --format csv --noquotes"))
+        client = {"clientId": spec["client"], "secret": env[spec["secret"]], "enabled": True, "publicClient": False,
+                  "serviceAccountsEnabled": True, "standardFlowEnabled": False,
+                  "directAccessGrantsEnabled": False}
+        found = kcadm(f"get clients -r {realm} -q clientId={spec['client']} --fields id --format csv "
+                      "--noquotes").split()
+        if found:
+            kcadm(f"update clients/{found[0]} -r {realm} -f -", input=json.dumps(client))
+        else:
+            kcadm(f"create clients -r {realm} -f -", input=json.dumps(client))
+            found = kcadm(f"get clients -r {realm} -q clientId={spec['client']} --fields id --format csv "
+                          "--noquotes").split()
+        keycloak(client_script(spec, found[0], scopes))
+
+
 def connector_config(service, database):
     """The Debezium connector of a service's outbox (DEC-019 Q3, SAD-003 Relay), from the template
     that the service's integration tests also use. Secrets are named, never written; the service's own
@@ -309,7 +367,7 @@ def register_connector(sh, env, compose, name, config, project=None):
         raise PlatformError(f"registering connector {name} answered {status!r}")
 
 
-def provision(sh, env, compose, kafka=(), bao=(), services=(), project=None, say=print):
+def provision(sh, env, compose, kafka=(), bao=(), services=(), clients=(), project=None, say=print):
     """Start and configure the platform. `env` holds the platform secrets, the certificate authority
     and the image variables; `kafka` and `bao` are the specs of the services (see provision_kafka
     and provision_bao), and `services` names those that need certificates of their own."""
@@ -324,6 +382,7 @@ def provision(sh, env, compose, kafka=(), bao=(), services=(), project=None, say
     compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", "--force-recreate", *SERVERS, project=project)
     provision_kafka(sh, env, compose, list(kafka), project=project)
     provision_bao(sh, env, compose, list(bao), project=project)
+    provision_clients(sh, env, compose, list(clients), project=project)
     compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", "--force-recreate", "connect", project=project)
     say("- platform: Kafka access rules, key service and Connect ready")
 

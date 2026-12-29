@@ -22,6 +22,16 @@ A signing is answered at once; when `SIMULATOR_CALLBACK_URL` is set, the result 
 signed with `SIMULATOR_CALLBACK_KEY`. Calls need a bearer credential listed in
 `SIMULATOR_CREDENTIALS`.
 
+## Identity stand-in
+
+Until the `identity` service is built, the simulator also answers the calls of the
+[onboarding service](../../../services/onboarding/README.md)
+([DEC-025](../../../knowledge/decisions/DEC-025-onboarding-orchestrator-choices.md)): sending a code
+(`POST /v1/phone-verifications`), confirming it (any 6 digits but `000000`), reading the verified
+subject, and binding a device. It sends no message and keeps no phone number. It issues no step token
+and its key set (`GET /v1/keys`) is empty, so no customer step passes in the local stack. A request
+needs a bearer token, which it cannot verify.
+
 ## Faults
 
 `POST /_control/faults` takes `{"path": "watchlist/search", "count": 2, "status": 503,

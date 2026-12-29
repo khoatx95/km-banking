@@ -37,6 +37,8 @@ class State:
         self.records = {}  # application ID -> records
         self.signings = {}  # signing reference -> {"digest", "signed", "at"}
         self.callbacks = []  # callbacks sent: {"signingReference", "status"}
+        self.verifications = {}  # phone verification ID -> {"subjectId", "confirmed"}
+        self.devices = {}  # application ID -> device key
 
 
 STATE = State()
@@ -190,6 +192,60 @@ OPERATIONS = {
 }
 
 
+def send_code(data):
+    """A code is never sent: every 6-digit code but 000000 is the right one."""
+    verification = str(uuid.uuid4())
+    expires = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=3)
+    with STATE.lock:
+        # The same phone number is always the same subject; the number itself is not kept.
+        STATE.verifications[verification] = {
+            "subjectId": str(uuid.uuid5(uuid.NAMESPACE_URL, "tel:" + data["phoneNumber"])), "confirmed": False}
+    return 201, {"verificationId": verification, "expiresAt": expires.isoformat().replace("+00:00", "Z")}
+
+
+def confirm_code(verification, data):
+    with STATE.lock:
+        found = STATE.verifications.get(verification)
+        if found is None:
+            return 404, None
+        if data["code"] == "000000":
+            return 422, None
+        found["confirmed"] = True
+    return 204, None
+
+
+def verified_subject(verification):
+    with STATE.lock:
+        found = STATE.verifications.get(verification)
+    if found is None:
+        return 404, None
+    return (200, {"subjectId": found["subjectId"]}) if found["confirmed"] else (409, None)
+
+
+def bind_device(application, data):
+    with STATE.lock:
+        if STATE.devices.setdefault(application, data["deviceKey"]) != data["deviceKey"]:
+            return 409, None
+    return 204, None
+
+
+def identity(method, path, data):
+    """The identity service's part that the onboarding orchestrator calls (DEC-025), until that service
+    is built. It issues no step token: its key set is empty, so no customer step passes in the local stack."""
+    parts = path.strip("/").split("/")
+    if method == "GET" and parts == ["v1", "keys"]:
+        return 200, {"keys": []}
+    if method == "POST" and parts == ["v1", "phone-verifications"]:
+        return send_code(data)
+    if method == "POST" and len(parts) == 4 and parts[1] == "phone-verifications" and parts[3] == "attempts":
+        return confirm_code(parts[2], data)
+    if method == "GET" and len(parts) == 3 and parts[1] == "phone-verifications":
+        return verified_subject(parts[2])
+    if method == "PUT" and len(parts) == 4 and parts[1] == "applications" and parts[3] == "device-binding":
+        return bind_device(parts[2], data)
+    return 404, None
+
+
 def signature(key, timestamp, body):
     return hmac.new(key.encode(), timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
 
@@ -250,8 +306,25 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", "0"))
         return None if length > LARGEST else self.rfile.read(length)
 
+    def identity(self, method, body=None):
+        """An operation of the identity stand-in. Its caller signs in with a token of the stack's
+        Keycloak, which this program cannot verify: it only refuses a request without one. The key set
+        is public, as that of the real service."""
+        if self.path != "/v1/keys" and not self.headers.get("Authorization", "").startswith("Bearer "):
+            return self.reply(401)
+        self.reply(*identity(method, self.path, json.loads(body) if body else None))
+
+    def do_PUT(self):
+        body = self.body()
+        if body is None:
+            self.close_connection = True
+            return self.reply(413)
+        self.identity("PUT", body)
+
     def do_GET(self):
-        if self.path == "/health":
+        if self.path.startswith("/v1/"):
+            self.identity("GET")
+        elif self.path == "/health":
             self.reply(200, {"status": "UP"})
         elif self.path == "/_control/requests":
             with STATE.lock:
@@ -278,6 +351,8 @@ class Handler(BaseHTTPRequestHandler):
             with STATE.lock:
                 STATE.faults.append(json.loads(body))
             return self.reply(204)
+        if self.path.startswith("/v1/"):
+            return self.identity("POST", body)
         path = self.path.strip("/")
         operation = OPERATIONS.get(path)
         if operation is None:

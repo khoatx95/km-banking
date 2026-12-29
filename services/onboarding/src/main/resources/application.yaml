@@ -1,0 +1,105 @@
+# The onboarding orchestrator (PRD-001, SAD-001). Secrets and addresses come from the environment.
+spring:
+  application:
+    name: onboarding
+  # No operation takes a file. A multipart request is then not parsed at all.
+  servlet:
+    multipart:
+      enabled: false
+  threads:
+    virtual:
+      enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  jackson:
+    deserialization:
+      # A value that the service does not know is refused, not silently dropped.
+      fail-on-unknown-properties: true
+  datasource:
+    url: ${ONBOARDING_DB_URL:jdbc:postgresql://localhost:5432/onboarding}
+    username: ${ONBOARDING_DB_RUNTIME_USERNAME:onboarding_app}
+    password: ${ONBOARDING_DB_RUNTIME_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+      # No statement of the service waits for ever: not for a lock, and not in total.
+      connection-init-sql: set lock_timeout = '5s'; set statement_timeout = '10s'
+  flyway:
+    url: ${spring.datasource.url}
+    user: ${ONBOARDING_DB_USERNAME:onboarding}
+    password: ${ONBOARDING_DB_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${ONBOARDING_KAFKA_SERVERS:localhost:9092}
+    consumer:
+      group-id: onboarding
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 100
+    listener:
+      ack-mode: record
+    producer:
+      acks: all
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  shutdown: graceful
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  tracing:
+    sampling:
+      probability: 1.0
+  # Names and buckets the SLO rules read (slo.yaml).
+  opentelemetry:
+    resource-attributes:
+      service.namespace: kbi
+  otlp:
+    metrics:
+      export:
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 500ms
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+onboarding:
+  callers:
+    bff: bff
+  security:
+    keycloak:
+      issuer: ${ONBOARDING_TOKEN_ISSUER:https://localhost:18443/realms/kbi}
+      jwk-set-uri: ${ONBOARDING_TOKEN_KEYS_URI:https://localhost:18443/realms/kbi/protocol/openid-connect/certs}
+    # The identity service issues the step tokens of the customer (PRD-001 FR-012).
+    step:
+      issuer: ${ONBOARDING_STEP_TOKEN_ISSUER:identity}
+      jwk-set-uri: ${ONBOARDING_STEP_TOKEN_KEYS_URI:https://localhost:18205/v1/keys}
+  services:
+    token-uri: ${ONBOARDING_TOKEN_URL:https://localhost:18443/realms/kbi/protocol/openid-connect/token}
+    client-id: onboarding
+    client-secret: ${ONBOARDING_CLIENT_SECRET:}
+    identity: ${ONBOARDING_IDENTITY_URL:https://localhost:18205}
+    application: ${ONBOARDING_APPLICATION_URL:https://localhost:18202}
+  terms:
+    version: ${ONBOARDING_TERMS_VERSION:}
+    digest: ${ONBOARDING_TERMS_DIGEST:}
+  features:
+    # Switched on by a release, when the services that carry the steps exist.
+    new-applications-enabled: ${ONBOARDING_NEW_APPLICATIONS:false}

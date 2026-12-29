@@ -1,0 +1,43 @@
+{
+  "buildCommand": [
+    "./mvnw",
+    "--batch-mode",
+    "verify"
+  ],
+  "failsafeReports": [
+    "target/failsafe-reports"
+  ],
+  "capabilities": [
+    "api-contract",
+    "configuration-properties",
+    "connection-pool",
+    "external-http-client",
+    "jwt-authentication",
+    "messaging",
+    "observability",
+    "rbac",
+    "relational-database",
+    "rest-api",
+    "saga",
+    "scheduled-job",
+    "security",
+    "transactional-outbox"
+  ],
+  "notApplicable": {
+    "API-005": "Deny by default refuses a method without a rule with 403 before it is dispatched (CONFIG-07)",
+    "API-008": "The API has no operation that returns a list",
+    "API-009": "The API has no operation that returns a list",
+    "AUTHN-007": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived",
+    "AUTHN-008": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived",
+    "AUTHZ-003": "Authorization is by request rules and the step token's application; there is no method security",
+    "DB-011": "No optimistic locking: writers lock the application row (tested: CON-005)",
+    "CON-004": "No optimistic locking: writers lock the application row (tested: CON-005)",
+    "ERR-007": "No requirement asks for a correlation ID in a response; logs carry the W3C trace ID",
+    "MIG-007": "This is the first version; there is no previous one to stay compatible with",
+    "RESOURCE-004": "The service has no worker pool of its own",
+    "TX-007": "No transaction timeout is configured; waits are bounded by the lock and statement timeouts (tested: ERR-006)",
+    "CFG-005": "The service has no @Profile (DEC-013)",
+    "RES-007": "No bulkhead: calls to the two services are bounded by their time limit and circuit breaker (DEC-025)",
+    "RES-009": "No fallback: a step that needs an unreachable service is refused and repeated by the customer (DEC-025)"
+  }
+}

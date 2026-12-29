@@ -118,6 +118,16 @@ APPLICATION_DEAD_LETTERS = ["application." + topic.replace(".", "-", 1) + ".dlt"
 INTEGRATION_CONSUMED = list(APPLICATION_CONSUMED)
 INTEGRATION_DEAD_LETTERS = ["integration." + topic.replace(".", "-", 1) + ".dlt" for topic in INTEGRATION_CONSUMED]
 INTEGRATION_CALLERS = ["ekyc", "screening", "identity", "notification", "provisioning", "document"]
+# The events onboarding consumes (SAD-001 Contracts), its commands and its dead letters.
+ONBOARDING_CONSUMED = ["ekyc.check-completed.v1", "identity.phone-owner-checked.v1", "screening.check-completed.v1",
+                       "risk.decision-made.v1", "review.case-decided.v1", "document.terms-signed.v1",
+                       "provisioning.account-created.v1", "provisioning.attempts-exhausted.v1",
+                       "identity.credential-disabled.v1", "document.terms-voided.v1",
+                       "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
+ONBOARDING_DEAD_LETTERS = ["onboarding." + topic.replace(".", "-", 1) + ".dlt" for topic in ONBOARDING_CONSUMED]
+ONBOARDING_COMMANDS = ["onboarding." + command + "-requested.v1" for command in (
+    "ekyc", "phone-owner", "screening", "decision", "review", "signing", "provisioning", "credential-disable",
+    "closure", "terms-void")]
 AUDIT_SIGNING_POLICY = ('path "transit/sign/audit-signing" { capabilities = ["update"] }\n'
                         'path "transit/verify/audit-signing" { capabilities = ["update"] }\n')
 
@@ -216,6 +226,51 @@ SERVICES = {
                        "topics": [("onboarding.status-changed.v1", 3)]}],
             "checks": [{"name": "the status event was processed",
                         "sql": "select exists (select 1 from inbox_event)"}],
+        },
+    },
+    "onboarding": {
+        "image": "ONBOARDING_IMAGE",
+        "secrets": {name: "password" for name in (
+            "ONBOARDING_DB_PASSWORD", "ONBOARDING_DB_RUNTIME_PASSWORD", "ONBOARDING_DB_RELAY_PASSWORD",
+            "ONBOARDING_KAFKA_PASSWORD", "ONBOARDING_CLIENT_SECRET")},
+        "settings": {},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "health": "https://127.0.0.1:18204/actuator/health/readiness",
+        "smoke": ["https://127.0.0.1:18204/actuator/health/liveness"],
+        "database": {"container": "onboarding-db", "name": "onboarding", "owner": "onboarding",
+                     "ownerSecret": "ONBOARDING_DB_PASSWORD", "runtime": "onboarding_app",
+                     "runtimeSecret": "ONBOARDING_DB_RUNTIME_PASSWORD", "relay": "onboarding_relay",
+                     "roles": {"onboarding_relay": {"secret": "ONBOARDING_DB_RELAY_PASSWORD",
+                                                    "replication": True}},
+                     "backups": "onboarding-db-backups", "network": "onboarding-data"},
+        # An onboarding service: a backup never outlives this (PRD-003 FR-025, DEC-019 Q6).
+        "expireAfterDays": 35,
+        "platform": {
+            "kafka": {"user": "onboarding", "secret": "ONBOARDING_KAFKA_PASSWORD",
+                      "write_prefixes": ["onboarding."],
+                      "read_topics": ONBOARDING_CONSUMED + ONBOARDING_DEAD_LETTERS, "groups": ["onboarding"],
+                      "topics": [(name, 3) for name in [
+                          "onboarding.status-changed.v1", "onboarding.audit-recorded.v1",
+                          "onboarding.audit-checkpointed.v1", "onboarding.heartbeat.onboarding",
+                          *ONBOARDING_COMMANDS, *ONBOARDING_DEAD_LETTERS]]},
+            # Its calls to identity and application: one token for each of them.
+            "keycloak": {"realm": "kbi", "client": "onboarding", "secret": "ONBOARDING_CLIENT_SECRET",
+                         "audiences": ["identity", "application"]},
+            "connector": True,
+        },
+        "test": {
+            "port": "28204",
+            "scheme": "https",
+            "identity": {"container": "keycloak", "realm": "kbi", "audience": "onboarding",
+                         "clients": {"bff": [], "e2e-operator": ["operator"]},
+                         "fuzzers": ["bff", "e2e-operator"]},
+            # A second identity of the test stack only: it reads what the outbox relay publishes.
+            "kafka": [{"user": "e2e", "secret": "ONBOARDING_E2E_KAFKA_PASSWORD", "write_prefixes": [],
+                       "read_topics": ["onboarding.audit-recorded.v1"], "groups": ["e2e"]}],
+            # New applications are off by default; the test stack turns them on.
+            "env": {"ONBOARDING_NEW_APPLICATIONS": "true"},
+            "checks": [{"name": "the application was stored",
+                        "sql": "select exists (select 1 from application_workflow)"}],
         },
     },
     "integration": {
@@ -756,7 +811,8 @@ def deliver(service, sh=None, say=print):
         # Compose creates the service's container for its certificate volume; it starts below.
         env[config["image"]] = image
         platform_local.provision(sh, env, compose, kafka=[used["kafka"]],
-                                 bao=[used["bao"]] if "bao" in used else [], services=[service], say=say)
+                                 bao=[used["bao"]] if "bao" in used else [], services=[service],
+                                 clients=[used["keycloak"]] if "keycloak" in used else [], say=say)
 
     database, saved = config.get("database"), None
     if database:

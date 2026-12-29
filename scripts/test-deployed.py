@@ -405,7 +405,9 @@ def test_service(service, image, everything, keep, previous=None, given=None):
             platform_local.provision(sh, env, deliver.compose,
                                      kafka=[needs["kafka"] for needs in platforms] + test_identities,
                                      bao=[needs["bao"] for needs in platforms if "bao" in needs],
-                                     services=used, project=project)
+                                     services=used,
+                                     clients=[needs["keycloak"] for needs in platforms if "keycloak" in needs],
+                                     project=project)
         for name in images:
             if not (database := deliver.SERVICES[name].get("database")):
                 continue
