@@ -407,7 +407,9 @@ def test_service(service, image, everything, keep, previous=None, given=None):
                                      bao=[needs["bao"] for needs in platforms if "bao" in needs],
                                      services=used,
                                      clients=[needs["keycloak"] for needs in platforms if "keycloak" in needs],
-                                     project=project)
+                                     project=project,
+                                     stores=[objects["container"] for name in used
+                                             if (objects := deliver.SERVICES[name].get("objects")) and objects.get("tls")])
         for name in images:
             if not (database := deliver.SERVICES[name].get("database")):
                 continue

@@ -1,0 +1,114 @@
+# Files, read grants and signing of the terms (PRD-001 FR-020 to FR-022, SAD-001). Secrets and
+# addresses come from the environment.
+spring:
+  application:
+    name: document
+  # An upload is the bytes of one file. A multipart request is not parsed at all.
+  servlet:
+    multipart:
+      enabled: false
+  threads:
+    virtual:
+      enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  jackson:
+    deserialization:
+      # A value that the service does not know is refused, not silently dropped.
+      fail-on-unknown-properties: true
+  datasource:
+    url: ${DOCUMENT_DB_URL:jdbc:postgresql://localhost:5432/document}
+    username: ${DOCUMENT_DB_RUNTIME_USERNAME:document_app}
+    password: ${DOCUMENT_DB_RUNTIME_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+      # No statement of the service waits for ever: not for a lock, and not in total.
+      connection-init-sql: set lock_timeout = '5s'; set statement_timeout = '10s'
+  flyway:
+    url: ${spring.datasource.url}
+    user: ${DOCUMENT_DB_USERNAME:document}
+    password: ${DOCUMENT_DB_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${DOCUMENT_KAFKA_SERVERS:localhost:9092}
+    consumer:
+      group-id: document
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 8
+    listener:
+      ack-mode: record
+    producer:
+      acks: all
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  shutdown: graceful
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  tracing:
+    sampling:
+      probability: 1.0
+  # Names and buckets the SLO rules read (slo.yaml).
+  opentelemetry:
+    resource-attributes:
+      service.namespace: kbi
+  otlp:
+    metrics:
+      export:
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 500ms
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+document:
+  callers:
+    readers: ekyc,review
+    content: ekyc,integration,review
+  security:
+    keycloak:
+      issuer: ${DOCUMENT_TOKEN_ISSUER:https://localhost:18443/realms/kbi}
+      jwk-set-uri: ${DOCUMENT_TOKEN_KEYS_URI:https://localhost:18443/realms/kbi/protocol/openid-connect/certs}
+    # The identity service issues the step tokens of the customer (PRD-001 FR-012).
+    step:
+      issuer: ${DOCUMENT_STEP_TOKEN_ISSUER:identity}
+      jwk-set-uri: ${DOCUMENT_STEP_TOKEN_KEYS_URI:https://localhost:18205/v1/keys}
+  services:
+    token-uri: ${DOCUMENT_TOKEN_URL:https://localhost:18443/realms/kbi/protocol/openid-connect/token}
+    client-id: document
+    client-secret: ${DOCUMENT_CLIENT_SECRET:}
+    application: ${DOCUMENT_APPLICATION_URL:https://localhost:18202}
+    integration: ${DOCUMENT_INTEGRATION_URL:https://localhost:18203}
+  key-service:
+    url: ${DOCUMENT_KEY_SERVICE_URL:https://localhost:8200}
+    role-id: document
+    secret-id: ${DOCUMENT_KEY_SERVICE_SECRET_ID:}
+    key-name: document-data
+  store:
+    endpoint: ${DOCUMENT_STORE_URL:https://localhost:8333}
+    bucket: document
+    access-key: ${DOCUMENT_STORE_ACCESS_KEY:}
+    secret-key: ${DOCUMENT_STORE_SECRET_KEY:}
+  # Approved versions of the terms; other words are another version (SAD-001 Versioned policies).
+  terms: ${DOCUMENT_TERMS:classpath:terms/terms.yaml}
+  reads-at-once: 10

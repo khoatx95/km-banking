@@ -130,7 +130,8 @@ def restore_objects(service, manifest, sh=None, say=print):
         compose_env[other["image"]] = sh.state(name).get("current", "scratch")
     deliver.provision_bucket(sh, compose_env, objects)
     count = object_storage.restore(sh, env, objects, f"{deliver.PROJECT}_{objects['network']}",
-                                   f"{deliver.PROJECT}_{objects['backups']}", manifest)
+                                   f"{deliver.PROJECT}_{objects['backups']}", manifest,
+                                   certs=deliver.store_certificates(objects))
     say(f"{service}: {count} object(s) restored from {manifest}")
     return count
 

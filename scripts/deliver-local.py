@@ -89,6 +89,7 @@ SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 #               copies the new ones into the backups volume;
 #   "objects":  optional object storage: "container" and "port" of the store, "bucket",
 #               "image" (the one Compose runs), "network" (only the service and its store join),
+#               "tls" (the store serves TLS with certificates of the volume <container>-certs),
 #               "backups" (the volume), "accessKey" and "secretKey" (names of secrets), "table" and
 #               "listing" (SQL giving "<key> <SHA-256>" of every object that must be restorable);
 #   "platform": optional, for a service that uses the shared platform (scripts/platform_local.py):
@@ -136,6 +137,13 @@ IDENTITY_DEAD_LETTERS = ["identity." + topic.replace(".", "-", 1) + ".dlt" for t
 SCREENING_CONSUMED = ["onboarding.screening-requested.v1", "onboarding.status-changed.v1",
                       "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
 SCREENING_DEAD_LETTERS = ["screening." + topic.replace(".", "-", 1) + ".dlt" for topic in SCREENING_CONSUMED]
+# The events document consumes (SAD-001 Contracts) and its dead letters.
+DOCUMENT_CONSUMED = ["onboarding.signing-requested.v1", "onboarding.terms-void-requested.v1",
+                     "integration.e-signature-completed.v1", "onboarding.status-changed.v1",
+                     "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
+DOCUMENT_DEAD_LETTERS = ["document." + topic.replace(".", "-", 1) + ".dlt" for topic in DOCUMENT_CONSUMED]
+DOCUMENT_KEY_POLICY = ('path "transit/datakey/plaintext/document-data" { capabilities = ["update"] }\n'
+                       'path "transit/decrypt/document-data" { capabilities = ["update"] }\n')
 AUDIT_SIGNING_POLICY = ('path "transit/sign/audit-signing" { capabilities = ["update"] }\n'
                         'path "transit/verify/audit-signing" { capabilities = ["update"] }\n')
 
@@ -283,6 +291,62 @@ SERVICES = {
                         "sql": "select exists (select 1 from blocklist_import where approved_by is not null)"}],
         },
     },
+    "document": {
+        "image": "DOCUMENT_IMAGE",
+        "secrets": {name: "password" for name in (
+            "DOCUMENT_DB_PASSWORD", "DOCUMENT_DB_RUNTIME_PASSWORD", "DOCUMENT_DB_RELAY_PASSWORD",
+            "DOCUMENT_KAFKA_PASSWORD", "DOCUMENT_CLIENT_SECRET", "DOCUMENT_KEY_SERVICE_SECRET_ID",
+            "DOCUMENT_STORE_ACCESS_KEY", "DOCUMENT_STORE_SECRET_KEY")},
+        "settings": {},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "health": "https://127.0.0.1:18207/actuator/health/readiness",
+        "smoke": ["https://127.0.0.1:18207/actuator/health/liveness"],
+        "database": {"container": "document-db", "name": "document", "owner": "document",
+                     "ownerSecret": "DOCUMENT_DB_PASSWORD", "runtime": "document_app",
+                     "runtimeSecret": "DOCUMENT_DB_RUNTIME_PASSWORD", "relay": "document_relay",
+                     "roles": {"document_relay": {"secret": "DOCUMENT_DB_RELAY_PASSWORD", "replication": True}},
+                     "backups": "document-db-backups", "network": "document-data"},
+        # The files of applications, encrypted by the service before they arrive (DEC-029).
+        "objects": {"container": "document-objects", "port": "8333", "bucket": "document",
+                    "image": "chrislusf/seaweedfs:4.59@sha256:"
+                             "99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef",
+                    "network": "document-objects", "backups": "document-objects-backups", "tls": True,
+                    "accessKey": "DOCUMENT_STORE_ACCESS_KEY", "secretKey": "DOCUMENT_STORE_SECRET_KEY",
+                    "table": "stored_file",
+                    "listing": "select object_key || ' ' || object_digest from stored_file "
+                               "where object_key is not null order by 1"},
+        # An onboarding service: a backup never outlives this (PRD-003 FR-025, DEC-019 Q6).
+        "expireAfterDays": 35,
+        "platform": {
+            "kafka": {"user": "document", "secret": "DOCUMENT_KAFKA_PASSWORD",
+                      "write_prefixes": ["document."],
+                      "read_topics": DOCUMENT_CONSUMED + DOCUMENT_DEAD_LETTERS, "groups": ["document"],
+                      "topics": [(name, 3) for name in [
+                          "document.terms-signed.v1", "document.terms-voided.v1",
+                          "document.audit-recorded.v1", "document.audit-checkpointed.v1",
+                          "document.heartbeat.document", *DOCUMENT_DEAD_LETTERS]]},
+            # Its calls to application and integration: one token for each of them.
+            "keycloak": {"realm": "kbi", "client": "document", "secret": "DOCUMENT_CLIENT_SECRET",
+                         "audiences": ["application", "integration"]},
+            "bao": {"role": "document", "secret": "DOCUMENT_KEY_SERVICE_SECRET_ID",
+                    "keys": {"document-data": "aes256-gcm96"}, "policy": DOCUMENT_KEY_POLICY},
+            "connector": True,
+        },
+        "test": {
+            "port": "28207",
+            "scheme": "https",
+            # The callers carry the client names that the operations allow. An upload needs a step
+            # token of identity, so the deployed tests do not upload.
+            "identity": {"container": "keycloak", "realm": "kbi", "audience": "document",
+                         "clients": {"ekyc": [], "integration": [], "review": [], "e2e-operator": ["operator"]},
+                         "fuzzers": ["ekyc", "integration", "e2e-operator"]},
+            # A second identity of the test stack only: it reads what the outbox relay publishes.
+            "kafka": [{"user": "e2e", "secret": "DOCUMENT_E2E_KAFKA_PASSWORD", "write_prefixes": [],
+                       "read_topics": ["document.audit-recorded.v1"], "groups": ["e2e"]}],
+            "checks": [{"name": "the terms were registered",
+                        "sql": "select exists (select 1 from policy_version)"}],
+        },
+    },
     "application": {
         "image": "APPLICATION_IMAGE",
         "secrets": {**{name: "password" for name in (
@@ -378,7 +442,7 @@ SERVICES = {
         "image": "INTEGRATION_IMAGE",
         "secrets": {name: "password" for name in (
             "INTEGRATION_DB_PASSWORD", "INTEGRATION_DB_RUNTIME_PASSWORD", "INTEGRATION_DB_RELAY_PASSWORD",
-            "INTEGRATION_KAFKA_PASSWORD")},
+            "INTEGRATION_KAFKA_PASSWORD", "INTEGRATION_CLIENT_SECRET")},
         "settings": {},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
         "health": "https://127.0.0.1:18203/actuator/health/readiness",
@@ -399,6 +463,9 @@ SERVICES = {
                           "integration.audit-recorded.v1", "integration.audit-checkpointed.v1",
                           "integration.e-signature-completed.v1", "integration.heartbeat.integration",
                           *INTEGRATION_DEAD_LETTERS]]},
+            # Its calls to document, to read the images of the eKYC checks.
+            "keycloak": {"realm": "kbi", "client": "integration", "secret": "INTEGRATION_CLIENT_SECRET",
+                         "audiences": ["document"]},
             "connector": True,
         },
         "test": {
@@ -408,8 +475,8 @@ SERVICES = {
             "identity": {"container": "keycloak", "realm": "kbi", "audience": "integration",
                          "clients": {**{caller: [] for caller in INTEGRATION_CALLERS}, "e2e-operator": ["operator"]},
                          "fuzzers": [*INTEGRATION_CALLERS, "e2e-operator"]},
-            # The eKYC vendor operations read images from the document service, which is not built:
-            # they answer 503 by design, which the fuzzer would report.
+            # The eKYC vendor operations read images from the document service, which this stack does
+            # not run: they answer 503 by design, which the fuzzer would report.
             "excluded": ["--exclude-path-regex", "^/v1/ekyc-vendor/"],
             # A second identity of the test stack only: it writes as onboarding and reads what the
             # outbox relay publishes.
@@ -721,6 +788,11 @@ def provision_bucket(sh, env, objects, project=None):
             project=project)
 
 
+def store_certificates(objects):
+    """The certificate volume of a store that serves TLS; None for one that does not."""
+    return f"{PROJECT}_{objects['container']}-certs" if objects.get("tls") else None
+
+
 def object_listing(sh, env, database, objects):
     """The "<key> <SHA-256>" lines of the objects the database names; empty before the schema has them."""
     command = ["docker", "run", "--rm", "-i", "--network", f"{PROJECT}_{database['network']}",
@@ -751,7 +823,8 @@ def backup_all(sh, env, config, label):
             object_storage.backup(sh, env, objects, f"{PROJECT}_{objects['network']}",
                                   f"{PROJECT}_{objects['backups']}",
                                   object_listing(sh, env, database, objects), saved,
-                                  keep=None if expiring else object_storage.MANIFESTS_KEPT)
+                                  keep=None if expiring else object_storage.MANIFESTS_KEPT,
+                                  certs=store_certificates(objects))
         except object_storage.ObjectStorageError as error:
             raise DeliveryError(str(error)) from None
     if config.get("files"):
@@ -913,7 +986,8 @@ def deliver(service, sh=None, say=print):
         env[config["image"]] = image
         platform_local.provision(sh, env, compose, kafka=[used["kafka"]],
                                  bao=[used["bao"]] if "bao" in used else [], services=[service],
-                                 clients=[used["keycloak"]] if "keycloak" in used else [], say=say)
+                                 clients=[used["keycloak"]] if "keycloak" in used else [], say=say,
+                                 stores=[config["objects"]["container"]] if config.get("objects", {}).get("tls") else [])
 
     database, saved = config.get("database"), None
     if database:

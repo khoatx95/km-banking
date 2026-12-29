@@ -38,6 +38,8 @@ allowed_groups := {
 	"org.bouncycastle",
 	# WebAuthn4J verifies the passkeys that identity registers (PRD-001 FR-019, DEC-027).
 	"com.webauthn4j",
+	# The S3 client of the object store that keeps the files of document (DEC-029).
+	"software.amazon.awssdk",
 }
 
 relational_dependencies := {

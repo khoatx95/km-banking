@@ -46,6 +46,7 @@ WRITER_IMAGE = "postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9f
 KAFKA_UID, KEYCLOAK_UID, BAO_UID, BAO_GID, POSTGRES_UID = 1000, 1000, 100, 1000, 70
 # The non-root user of the distroless service images.
 SERVICE_UID = 65532
+STORE_UID = 1000  # the user "seaweed" of the object store's image
 
 
 class PlatformError(Exception):
@@ -174,6 +175,15 @@ def service_volumes(env, name):
                               ("tls.key", key.encode(), 0o400, SERVICE_UID, SERVICE_UID),
                               ("ca.pem", ca_cert.encode(), 0o444, SERVICE_UID, SERVICE_UID)],
             f"{name}-db-certs": database_certificates(ca_key, ca_cert, f"{name}-db")}
+
+
+def store_volume(env, name):
+    """The certificate volume of a service's object store <name>."""
+    ca_key, ca_cert = authority(env)
+    key, cert = issue(ca_key, ca_cert, name, [name, "localhost", "127.0.0.1"])
+    return {f"{name}-certs": [("tls.crt", cert.encode(), 0o444, STORE_UID, STORE_UID),
+                              ("tls.key", key.encode(), 0o400, STORE_UID, STORE_UID),
+                              ("ca.pem", ca_cert.encode(), 0o444, STORE_UID, STORE_UID)]}
 
 
 def build_images(sh, tag="latest"):
@@ -367,14 +377,17 @@ def register_connector(sh, env, compose, name, config, project=None):
         raise PlatformError(f"registering connector {name} answered {status!r}")
 
 
-def provision(sh, env, compose, kafka=(), bao=(), services=(), clients=(), project=None, say=print):
+def provision(sh, env, compose, kafka=(), bao=(), services=(), clients=(), project=None, say=print, stores=()):
     """Start and configure the platform. `env` holds the platform secrets, the certificate authority
     and the image variables; `kafka` and `bao` are the specs of the services (see provision_kafka
-    and provision_bao), and `services` names those that need certificates of their own."""
+    and provision_bao), `services` names those that need certificates of their own, and `stores`
+    the object stores that serve TLS."""
     named = project or "kbi-local"
     volumes = platform_volumes(env)
     for name in services:
         volumes.update(service_volumes(env, name))
+    for name in stores:
+        volumes.update(store_volume(env, name))
     for volume, files in volumes.items():
         compose(sh, env, "create", "--no-recreate", volume_user(volume), project=project)
         write_volume(sh, f"{named}_{volume}", files)

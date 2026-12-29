@@ -72,6 +72,7 @@ written to a file or put on a command line.
 | identity | `https://127.0.0.1:18205` | Phone verification, devices, passkeys and step tokens ([runbook](../../services/identity/RUNBOOK.md)), database `identity-db`; the throwaway test stack publishes it on `28205` |
 | integration | `https://127.0.0.1:18203` | The adapters to outside systems ([runbook](../../services/integration/RUNBOOK.md)), database `integration-db`; the throwaway test stack publishes it on `28203` |
 | screening | `https://127.0.0.1:18206` | Watchlist, blocklist and duplicate checks ([runbook](../../services/screening/RUNBOOK.md)), database `screening-db`; the throwaway test stack publishes it on `28206` |
+| document | `https://127.0.0.1:18207` | Files of applications, read grants and signing of the terms ([runbook](../../services/document/RUNBOOK.md)), database `document-db` and object store `document-objects` (reached by document alone, TLS); the throwaway test stack publishes it on `28207` |
 | simulator | none | [Simulated providers](simulator/README.md) of integration and, in the test stack of onboarding alone, the stand-in for `identity`, reached as `simulator:8443` on the `services` network; Compose profile `simulators`, which the scripts switch on |
 | Mailpit | `http://127.0.0.1:18025` | The SMTP server of the stack (`mailpit:1025`): keeps the newest 500 mails in memory, nothing leaves the machine. The throwaway test stack publishes it on `127.0.0.1:28025` |
 | Kafka | `127.0.0.1:19094` | Apache Kafka 4.4, one KRaft node, volume `kbi-local_kafka-data`; services reach it as `kafka:9092` on the `events` network; TLS and a SCRAM-SHA-512 identity per service, access denied without a rule ([DEC-017](../../knowledge/decisions/DEC-017-onboarding-data-protection.md) Q1); the throwaway test stack publishes it on `127.0.0.1:29094` |
@@ -114,7 +115,7 @@ outside the stack trusts the local authority, whose certificate is in the Keycha
   last delivery, or at most 24 hours ago with scheduled backups
   (`python3 scripts/backup.py <name> --schedule`).
 - **Expiry** (PRD-003 FR-025, [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q6):
-  an onboarding service (`expireAfterDays` in `SERVICES`, now `audit`, `application`, `onboarding`, `identity`, `screening` and `integration`) keeps every backup until it is
+  an onboarding service (`expireAfterDays` in `SERVICES`, now `audit`, `application`, `onboarding`, `identity`, `screening`, `document` and `integration`) keeps every backup until it is
   35 days old, and of its delivery backups at most the last 5. Delivery and every run of
   `scripts/backup.py` remove what is due, so it happens while the machine is on and Docker runs.
   Delivery schedules these services' daily backup. Each run of `scripts/backup.py` sends the time of
@@ -143,7 +144,9 @@ outside the stack trusts the local authority, whose certificate is in the Keycha
   restores the manifest into an empty store inside a container without a network and checks every
   object the restored database names. `python3 scripts/backup.py <name> --restore-objects <file>`
   restores them into the running store. The store is on an internal network that only its service
-  joins (`<name>-objects`).
+  joins (`<name>-objects`). A store that serves TLS (`tls` in `SERVICES`, now `document-objects`) gets a
+  certificate of the local authority in the volume `kbi-local_<name>-objects-certs`, and the backup and
+  restore check it.
 - **Ownership** ([DEC-013](../../knowledge/decisions/DEC-013-factory-rules.md#rules) K9): each
   database is on an internal network that only its own service joins (`<name>-data`); services
   and Jaeger talk on `services`. `compose.rego` refuses another service on a database's
