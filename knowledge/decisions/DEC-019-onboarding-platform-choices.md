@@ -135,6 +135,7 @@ These changes hold for onboarding services only. The earlier rules stay in effec
 Reading the change log of PostgreSQL needs a role with the `REPLICATION` attribute. That attribute is wider than the
 outbox: a person who holds the password can choose another output plugin and read the changes of every table in that
 database. The connector itself reads only the outbox. Encrypted columns stay encrypted in the change log.
+The user accepted this wider access on 2026-12-29 with the approval of SAD-003.
 
 ## Trade-offs
 

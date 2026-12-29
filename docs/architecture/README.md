@@ -8,9 +8,9 @@ its requirements. Rules for all services are in
 
 | Document | PRD | Scope | Status |
 |---|---|---|---|
-| [SAD-001](SAD-001-onboarding-core.md) Onboarding Core Architecture | [PRD-001](../prd/PRD-001-onboarding-core.md) | Orchestrator, nine capability services, commands, timers and compensation | in-review |
-| [SAD-002](SAD-002-integration-adapters.md) Integration Adapters Architecture | [PRD-002](../prd/PRD-002-integration-adapters.md) | Adapter isolation, outcomes, callbacks and provider change | in-review |
-| [SAD-003](SAD-003-data-platform.md) Onboarding Data Platform Architecture | [PRD-003](../prd/PRD-003-data-platform.md) | Outbox, inbox, encryption, audit chain, retention and erasure | in-review |
+| [SAD-001](SAD-001-onboarding-core.md) Onboarding Core Architecture | [PRD-001](../prd/PRD-001-onboarding-core.md) | Orchestrator, nine capability services, commands, timers and compensation | approved |
+| [SAD-002](SAD-002-integration-adapters.md) Integration Adapters Architecture | [PRD-002](../prd/PRD-002-integration-adapters.md) | Adapter isolation, outcomes, callbacks and provider change | approved |
+| [SAD-003](SAD-003-data-platform.md) Onboarding Data Platform Architecture | [PRD-003](../prd/PRD-003-data-platform.md) | Outbox, inbox, encryption, audit chain, retention and erasure | approved |
 
 The documents apply [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md).
 

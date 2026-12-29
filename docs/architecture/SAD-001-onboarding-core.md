@@ -2,10 +2,13 @@
 id: SAD-001
 title: Onboarding Core Architecture
 prd: PRD-001
-status: in-review
+status: approved
 owner: Repository owner
 reviewers:
   - Repository owner (security review)
+approvers:
+  - Repository owner
+approved_at: 2026-12-29
 security_impact: true
 data_classification: restricted
 related_decisions:

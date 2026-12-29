@@ -2,10 +2,13 @@
 id: SAD-003
 title: Onboarding Data Platform Architecture
 prd: PRD-003
-status: in-review
+status: approved
 owner: Repository owner
 reviewers:
   - Repository owner (security review)
+approvers:
+  - Repository owner
+approved_at: 2026-12-29
 security_impact: true
 data_classification: restricted
 related_decisions:

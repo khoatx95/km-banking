@@ -2,10 +2,13 @@
 id: SAD-002
 title: Integration Adapters Architecture
 prd: PRD-002
-status: in-review
+status: approved
 owner: Repository owner
 reviewers:
   - Repository owner (security review)
+approvers:
+  - Repository owner
+approved_at: 2026-12-29
 security_impact: true
 data_classification: restricted
 related_decisions:
