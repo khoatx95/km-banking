@@ -13,6 +13,8 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
         kbi = softwareSystem "KM Banking services" "The services run locally with Docker Compose (DEC-013 K24). Each service is a container here, with its database and relationships." {
             audit = container "audit" "Keeps the signed audit log of every service; search and legal holds for staff (PRD-003, SAD-003)." "Java 21, Spring Boot"
             auditDb = container "Audit database" "The hash chain, legal holds, record periods and the outbox of audit." "PostgreSQL 17" "Database"
+            application = container "application" "Keeps the consent and the encrypted, versioned customer data of each onboarding application (PRD-001, SAD-001)." "Java 21, Spring Boot"
+            applicationDb = container "Application database" "Consent, data versions, record periods and the outbox of application." "PostgreSQL 17" "Database"
             kafka = container "Kafka" "Carries the services' events; one KRaft node, TLS and a SCRAM identity per service (DEC-010 Q7, DEC-017 Q1)." "Apache Kafka 4.4" "Infrastructure"
             connect = container "Kafka Connect" "Publishes each service's outbox with a Debezium connector (DEC-019 Q3)." "Kafka Connect with Debezium" "Infrastructure"
             keycloak = container "Keycloak" "Issues staff and service tokens over TLS (DEC-019 Q2)." "Keycloak 26" "Infrastructure"
@@ -37,6 +39,14 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
         audit -> keycloak "Reads the token signing keys" "HTTPS"
         audit -> jaeger "Sends traces" "OTLP over HTTP"
         audit -> prometheus "Sends metrics" "OTLP over HTTP"
+        application -> applicationDb "Reads and writes consent and data versions" "JDBC, TLS"
+        kafka -> application "Delivers status, account and legal hold events" "Kafka protocol, TLS, SCRAM"
+        application -> kafka "Writes dead letters" "Kafka protocol, TLS, SCRAM"
+        connect -> applicationDb "Reads the outbox changes of application" "Logical replication, TLS"
+        application -> keycloak "Reads the token signing keys" "HTTPS"
+        application -> jaeger "Sends traces" "OTLP over HTTP"
+        application -> prometheus "Sends metrics" "OTLP over HTTP"
+        staff -> application "Replays dead letters" "HTTPS, token"
     }
 
     views {

@@ -2,8 +2,10 @@
 
 Engineering knowledge, verification tooling and applications of KM Banking.
 
-One application exists: [audit](services/audit/README.md), the tamper-evident audit log of
-customer onboarding. It runs on the local Docker Compose stack with synthetic data.
+Two applications exist: [audit](services/audit/README.md), the tamper-evident audit log of
+customer onboarding, and [application](services/application/README.md), the consent and encrypted
+customer data of each onboarding application. They run on the local Docker Compose stack with
+synthetic data.
 
 ## Layout
 

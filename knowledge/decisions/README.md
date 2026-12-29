@@ -54,6 +54,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-020](DEC-020-onboarding-key-service.md) Software key service of the local stack | none (product choice) | `audit` signatures and, later, the wrapping keys of `document` in the local stack: OpenBao Transit | decided |
 | [DEC-021](DEC-021-platform-implementation-choices.md) Implementation choices of the local platform | none | Images, listeners, certificates, database TLS, key service access and the relay of the local stack | decided |
 | [DEC-022](DEC-022-audit-implementation-choices.md) Implementation choices of the audit service | PAT-016, PAT-021 | Hashing, partitions, signing times, legal hold codes, replay, limits and retry composition of `audit` | decided |
+| [DEC-023](DEC-023-application-service-choices.md) Implementation choices of the application service | PAT-021 | Build order, operations and callers, data precedence, encryption, erasure and limits of `application` | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

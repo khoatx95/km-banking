@@ -92,7 +92,8 @@ SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 #               "backups" (the volume), "accessKey" and "secretKey" (names of secrets), "table" and
 #               "listing" (SQL giving "<key> <SHA-256>" of every object that must be restorable);
 #   "platform": optional, for a service that uses the shared platform (scripts/platform_local.py):
-#               "kafka" (its identity, topics and access rules), "bao" (its role and keys) and
+#               "kafka" (its identity, topics and access rules), "bao" (its role and keys, if it uses
+#               the key service) and
 #               "connector" (true when Kafka Connect relays its outbox). It gets certificate volumes
 #               <service>-certs and <service>-db-certs, and its database lists "relay", the role of the
 #               connector, and "roles", further roles its migrations grant to;
@@ -109,6 +110,10 @@ AUDIT_CONSUMED = ([f"{source}.audit-recorded.v1" for source in AUDIT_SOURCES]
                   + ["onboarding.status-changed.v1", "provisioning.account-closed.v1"])
 # Its dead letters carry the consumer's name (SAD-003 Contracts).
 AUDIT_DEAD_LETTERS = ["audit." + topic.replace(".", "-", 1) + ".dlt" for topic in AUDIT_CONSUMED]
+# The events application consumes (SAD-001 Contracts) and its dead letters.
+APPLICATION_CONSUMED = ["onboarding.status-changed.v1", "provisioning.account-closed.v1",
+                        "audit.legal-hold-changed.v1"]
+APPLICATION_DEAD_LETTERS = ["application." + topic.replace(".", "-", 1) + ".dlt" for topic in APPLICATION_CONSUMED]
 AUDIT_SIGNING_POLICY = ('path "transit/sign/audit-signing" { capabilities = ["update"] }\n'
                         'path "transit/verify/audit-signing" { capabilities = ["update"] }\n')
 
@@ -164,6 +169,49 @@ SERVICES = {
                         "sql": "select exists (select 1 from audit_entry where action_code = 'chain-verified' "
                                "and outcome = 'PASSED')"}],
             "files": ["/var/lib/audit/signatures"],
+        },
+    },
+    "application": {
+        "image": "APPLICATION_IMAGE",
+        "secrets": {**{name: "password" for name in (
+            "APPLICATION_DB_PASSWORD", "APPLICATION_DB_RUNTIME_PASSWORD", "APPLICATION_DB_RELAY_PASSWORD",
+            "APPLICATION_KAFKA_PASSWORD")},
+            "APPLICATION_DATA_KEY": "aes256", "APPLICATION_FINGERPRINT_KEY": "aes256"},
+        "settings": {},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "health": "https://127.0.0.1:18202/actuator/health/readiness",
+        "smoke": ["https://127.0.0.1:18202/actuator/health/liveness"],
+        "database": {"container": "application-db", "name": "application", "owner": "application",
+                     "ownerSecret": "APPLICATION_DB_PASSWORD", "runtime": "application_app",
+                     "runtimeSecret": "APPLICATION_DB_RUNTIME_PASSWORD", "relay": "application_relay",
+                     "roles": {"application_relay": {"secret": "APPLICATION_DB_RELAY_PASSWORD",
+                                                     "replication": True}},
+                     "backups": "application-db-backups", "network": "application-data"},
+        # An onboarding service: a backup never outlives this (PRD-003 FR-025, DEC-019 Q6).
+        "expireAfterDays": 35,
+        "platform": {
+            "kafka": {"user": "application", "secret": "APPLICATION_KAFKA_PASSWORD",
+                      "write_prefixes": ["application."],
+                      "read_topics": APPLICATION_CONSUMED + APPLICATION_DEAD_LETTERS, "groups": ["application"],
+                      "topics": [(name, 3) for name in [
+                          "application.audit-recorded.v1", "application.audit-checkpointed.v1",
+                          "application.heartbeat.application", *APPLICATION_DEAD_LETTERS]]},
+            "connector": True,
+        },
+        "test": {
+            "port": "28202",
+            "scheme": "https",
+            # The callers carry the client names that the service's allow-lists name.
+            "identity": {"container": "keycloak", "realm": "kbi", "audience": "application",
+                         "clients": {"onboarding": [], "ekyc": [], "e2e-operator": ["operator"]},
+                         "fuzzers": ["onboarding", "ekyc", "e2e-operator"]},
+            # A second identity of the test stack only: it writes as onboarding and reads what the
+            # outbox relay publishes.
+            "kafka": [{"user": "e2e", "secret": "APPLICATION_E2E_KAFKA_PASSWORD", "write_prefixes": ["onboarding."],
+                       "read_topics": ["application.audit-recorded.v1"], "groups": ["e2e"],
+                       "topics": [("onboarding.status-changed.v1", 3)]}],
+            "checks": [{"name": "the status event was processed",
+                        "sql": "select exists (select 1 from inbox_event)"}],
         },
     },
 }
@@ -655,8 +703,8 @@ def deliver(service, sh=None, say=print):
         env.update(platform_local.build_images(sh))
         # Compose creates the service's container for its certificate volume; it starts below.
         env[config["image"]] = image
-        platform_local.provision(sh, env, compose, kafka=[used["kafka"]], bao=[used["bao"]],
-                                 services=[service], say=say)
+        platform_local.provision(sh, env, compose, kafka=[used["kafka"]],
+                                 bao=[used["bao"]] if "bao" in used else [], services=[service], say=say)
 
     database, saved = config.get("database"), None
     if database:
