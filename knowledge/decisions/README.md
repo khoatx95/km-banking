@@ -53,6 +53,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-019](DEC-019-onboarding-platform-choices.md) Onboarding platform choices | PC-041, PC-042, PC-043, PC-065, STC-026, STC-047, STC-048, STC-064, PAT-030 | Digital onboarding: Keycloak for staff and service tokens, Debezium relay, audit signatures in a volume, restart on a new device, backups for 35 days | decided |
 | [DEC-020](DEC-020-onboarding-key-service.md) Software key service of the local stack | none (product choice) | `audit` signatures and, later, the wrapping keys of `document` in the local stack: OpenBao Transit | decided |
 | [DEC-021](DEC-021-platform-implementation-choices.md) Implementation choices of the local platform | none | Images, listeners, certificates, database TLS, key service access and the relay of the local stack | decided |
+| [DEC-022](DEC-022-audit-implementation-choices.md) Implementation choices of the audit service | PAT-016, PAT-021 | Hashing, partitions, signing times, legal hold codes, replay, limits and retry composition of `audit` | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

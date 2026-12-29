@@ -1,0 +1,328 @@
+openapi: 3.1.0
+info:
+  title: Audit API
+  version: 1.0.0
+  description: >-
+    Search of the audit log for auditors, legal holds by two compliance people and the replay of
+    dead letters for operators (PRD-003 FR-009, FR-021, FR-026). Callers send a Keycloak access
+    token. A token that carries both the auditor and the compliance role is refused.
+  contact:
+    name: Repository owner
+  license:
+    name: Proprietary
+    url: https://example.invalid/proprietary
+servers:
+  - url: https://audit.kbi.internal:8080
+    description: The local stack.
+tags:
+  - name: entries
+    description: The audit log.
+  - name: legal-holds
+    description: Keeping records beyond their period.
+  - name: dead-letters
+    description: Events that could not be recorded.
+security:
+  - keycloak: []
+paths:
+  /v1/audit-entries:
+    get:
+      tags: [entries]
+      operationId: searchAuditEntries
+      summary: Search the audit log, newest first
+      description: Auditor role. Each search is itself recorded.
+      parameters:
+        - name: applicationId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: actor
+          in: query
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9._:-]{1,100}$'
+        - name: action
+          in: query
+          schema:
+            type: string
+            pattern: '^[a-z0-9-]{1,60}$'
+        - name: from
+          in: query
+          description: Earliest time of the recorded thing, inclusive.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Latest time of the recorded thing, exclusive.
+          schema:
+            type: string
+            format: date-time
+        - name: cursor
+          in: query
+          description: The nextCursor of the page before.
+          schema:
+            type: string
+            pattern: '^[0-9]{1,18}$'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: One page of entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The role does not allow the search.
+        '404':
+          $ref: '#/components/responses/Problem'
+  /v1/legal-holds:
+    post:
+      tags: [legal-holds]
+      operationId: requestLegalHold
+      summary: Ask to place or lift a hold
+      description: Compliance role. Another compliance person has to confirm the request.
+      x-idempotency: natural-key
+      x-idempotency-reason: >-
+        One request can wait for an application and a change; repeating it returns that request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HoldRequest'
+      responses:
+        '201':
+          description: The request waits for a second person.
+          headers:
+            Location:
+              description: The request.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hold'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The role does not allow it.
+        '409':
+          $ref: '#/components/responses/Problem'
+  /v1/legal-holds/{requestId}:
+    get:
+      tags: [legal-holds]
+      operationId: getLegalHold
+      summary: A request and how far it has come
+      description: Auditor or compliance role.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hold'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The role does not allow it.
+        '404':
+          $ref: '#/components/responses/Problem'
+  /v1/legal-holds/{requestId}/confirmations:
+    post:
+      tags: [legal-holds]
+      operationId: confirmLegalHold
+      summary: Confirm another person's request
+      description: Compliance role. The person who asked is refused.
+      x-idempotency: natural-key
+      x-idempotency-reason: A request is confirmed once; the same person gets the same answer again.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The confirmed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hold'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /v1/dead-letter-replays:
+    post:
+      tags: [dead-letters]
+      operationId: replayDeadLetters
+      summary: Process the dead letters again
+      description: Operator role. The replay runs in the background and stops when nothing is left.
+      x-idempotency: repeatable
+      x-idempotency-reason: An event already recorded is ignored.
+      responses:
+        '202':
+          description: The replay has started.
+        '401':
+          description: No valid token.
+        '403':
+          description: The role does not allow it.
+components:
+  securitySchemes:
+    keycloak:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    RequestId:
+      name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Problem:
+      description: A problem, without internal details.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      required: [title, status]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+    Entry:
+      type: object
+      additionalProperties: false
+      required:
+        [position, eventId, source, occurredAt, recordedAt, actor, action, outcome, reasonCodes]
+      properties:
+        position:
+          type: integer
+          minimum: 1
+        eventId:
+          type: string
+          format: uuid
+        source:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        recordedAt:
+          type: string
+          format: date-time
+        applicationId:
+          type: [string, 'null']
+          format: uuid
+        actor:
+          type: string
+        action:
+          type: string
+        outcome:
+          type: string
+        reasonCodes:
+          type: array
+          items:
+            type: string
+        ruleVersion:
+          type: [string, 'null']
+        reference:
+          type: [string, 'null']
+        traceId:
+          type: [string, 'null']
+    EntryPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Entry'
+        nextCursor:
+          type: [string, 'null']
+    HoldRequest:
+      type: object
+      required: [applicationId, change, reasonCode, caseReference]
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        change:
+          type: string
+          enum: [PLACE, LIFT]
+        reasonCode:
+          type: string
+          enum: [COURT_ORDER, REGULATOR_REQUEST, DISPUTE, FRAUD_INVESTIGATION, MATTER_CLOSED]
+        caseReference:
+          type: string
+          pattern: '^[A-Z0-9][A-Z0-9./-]{2,59}$'
+    Hold:
+      type: object
+      additionalProperties: false
+      required:
+        [requestId, applicationId, change, reasonCode, caseReference, status, requestedBy,
+         requestedAt, awaitedServices]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        change:
+          type: string
+          enum: [PLACE, LIFT]
+        reasonCode:
+          type: string
+        caseReference:
+          type: string
+        status:
+          type: string
+          enum: [PENDING_CONFIRMATION, PENDING_SERVICES, IN_EFFECT]
+        requestedBy:
+          type: string
+        requestedAt:
+          type: string
+          format: date-time
+        confirmedBy:
+          type: [string, 'null']
+        confirmedAt:
+          type: [string, 'null']
+          format: date-time
+        awaitedServices:
+          type: array
+          items:
+            type: string

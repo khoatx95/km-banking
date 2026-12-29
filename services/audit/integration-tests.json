@@ -1,0 +1,50 @@
+{
+  "buildCommand": [
+    "./mvnw",
+    "--batch-mode",
+    "verify"
+  ],
+  "failsafeReports": [
+    "target/failsafe-reports"
+  ],
+  "capabilities": [
+    "api-contract",
+    "configuration-properties",
+    "connection-pool",
+    "external-http-client",
+    "jwt-authentication",
+    "messaging",
+    "observability",
+    "rbac",
+    "relational-database",
+    "rest-api",
+    "scheduled-job",
+    "security",
+    "transactional-outbox"
+  ],
+  "notApplicable": {
+    "ABUSE-02": "No requirement limits concurrent requests of this internal service; a request that waits times out as a 503 (tested: ERR-006)",
+    "API-005": "Deny by default refuses a method without a rule with 403 before it is dispatched (CONFIG-07)",
+    "AUDIT-03": "Roles are granted in Keycloak; this service changes no permission",
+    "AUTHN-007": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived (SAD-003)",
+    "AUTHN-008": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived (SAD-003)",
+    "AUTHN-08": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived (SAD-003)",
+    "AUTHN-11": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived (SAD-003)",
+    "AUTHZ-003": "Authorization is by request rules only; there is no method security",
+    "AUTHZ-05": "Authorization is by request rules only; there is no method security",
+    "AUTHZ-004": "No record belongs to a user: auditors and compliance act on all applications by role",
+    "AUTHZ-03": "No record belongs to a user: auditors and compliance act on all applications by role",
+    "CFG-005": "The service has no @Profile (DEC-013)",
+    "CON-004": "No optimistic locking: writers lock the chain head row",
+    "DB-011": "No optimistic locking: writers lock the chain head row",
+    "ERR-007": "No requirement asks for a correlation ID in a response; logs carry the W3C trace ID",
+    "INPUT-07": "The service runs no operating system command",
+    "INPUT-08": "No input is evaluated as an expression",
+    "INPUT-11": "Every outbound address comes from configuration, none from a request or event",
+    "MIG-007": "This is the first version; there is no previous one to stay compatible with",
+    "RES-007": "No bulkhead: one outbound dependency, called by two scheduled jobs",
+    "RES-009": "No fallback: an unsigned day is retried and reported",
+    "RESOURCE-004": "The service has no worker pool of its own",
+    "TX-007": "No transaction timeout is configured; waits are bounded by the lock timeout (tested: ERR-006)"
+  }
+}
