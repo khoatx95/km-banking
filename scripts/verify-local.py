@@ -128,6 +128,8 @@ FAST = (
     self_test("test-api.py", "scripts/check-api.sh", "scripts/api-compatibility.py", "config/spectral/*"),
     self_test("test-deliver-local.py", "scripts/deliver-local.py", "scripts/object_storage.py",
               "scripts/release_version.py", "scripts/changelog.py", "deploy/*", "services/*/slo-rules.yaml"),
+    self_test("test-platform.py", "scripts/platform_local.py", "deploy/local/*", "config/tools/tools.json",
+              docker=True),
     self_test("test-restore-drill.py", "scripts/restore-drill.py", "scripts/deliver-local.py",
               "scripts/object_storage.py"),
     self_test("test-backup.py", "scripts/backup.py", "scripts/object_storage.py", "scripts/restore-drill.py",

@@ -15,6 +15,7 @@ This prints the path to the executable or jar, and installs the tool on first us
 | openapi-diff | 2.1.7 | `openapi-diff-cli-2.1.7-all.jar` from Maven Central | SHA-256 recorded on 2026-12-02; matches Maven Central's published SHA-1 |
 | sonar-scanner | 8.0.1.6346 | `sonar-scanner-cli-8.0.1.6346.jar` from Maven Central, run with `java -jar` by `scripts/check-quality.py` | SHA-256 recorded on 2026-12-04; matches Maven Central's published SHA-256 and SHA-1; the same version the CI scan action pins |
 | Gitleaks | 8.30.1 | Release archive for Linux or macOS, x86_64 or arm64 | `gitleaks_8.30.1_checksums.txt` |
+| Debezium PostgreSQL connector | 3.8.0.Final | Plugin archive from Maven Central, copied into the Kafka Connect image of the local stack (DEC-019 Q3) | SHA-256 recorded on 2026-12-29; the published SHA-1 matched |
 | Trivy | 0.77.0 | Release archive for Linux or macOS, x86_64 or arm64 | `trivy_0.77.0_checksums.txt` |
 | Conftest | 0.71.1 | Release archive for Linux or macOS, x86_64 or arm64 | `checksums.txt` |
 | k6 | 2.4.0 | Release archive for Linux or macOS, x86_64 or arm64 | `k6-v2.4.0-checksums.txt` |

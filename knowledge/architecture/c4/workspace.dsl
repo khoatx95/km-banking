@@ -9,7 +9,11 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
         developer = person "Developer" "Builds services and delivers them locally (scripts/deliver-local.py)."
 
         kbi = softwareSystem "KM Banking services" "The services run locally with Docker Compose (DEC-013 K24). Each service is a container here, with its database and relationships." {
-            kafka = container "Kafka" "Carries the services' events; one KRaft node, no authentication until a hosted environment exists (DEC-010 Q5, Q7)." "Apache Kafka 4.4" "Infrastructure"
+            kafka = container "Kafka" "Carries the services' events; one KRaft node, TLS and a SCRAM identity per service (DEC-010 Q7, DEC-017 Q1)." "Apache Kafka 4.4" "Infrastructure"
+            connect = container "Kafka Connect" "Publishes each service's outbox with a Debezium connector (DEC-019 Q3)." "Kafka Connect with Debezium" "Infrastructure"
+            keycloak = container "Keycloak" "Issues staff and service tokens over TLS (DEC-019 Q2)." "Keycloak 26" "Infrastructure"
+            keycloakDb = container "Keycloak database" "Users, clients and sessions of Keycloak." "PostgreSQL 17" "Database"
+            bao = container "OpenBao" "Holds the signing and wrapping keys and performs their operations (DEC-020)." "OpenBao Transit" "Infrastructure"
             jaeger = container "Jaeger" "Collects and shows the services' traces (DEC-013 K26 Q3)." "Jaeger 2" "Infrastructure"
             prometheus = container "Prometheus" "Receives the services' metrics over OTLP and evaluates their SLO rules (DEC-013 K38 Q2)." "Prometheus 3" "Infrastructure"
             mailpit = container "Mailpit" "Keeps every mail the services send; nothing leaves the machine." "Mailpit" "Infrastructure"
@@ -17,6 +21,8 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
         }
 
         developer -> registry "Pushes signed images through local delivery" "OCI"
+        connect -> kafka "Publishes the services' events" "Kafka protocol, TLS, SCRAM"
+        keycloak -> keycloakDb "Reads and writes" "JDBC, TLS"
     }
 
     views {

@@ -103,20 +103,30 @@ services:
       - services
 
   # The event broker (DEC-010 Q7): one Apache Kafka node in KRaft mode. Services reach it on the
-  # "events" network as kafka:9092; this machine reaches it on 127.0.0.1:19094 to publish by hand.
-  # No authentication until a hosted environment exists (DEC-010 Q5).
-  # Topics are created by the services that own them, never automatically.
+  # "events" network as kafka:9092 and this machine on 127.0.0.1:19094, both over TLS with their own
+  # SCRAM identity; access rules deny everything not granted (DEC-017 Q1, PRD-003 FR-010). The
+  # broker's own traffic and the administration commands use listeners bound inside the container.
+  # Topics are declared by delivery for their owners, never automatically.
   kafka:
     image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
     environment:
       KAFKA_NODE_ID: "1"
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:9094
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://127.0.0.1:${KAFKA_PORT:-19094}
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
-      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_LISTENERS: ADMIN://127.0.0.1:9091,CONTROLLER://127.0.0.1:9093,INTERNAL://:9092,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: ADMIN://localhost:9091,INTERNAL://kafka:9092,EXTERNAL://127.0.0.1:${KAFKA_PORT:-19094}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: ADMIN:PLAINTEXT,CONTROLLER:PLAINTEXT,INTERNAL:SASL_SSL,EXTERNAL:SASL_SSL
+      KAFKA_INTER_BROKER_LISTENER_NAME: ADMIN
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_SASL_ENABLED_MECHANISMS: SCRAM-SHA-512
+      KAFKA_LISTENER_NAME_INTERNAL_SCRAM___SHA___512_SASL_JAAS_CONFIG: org.apache.kafka.common.security.scram.ScramLoginModule required;
+      KAFKA_LISTENER_NAME_EXTERNAL_SCRAM___SHA___512_SASL_JAAS_CONFIG: org.apache.kafka.common.security.scram.ScramLoginModule required;
+      KAFKA_SSL_KEYSTORE_TYPE: PEM
+      KAFKA_SSL_KEYSTORE_LOCATION: /certs/keystore.pem
+      KAFKA_AUTHORIZER_CLASS_NAME: org.apache.kafka.metadata.authorizer.StandardAuthorizer
+      # Only the listeners inside the container are unauthenticated.
+      KAFKA_SUPER_USERS: User:ANONYMOUS
+      KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "false"
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
@@ -128,6 +138,7 @@ services:
       - kafka-data:/var/lib/kafka/data
       # The image writes its generated configuration there at startup.
       - kafka-config:/opt/kafka/config
+      - kafka-certs:/certs:ro
     read_only: true
     tmpfs:
       - /tmp
@@ -140,7 +151,7 @@ services:
     cap_drop:
       - ALL
     healthcheck:
-      test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:9092"]
+      test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:9091"]
       interval: 15s
       timeout: 10s
       retries: 10
@@ -154,6 +165,167 @@ services:
     restart: unless-stopped
     networks:
       - events
+
+  # One Kafka Connect process with one Debezium connector per service (DEC-019 Q3). Its control
+  # interface listens inside the container only. The image is built from deploy/local/connect.
+  connect:
+    image: ${CONNECT_IMAGE:-scratch}
+    environment:
+      CONNECT_KAFKA_PASSWORD: ${CONNECT_KAFKA_PASSWORD:-}
+      CONNECT_AUDIT_RELAY_PASSWORD: ${AUDIT_DB_RELAY_PASSWORD:-}
+      CONNECT_AUDIT_KAFKA_PASSWORD: ${AUDIT_KAFKA_PASSWORD:-}
+    volumes:
+      - connect-config:/config:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /opt/kafka/logs:uid=1000,gid=1000,mode=0755
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8083/connectors"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - events
+
+  # Issuer of staff and service tokens (DEC-019 Q2), over TLS with the local certificate authority.
+  # The image is built from deploy/local/keycloak; the realm is imported from a volume.
+  keycloak:
+    image: ${KEYCLOAK_IMAGE:-scratch}
+    command: ["start", "--optimized", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak?sslmode=verify-full&sslrootcert=/certs/ca.pem
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+      KC_HTTP_ENABLED: "false"
+      KC_HTTPS_CERTIFICATE_FILE: /certs/tls.crt
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /certs/tls.key
+      KC_HOSTNAME: https://localhost:${KEYCLOAK_PORT:-18443}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_MANAGEMENT_SCHEME: http
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-18443}:8443"
+    volumes:
+      - keycloak-certs:/certs:ro
+      - keycloak-import:/opt/keycloak/data/import:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /opt/keycloak/data/tmp:uid=1000,gid=0,mode=0755
+      - /opt/keycloak/data/log:uid=1000,gid=0,mode=0755
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      # The image has no shell tools; bash reads the management port itself.
+      test:
+        - CMD
+        - bash
+        - -c
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/9000 || exit 1
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          while read -r line <&3; do [[ $$line == *'"UP"'* ]] && exit 0; done
+          exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+      - keycloak-data
+
+  keycloak-db:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/certs/server.crt", "-c", "ssl_key_file=/certs/server.key", "-c", "hba_file=/certs/pg_hba.conf"]
+    environment:
+      POSTGRES_USER: keycloak
+      POSTGRES_DB: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-}
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data
+      - keycloak-db-certs:/certs:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql:uid=70,gid=70,mode=2775
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "keycloak", "-d", "keycloak"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+    user: postgres
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - keycloak-data
+
+  # The software key service (DEC-020): OpenBao Transit, over TLS, unsealed by itself with a key that
+  # delivery keeps in the Keychain.
+  bao:
+    image: openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+    user: openbao
+    entrypoint: ["bao", "server", "-config=/openbao/config/config.hcl"]
+    environment:
+      BAO_STATIC_KEY: ${BAO_STATIC_KEY:-}
+      BAO_PROVISIONER_SECRET_ID: ${BAO_PROVISIONER_SECRET_ID:-}
+    volumes:
+      - bao-config:/openbao/config:ro
+      - bao-data:/openbao/file
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "bao", "status", "-address=https://127.0.0.1:8200", "-ca-cert=/openbao/config/ca.pem"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
 
   # The SMTP server of the local stack: it keeps every mail the services send,
   # in memory; inbox and API on 127.0.0.1:18025. Nothing leaves the machine.
@@ -191,8 +363,18 @@ volumes:
   # The broker's log segments and its generated configuration (DEC-010 Q7).
   kafka-data:
   kafka-config:
+  kafka-certs:
   prometheus-config:
+  connect-config:
+  keycloak-certs:
+  keycloak-import:
+  keycloak-db-data:
+  keycloak-db-certs:
+  bao-config:
+  bao-data:
 
 networks:
   services:
   events:
+  keycloak-data:
+    internal: true

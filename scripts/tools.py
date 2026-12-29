@@ -58,6 +58,8 @@ def install_artifact(name):
     if artifact is None:
         sys.exit(f"No pinned {name} artifact for {key}")
     home = CACHE / f"{name}-{tool['version']}-{key}"
+    if tool["type"] == "archive":
+        return install_archive(name, artifact, home)
     # A jar keeps its file name; a binary is the archive member, or the download itself when it is
     # not an archive (no "member"), named after the tool.
     target = home / (Path(artifact["url"]).name if tool["type"] == "jar" else Path(artifact.get("member", name)).name)
@@ -76,6 +78,25 @@ def install_artifact(name):
         else:
             staged.write_bytes(extract_member(data, artifact["url"], artifact["member"]))
             staged.chmod(0o755)
+        staging.rename(home)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    return target
+
+
+def install_archive(name, artifact, home):
+    """Unpacks a whole archive and returns the directory named by "member"."""
+    target = home / artifact["member"]
+    if target.is_dir():
+        return target
+    CACHE.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=f"{name}.", dir=CACHE))
+    try:
+        data = download(artifact["url"], artifact["sha256"])
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+            archive.extractall(staging, filter="data")
+        if not (staging / artifact["member"]).is_dir():
+            sys.exit(f"{artifact['member']} not found in {artifact['url']}")
         staging.rename(home)
     finally:
         shutil.rmtree(staging, ignore_errors=True)

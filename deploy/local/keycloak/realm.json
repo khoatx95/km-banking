@@ -1,0 +1,48 @@
+{
+  "realm": "kbi",
+  "enabled": true,
+  "sslRequired": "all",
+  "accessTokenLifespan": 300,
+  "bruteForceProtected": true,
+  "loginWithEmailAllowed": false,
+  "registrationAllowed": false,
+  "roles": {
+    "realm": [
+      {"name": "reviewer", "description": "Decides review cases"},
+      {"name": "operator", "description": "Retries and abandons applications, replays dead letters"},
+      {"name": "auditor", "description": "Searches the audit log; never changes a legal hold"},
+      {"name": "compliance", "description": "Requests and confirms legal holds"}
+    ]
+  },
+  "requiredActions": [
+    {"alias": "CONFIGURE_TOTP", "name": "Configure OTP", "providerId": "CONFIGURE_TOTP", "enabled": true,
+     "defaultAction": true, "priority": 10},
+    {"alias": "UPDATE_PASSWORD", "name": "Update Password", "providerId": "UPDATE_PASSWORD", "enabled": true,
+     "defaultAction": false, "priority": 20},
+    {"alias": "VERIFY_PROFILE", "name": "Verify Profile", "providerId": "VERIFY_PROFILE", "enabled": true,
+     "defaultAction": false, "priority": 30}
+  ],
+  "clients": [
+    {
+      "clientId": "review-console",
+      "name": "Staff review console",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://127.0.0.1:18300/*"],
+      "webOrigins": ["http://127.0.0.1:18300"],
+      "attributes": {"pkce.code.challenge.method": "S256"},
+      "protocolMappers": [
+        {
+          "name": "audience-audit",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {"included.custom.audience": "audit", "access.token.claim": "true"}
+        }
+      ]
+    }
+  ]
+}

@@ -29,6 +29,18 @@ jobs:
       - name: Verify backup and restore with object storage
         run: python3 scripts/verification_mode.py run --name "Verify backup and restore with object storage" -- python3 scripts/test-backup.py
 
+  # DEC-017 Q1, DEC-019, DEC-020: the platform of the local stack in a throwaway project.
+  platform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: .cache/tools
+          key: tools-${{ runner.os }}-${{ hashFiles('config/tools/tools.json') }}
+      - name: Verify the shared platform
+        run: python3 scripts/verification_mode.py run --name "Verify the shared platform" -- python3 scripts/test-platform.py
+
   console:
     runs-on: ubuntu-latest
     steps:

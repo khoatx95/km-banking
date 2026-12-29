@@ -319,5 +319,17 @@
       }
     },
     "checksumSource": "per-archive .sha256 files of the lychee-v0.24.2 release, recorded 2026-12-16"
+  },
+  "debezium-postgres": {
+    "version": "3.8.0.Final",
+    "type": "archive",
+    "artifacts": {
+      "any": {
+        "url": "https://repo1.maven.org/maven2/io/debezium/debezium-connector-postgres/3.8.0.Final/debezium-connector-postgres-3.8.0.Final-plugin.tar.gz",
+        "sha256": "2c06bbc7e25dda9c7abcd260fff326896a8b6f54b7e7a77beb1867cd27649346",
+        "member": "debezium-connector-postgres"
+      }
+    },
+    "checksumSource": "SHA-256 of the official Maven Central download, whose published SHA-1 matched, recorded 2026-12-29 (DEC-019 Q3)"
   }
 }

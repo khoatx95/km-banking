@@ -52,6 +52,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-018](DEC-018-architecture-documents-for-prds.md) Architecture documents for PRDs and their immutability after approval | none | One architecture document per PRD under `docs/architecture/` (`STD-DOC-10`), locked after approval like a PRD | decided |
 | [DEC-019](DEC-019-onboarding-platform-choices.md) Onboarding platform choices | PC-041, PC-042, PC-043, PC-065, STC-026, STC-047, STC-048, STC-064, PAT-030 | Digital onboarding: Keycloak for staff and service tokens, Debezium relay, audit signatures in a volume, restart on a new device, backups for 35 days | decided |
 | [DEC-020](DEC-020-onboarding-key-service.md) Software key service of the local stack | none (product choice) | `audit` signatures and, later, the wrapping keys of `document` in the local stack: OpenBao Transit | decided |
+| [DEC-021](DEC-021-platform-implementation-choices.md) Implementation choices of the local platform | none | Images, listeners, certificates, database TLS, key service access and the relay of the local stack | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

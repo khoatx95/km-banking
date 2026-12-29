@@ -24,7 +24,7 @@ secret_name := `(?i)(password|passwd|secret|credentials?|_keys?|_token|apikey)$`
 variable := `^\$\{[A-Z0-9_]+(:[?-][^}]*)?\}$`
 
 # Variables that a framework or an image defines keep their names (DEC-013 K28 Q4).
-framework_prefixes := ["SPRING_", "MANAGEMENT_", "OTEL_", "POSTGRES_", "JAVA_TOOL_OPTIONS"]
+framework_prefixes := ["SPRING_", "MANAGEMENT_", "OTEL_", "POSTGRES_", "JAVA_TOOL_OPTIONS", "KC_"]
 
 # Docker's default of 10 seconds would cut the application's shutdown phase short.
 minimum_stop_grace := time.parse_duration_ns("30s")
@@ -174,6 +174,17 @@ networks(service) := [] if not service.networks
 
 database_owner(name) := trim_suffix(name, "-db") if endswith(name, "-db")
 
+# The onboarding services whose outbox Kafka Connect relays (DEC-019 Q3, SAD-001, SAD-002, SAD-003).
+relayed_owners := {
+	"onboarding", "application", "identity", "document", "ekyc", "screening", "risk", "review",
+	"provisioning", "notification", "integration", "audit",
+}
+
+relays(name, owner) if {
+	name == "connect"
+	owner in relayed_owners
+}
+
 data_network(owner) := sprintf("%s-data", [owner])
 
 deny contains message if {
@@ -196,6 +207,7 @@ deny contains message if {
 	owner := database_owner(database)
 	some name, service in input.services
 	not name in {owner, database}
+	not relays(name, owner)
 	data_network(owner) in networks(service)
 	message := sprintf("%s: must not join %s, the network of %s's database (DEC-013 K9)", [name, data_network(owner), owner])
 }

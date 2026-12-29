@@ -48,6 +48,8 @@ The first run creates every secret and the signing key in the macOS Keychain, un
 | `kbi-local/COSIGN_PRIVATE_KEY`, `COSIGN_PASSWORD`, `COSIGN_PUBLIC_KEY` | Image signing key pair |
 | `kbi-local/<SERVICE>_DB_PASSWORD` | Password of a service's database owner, which only Flyway uses |
 | `kbi-local/<SERVICE>_DB_RUNTIME_PASSWORD` | Password of a service's runtime role, which reads and writes rows only |
+| `kbi-local/LOCAL_CA_KEY`, `LOCAL_CA_CERT` | The local certificate authority |
+| `kbi-local/KEYCLOAK_*`, `BAO_*`, `CONNECT_KAFKA_PASSWORD` | Secrets of the platform |
 | `kbi-local/<SERVICE>_<NAME>` | The other secrets a service declares in `SERVICES`: passwords, RSA 3072 keys or AES-256 keys |
 
 Read one with `security find-generic-password -a "$USER" -s kbi-local/<NAME> -w`.
@@ -59,7 +61,10 @@ written to a file or put on a command line.
 | Service | Address | Notes |
 |---|---|---|
 | Mailpit | `http://127.0.0.1:18025` | The SMTP server of the stack (`mailpit:1025`): keeps the newest 500 mails in memory, nothing leaves the machine. The throwaway test stack publishes it on `127.0.0.1:28025` |
-| Kafka | `127.0.0.1:19094` | Apache Kafka 4.4, one KRaft node, volume `kbi-local_kafka-data`; services reach it as `kafka:9092` on the `events` network; no authentication until a hosted environment exists ([DEC-010](../../knowledge/decisions/DEC-010-event-contracts-and-broker.md) Q5); the throwaway test stack publishes it on `127.0.0.1:29094` |
+| Kafka | `127.0.0.1:19094` | Apache Kafka 4.4, one KRaft node, volume `kbi-local_kafka-data`; services reach it as `kafka:9092` on the `events` network; TLS and a SCRAM-SHA-512 identity per service, access denied without a rule ([DEC-017](../../knowledge/decisions/DEC-017-onboarding-data-protection.md) Q1); the throwaway test stack publishes it on `127.0.0.1:29094` |
+| Kafka Connect | none | Debezium relays each service's outbox ([DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q3); the REST interface listens inside the container only |
+| Keycloak | `https://localhost:18443` | Issues staff and service tokens, realm `kbi`, TLS only, database `keycloak-db` (DEC-019 Q2); the throwaway test stack publishes it on `28180` |
+| OpenBao | none | Software key service, Transit engine; keys never leave it ([DEC-020](../../knowledge/decisions/DEC-020-onboarding-key-service.md)) |
 | Registry | `http://localhost:5005` | Volume `kbi-local_registry-data`; port 5000 is taken by macOS AirPlay |
 | Jaeger | `http://127.0.0.1:16686` | Traces of every request, kept in memory until Jaeger restarts |
 | Prometheus | `http://127.0.0.1:19090` | The services' metrics over OTLP, kept 30 days in `kbi-local_prometheus-data`; SLIs, error budgets and SLO alerts ([DEC-013](../../knowledge/decisions/DEC-013-factory-rules.md#rules) K38) |
@@ -74,6 +79,15 @@ Environment variables are named after their Compose service, `<SERVICE>_<NAME>` 
 case (`ORDERS_TOKEN_ISSUER` for `orders`), unless a framework or image defines them: `SPRING_`,
 `MANAGEMENT_`, `OTEL_`, `POSTGRES_` and `JAVA_TOOL_OPTIONS`
 ([DEC-013](../../knowledge/decisions/DEC-013-factory-rules.md#rules) K28 Q4).
+
+## Platform
+
+[scripts/platform_local.py](../../scripts/platform_local.py) issues the certificates from the local
+authority, writes the configuration volumes, starts Kafka, Keycloak, OpenBao and Kafka Connect and
+declares the Kafka users, topics and access rules ([DEC-021](../../knowledge/decisions/DEC-021-platform-implementation-choices.md)).
+Delivery runs it, and `python3 scripts/test-platform.py` verifies it in a throwaway project. A client
+outside the stack trusts the local authority, whose certificate is in the Keychain item
+`kbi-local/LOCAL_CA_CERT` (Base64 of the PEM).
 
 ## Data
 

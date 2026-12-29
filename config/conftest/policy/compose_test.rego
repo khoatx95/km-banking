@@ -72,8 +72,8 @@ test_literal_secrets_are_denied if {
 
 test_environment_names_follow_the_service_or_a_framework if {
 	count(compose.deny) == 0 with input as {"services": {"app-db": object.union(object.remove(service, ["environment"]), {"environment": {"APP_DB_MODE": "x", "POSTGRES_DB": "app", "OTEL_SERVICE_NAME": "app", "JAVA_TOOL_OPTIONS": "-Xss1m"}, "networks": ["app-data"]})}, "networks": {"app-data": {"internal": true}}}
-	compose.deny["app: DB_URL must be named APP_<NAME> or start with a framework prefix (SPRING_, MANAGEMENT_, OTEL_, POSTGRES_, JAVA_TOOL_OPTIONS) (STD-CFG-03)"] with input as with_service({"environment": {"DB_URL": "x"}})
-	compose.deny["app: OTHER_MODE must be named APP_<NAME> or start with a framework prefix (SPRING_, MANAGEMENT_, OTEL_, POSTGRES_, JAVA_TOOL_OPTIONS) (STD-CFG-03)"] with input as with_service({"environment": ["OTHER_MODE=x"]})
+	compose.deny["app: DB_URL must be named APP_<NAME> or start with a framework prefix (SPRING_, MANAGEMENT_, OTEL_, POSTGRES_, JAVA_TOOL_OPTIONS, KC_) (STD-CFG-03)"] with input as with_service({"environment": {"DB_URL": "x"}})
+	compose.deny["app: OTHER_MODE must be named APP_<NAME> or start with a framework prefix (SPRING_, MANAGEMENT_, OTEL_, POSTGRES_, JAVA_TOOL_OPTIONS, KC_) (STD-CFG-03)"] with input as with_service({"environment": ["OTHER_MODE=x"]})
 	compose.deny["app: app_mode must be upper snake case (STD-CFG-03)"] with input as with_service({"environment": {"app_mode": "x"}})
 }
 
@@ -118,4 +118,25 @@ test_another_service_naming_the_database_is_denied if {
 test_no_service_mounts_the_engine_socket if {
 	some message in compose.deny with input as with_service({"volumes": ["/var/run/docker.sock:/var/run/docker.sock"]})
 	contains(message, "mounts a host directory")
+}
+
+relayed := {
+	"services": {
+		"audit": object.union(service, {"networks": ["audit-data"]}),
+		"connect": object.union(service, {"networks": ["events", "audit-data"]}),
+		"audit-db": object.union(database, {"networks": ["audit-data"]}),
+	},
+	"networks": {"events": {}, "audit-data": {"internal": true}},
+}
+
+test_connect_reaches_an_onboarding_database if {
+	count({m | some m in compose.deny; contains(m, "must not join")}) == 0 with input as relayed
+}
+
+test_connect_must_not_reach_another_database if {
+	compose.deny["connect: must not join app-data, the network of app's database (DEC-013 K9)"] with input as json.patch(owned, [{"op": "add", "path": "/services/connect", "value": object.union(service, {"networks": ["app-data"]})}])
+}
+
+test_keycloak_variables_of_the_image_pass if {
+	count({m | some m in compose.deny; contains(m, "STD-CFG-03")}) == 0 with input as with_service({"environment": {"KC_DB": "postgres"}})
 }
