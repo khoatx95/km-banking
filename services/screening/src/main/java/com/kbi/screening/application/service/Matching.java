@@ -58,7 +58,7 @@ public class Matching {
     String version = inForce.map(list -> Long.toString(list.version())).orElse("none");
     lists.add(new ListVersion(BLOCKLIST_NAME, version));
     if (inForce.isPresent() && blocklist.holds(inForce.get().importId(), hash)) {
-      matches.add(exact(MatchSource.BLOCKLIST_NAME, BLOCKLIST_NAME, version, "blocklisted"));
+      matches.add(exact(MatchSource.BLOCKLIST, BLOCKLIST_NAME, version, "blocklisted"));
     }
     if (found.customer()) {
       matches.add(exact(MatchSource.EXISTING_CUSTOMER, CORE_BANKING, LIVE, "customer"));
