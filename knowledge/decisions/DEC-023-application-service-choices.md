@@ -56,6 +56,7 @@ to record the decisions. The tables hold what Claude chose.
 | Keys | From the environment; several versions may be read, one writes | Rotation without rewriting rows |
 | Erasure | A `security definer` function; the runtime role can neither change nor delete a consent or a version | The record period, not the service's code, decides what may go |
 | Paging | Oldest first, at most 100 a page | The history reads in the order it happened |
+| CSRF check | On. The resource server exempts requests with a bearer token; a state-changing request without one is answered 401 | The API has no cookie login, and the check is not turned off to say so |
 | Request size | At most 16 KiB; larger or unsized requests answer 413 | The largest valid request is far smaller |
 | Database limits | Pool of 10; 5 s for a connection, 5 s for a lock, 10 s for a statement; a timeout answers 503 | As in `audit` (DEC-022) |
 

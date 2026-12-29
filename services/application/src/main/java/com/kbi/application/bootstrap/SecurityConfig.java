@@ -30,6 +30,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
 /**
  * Keycloak tokens: services are known by the client their token was issued to, operators by their
@@ -44,7 +45,11 @@ class SecurityConfig {
     var callers = properties.callers();
     List<String> writers =
         Stream.concat(callers.chipWriters().stream(), callers.customerWriters().stream()).toList();
-    return http.csrf(csrf -> csrf.disable())
+    // Requests with a bearer token are exempt from the CSRF check, which the resource server sets.
+    // Every other state-changing request has no credential and is refused; the token cookie keeps
+    // that refusal from creating a session.
+    return http.csrf(csrf -> csrf.csrfTokenRepository(new CookieCsrfTokenRepository()))
+        .exceptionHandling(errors -> errors.accessDeniedHandler(SecurityEvents.denied()))
         .sessionManagement(
             sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(requests ->

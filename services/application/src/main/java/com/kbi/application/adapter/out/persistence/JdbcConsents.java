@@ -17,6 +17,13 @@ public class JdbcConsents implements ConsentRepository {
   private static final String SELECT =
       "select consent_id, application_id, purpose, text_version, recorded_at, created_by"
           + " from consent where application_id = :application";
+  private static final String ORDER = " order by recorded_at, consent_id limit :limit";
+  private static final String FIRST_PAGE = SELECT + ORDER;
+  private static final String NEXT_PAGE =
+      SELECT
+          + " and (recorded_at, consent_id) > (select recorded_at, consent_id from consent"
+          + " where application_id = :application and consent_id = :after)"
+          + ORDER;
 
   private final JdbcClient jdbc;
 
@@ -72,13 +79,8 @@ public class JdbcConsents implements ConsentRepository {
 
   @Override
   public List<Consent> page(UUID applicationId, @Nullable UUID after, int limit) {
-    String from =
-        after == null
-            ? ""
-            : " and (recorded_at, consent_id) > (select recorded_at, consent_id from consent"
-                + " where application_id = :application and consent_id = :after)";
     var query =
-        jdbc.sql(SELECT + from + " order by recorded_at, consent_id limit :limit")
+        jdbc.sql(after == null ? FIRST_PAGE : NEXT_PAGE)
             .param("application", applicationId)
             .param("limit", limit);
     return (after == null ? query : query.param("after", after))
