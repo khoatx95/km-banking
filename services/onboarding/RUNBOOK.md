@@ -9,7 +9,7 @@ its own PostgreSQL database. It serves the BFF, the customer and operators on
 
 | Part | Where |
 | --- | --- |
-| Containers | `kbi-local-onboarding-1`, `kbi-local-onboarding-db-1`; the simulator (stand-in for `identity`), and the shared Kafka, Kafka Connect and Keycloak ([platform](../../deploy/local/README.md#platform)) |
+| Containers | `kbi-local-onboarding-1`, `kbi-local-onboarding-db-1`; `identity`, and the shared Kafka, Kafka Connect and Keycloak ([platform](../../deploy/local/README.md#platform)) |
 | Volumes | `kbi-local_onboarding-db-data`, `kbi-local_onboarding-db-backups`, `kbi-local_onboarding-certs`, `kbi-local_onboarding-db-certs` |
 | Outbox relay | Connector `onboarding` in Kafka Connect, publishing `onboarding.*` |
 | Callers | The BFF (client `bff`), customers with a step token of one application, staff with the role `operator` |
@@ -23,7 +23,7 @@ its own PostgreSQL database. It serves the BFF, the customer and operators on
 
 ## Start and stop
 
-Deliver, or deliver again, from a clean commit, after `application`:
+Deliver, or deliver again, from a clean commit, after `application` and `identity`:
 
 ```sh
 python3 scripts/deliver-local.py onboarding

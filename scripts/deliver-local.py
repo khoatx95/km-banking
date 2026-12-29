@@ -77,7 +77,7 @@ SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 #               bytes in Base64);
 #   "optional": read from the Keychain when present, never generated;
 #   "settings": fixed values;
-#   "public":   variables that get the Base64 public key of one of the secrets ("rsa");
+#   "public":   variables that get the Base64 public key of one of the secrets ("rsa" or "ec");
 #   "socket":   the service mounts the engine's socket: delivery passes DOCKER_SOCKET_GID, its group;
 #   "sbom":     the SBOM's path in the image, for example "/app/META-INF/sbom/application.cdx.json";
 #   "health" and "smoke": URLs that must answer 200 after the deployment;
@@ -128,6 +128,10 @@ ONBOARDING_DEAD_LETTERS = ["onboarding." + topic.replace(".", "-", 1) + ".dlt" f
 ONBOARDING_COMMANDS = ["onboarding." + command + "-requested.v1" for command in (
     "ekyc", "phone-owner", "screening", "decision", "review", "signing", "provisioning", "credential-disable",
     "closure", "terms-void")]
+# The events identity consumes (SAD-001 Contracts): the commands and status of onboarding.
+IDENTITY_CONSUMED = ["onboarding.phone-owner-requested.v1", "onboarding.credential-disable-requested.v1",
+                     "onboarding.status-changed.v1", "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
+IDENTITY_DEAD_LETTERS = ["identity." + topic.replace(".", "-", 1) + ".dlt" for topic in IDENTITY_CONSUMED]
 AUDIT_SIGNING_POLICY = ('path "transit/sign/audit-signing" { capabilities = ["update"] }\n'
                         'path "transit/verify/audit-signing" { capabilities = ["update"] }\n')
 
@@ -183,6 +187,51 @@ SERVICES = {
                         "sql": "select exists (select 1 from audit_entry where action_code = 'chain-verified' "
                                "and outcome = 'PASSED')"}],
             "files": ["/var/lib/audit/signatures"],
+        },
+    },
+    "identity": {
+        "image": "IDENTITY_IMAGE",
+        "secrets": {**{name: "password" for name in (
+            "IDENTITY_DB_PASSWORD", "IDENTITY_DB_RUNTIME_PASSWORD", "IDENTITY_DB_RELAY_PASSWORD",
+            "IDENTITY_KAFKA_PASSWORD", "IDENTITY_CLIENT_SECRET")},
+            "IDENTITY_HASH_KEY": "aes256", "IDENTITY_COLUMN_KEY": "aes256", "IDENTITY_STEP_PRIVATE_KEY": "ec"},
+        "public": {"IDENTITY_STEP_PUBLIC_KEY": "IDENTITY_STEP_PRIVATE_KEY"},
+        "settings": {},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "health": "https://127.0.0.1:18205/actuator/health/readiness",
+        "smoke": ["https://127.0.0.1:18205/actuator/health/liveness"],
+        "database": {"container": "identity-db", "name": "identity", "owner": "identity",
+                     "ownerSecret": "IDENTITY_DB_PASSWORD", "runtime": "identity_app",
+                     "runtimeSecret": "IDENTITY_DB_RUNTIME_PASSWORD", "relay": "identity_relay",
+                     "roles": {"identity_relay": {"secret": "IDENTITY_DB_RELAY_PASSWORD", "replication": True}},
+                     "backups": "identity-db-backups", "network": "identity-data"},
+        # An onboarding service: a backup never outlives this (PRD-003 FR-025, DEC-019 Q6).
+        "expireAfterDays": 35,
+        "platform": {
+            "kafka": {"user": "identity", "secret": "IDENTITY_KAFKA_PASSWORD",
+                      "write_prefixes": ["identity."],
+                      "read_topics": IDENTITY_CONSUMED + IDENTITY_DEAD_LETTERS, "groups": ["identity"],
+                      "topics": [(name, 3) for name in [
+                          "identity.phone-owner-checked.v1", "identity.credential-disabled.v1",
+                          "identity.audit-recorded.v1", "identity.audit-checkpointed.v1",
+                          "identity.heartbeat.identity", *IDENTITY_DEAD_LETTERS]]},
+            # Its calls to application and integration: one token for each of them.
+            "keycloak": {"realm": "kbi", "client": "identity", "secret": "IDENTITY_CLIENT_SECRET",
+                         "audiences": ["application", "integration"]},
+            "connector": True,
+        },
+        "test": {
+            "port": "28205",
+            "scheme": "https",
+            # The callers carry the client names that the operations allow.
+            "identity": {"container": "keycloak", "realm": "kbi", "audience": "identity",
+                         "clients": {"onboarding": [], "bff": [], "e2e-operator": ["operator"]},
+                         "fuzzers": ["onboarding", "bff", "e2e-operator"]},
+            # A second identity of the test stack only: it reads what the outbox relay publishes.
+            "kafka": [{"user": "e2e", "secret": "IDENTITY_E2E_KAFKA_PASSWORD", "write_prefixes": [],
+                       "read_topics": ["identity.audit-recorded.v1"], "groups": ["e2e"]}],
+            "checks": [{"name": "the verification was stored",
+                        "sql": "select exists (select 1 from phone_verification)"}],
         },
     },
     "application": {
@@ -267,8 +316,11 @@ SERVICES = {
             # A second identity of the test stack only: it reads what the outbox relay publishes.
             "kafka": [{"user": "e2e", "secret": "ONBOARDING_E2E_KAFKA_PASSWORD", "write_prefixes": [],
                        "read_topics": ["onboarding.audit-recorded.v1"], "groups": ["e2e"]}],
-            # New applications are off by default; the test stack turns them on.
-            "env": {"ONBOARDING_NEW_APPLICATIONS": "true"},
+            # New applications are off by default; the test stack turns them on. The simulator stands in for
+            # identity: its codes are known, so a journey can start without an SMS.
+            "env": {"ONBOARDING_NEW_APPLICATIONS": "true",
+                    "ONBOARDING_IDENTITY_URL": "https://simulator:8443",
+                    "ONBOARDING_STEP_KEYS_URI": "https://simulator:8443/v1/keys"},
             "checks": [{"name": "the application was stored",
                         "sql": "select exists (select 1 from application_workflow)"}],
         },
@@ -411,7 +463,7 @@ def generate(kind, sh):
 
 
 def public_key(private_key, sh):
-    """The Base64 SubjectPublicKeyInfo of an RSA private key (PKCS#8 Base64 body); the key travels
+    """The Base64 SubjectPublicKeyInfo of an RSA or EC private key (PKCS#8 Base64 body); the key travels
     to openssl on stdin, never on a command line."""
     pem = "-----BEGIN PRIVATE KEY-----\n" + private_key + "\n-----END PRIVATE KEY-----\n"
     out = sh.run(["openssl", "pkey", "-pubout"], input=pem).stdout

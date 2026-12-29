@@ -1,0 +1,91 @@
+# identity runbook
+
+## Overview
+
+`identity` verifies phone numbers, binds a device and a passkey to each application and issues step
+tokens ([SAD-001](../../docs/architecture/SAD-001-onboarding-core.md)), with its own PostgreSQL
+database. It serves `onboarding`, the BFF, `risk` and `notification` on `https://127.0.0.1:18205`.
+
+| Part | Where |
+| --- | --- |
+| Containers | `kbi-local-identity-1`, `kbi-local-identity-db-1`; `application`, `integration`, and the shared Kafka, Kafka Connect and Keycloak ([platform](../../deploy/local/README.md#platform)) |
+| Volumes | `kbi-local_identity-db-data`, `kbi-local_identity-db-backups`, `kbi-local_identity-certs`, `kbi-local_identity-db-certs` |
+| Outbox relay | Connector `identity` in Kafka Connect, publishing `identity.*` |
+| Callers | The clients `onboarding`, `bff`, `risk` and `notification`; staff with the role `operator`; anyone for the public keys `GET /v1/keys` |
+
+| Job | When (UTC) |
+| --- | --- |
+| Codes waiting to be sent | every 500 ms |
+| Audit checkpoint | every minute |
+| Erasure of ended applications | 02:30 |
+| Clean-up of processed messages and codes older than one day | 03:00 |
+
+## Start and stop
+
+Deliver, or deliver again, from a clean commit, after `application` and `integration`:
+
+```sh
+python3 scripts/deliver-local.py identity
+```
+
+Delivery provisions the certificates, the Kafka identity and its access rules, the Keycloak client and
+its audiences and the database roles, then starts the service and registers the connector. Stop with
+`docker stop kbi-local-identity-1`; the service finishes the request and event in hand within 20
+seconds, and unread events stay in Kafka for 7 days. A code that was not sent is sent after the start
+while it is still valid (3 minutes).
+
+## Health and diagnostics
+
+- Readiness (includes the database):
+  `curl --cacert ca.pem https://127.0.0.1:18205/actuator/health/readiness`. The authority's
+  certificate is the Keychain item `kbi-local/LOCAL_CA_CERT`, Base64-encoded:
+  `security find-generic-password -a "$USER" -s kbi-local/LOCAL_CA_CERT -w | base64 -d > ca.pem`.
+- Logs: `docker logs kbi-local-identity-1`, one ECS JSON object per line. No line holds a phone
+  number, a code or customer data.
+- Metrics and SLOs: Prometheus on `http://127.0.0.1:19090`, job `kbi/identity`
+  ([slo.yaml](slo.yaml)). Traces: Jaeger on `http://127.0.0.1:16686`.
+- Identity metrics: `kbi.identity.codes.requested`, `.codes.limited`, `.step.tokens`,
+  `.proofs.refused`, `.erasures`.
+
+## Common failures
+
+| Log message or symptom | Meaning | What to do |
+| --- | --- | --- |
+| A customer gets no code | The message could not be sent, or the number had 5 codes within 60 minutes | Check `integration`; a waiting code is sent again every 15 seconds while it is valid |
+| `codes.limited` rises | Someone asks for codes faster than the limit | Check the calls of the BFF; the limit of a number ends by itself |
+| `proofs.refused` rises | Signatures or passkey responses do not verify | Check the app version; repeated refusals for one application need a look at its audit trail |
+| `a phone owner check waits for another service` | `application` or the token endpoint did not answer, or its circuit breaker is open | Check that service; `onboarding` sends the command again |
+| Requests answer 503 without a reason | The database is unavailable, locked or out of connections | Check `kbi-local-identity-db-1` |
+| Events on a dead-letter topic `identity.*.dlt` | An event was invalid or could not be processed | Fix the cause, then `POST /v1/dead-letter-replays` as an operator. Dead letters stay 7 days |
+| The connector is stopped | No result and no audit event is published | `docker logs kbi-local-connect-1`; deliver again to register the connector. PostgreSQL keeps at most 2 GB of change log for it |
+
+## Backup and restore
+
+- The database is dumped before each delivery and every day: delivery schedules
+  `python3 scripts/backup.py identity` as a LaunchAgent (log
+  `~/Library/Logs/kbi-backup-identity.log`). A backup is deleted after 35 days. The restore drill is
+  `python3 scripts/restore-drill.py identity`. Restoring is described in
+  [local delivery](../../deploy/local/README.md#data).
+- A restored database cannot read its numbers without the same `IDENTITY_COLUMN_KEY`, and finds no
+  customer by number without the same `IDENTITY_HASH_KEY`: keep both as long as any backup.
+- Alert `BackupMissing` (Prometheus): no successful backup for 26 hours. Read the log, check that
+  Docker and `kbi-local-identity-db-1` run, then run `python3 scripts/backup.py identity`.
+
+## Rollback
+
+Delivery redeploys the previous digest by itself when the new one is not healthy; the deployed and
+previous digests are recorded in `deploy/local/.state/`. To go back from a healthy release, revert
+the change in a commit and deliver it. Migrations only add, so a rollback keeps the data.
+
+## Secrets and keys
+
+All secrets are Keychain items `kbi-local/<NAME>` ([secrets](../../deploy/local/README.md#secrets)).
+
+| Secret | Rotation |
+| --- | --- |
+| `IDENTITY_DB_RUNTIME_PASSWORD`, `IDENTITY_DB_RELAY_PASSWORD`, `IDENTITY_KAFKA_PASSWORD`, `IDENTITY_CLIENT_SECRET` | Delete the Keychain item and deliver again |
+| `IDENTITY_DB_PASSWORD` | Set a new password on the role (`alter role identity password ...`), store the same value in the Keychain item and deliver |
+| `IDENTITY_STEP_PRIVATE_KEY` | Delete the item and deliver again. Step tokens signed before are refused; they live 5 minutes |
+| `IDENTITY_COLUMN_KEY` | Add a key as `identity.keys.column.[2]` and set `IDENTITY_COLUMN_KEY_VERSION=2`; keep key 1 while any value or backup was written with it. Delivery passes only version 1: add the new secret to `SERVICES` and compose.yaml first |
+| `IDENTITY_HASH_KEY` | Not rotatable: a number is found by its hash |
+| Certificates | Issued again by every delivery from the local authority |

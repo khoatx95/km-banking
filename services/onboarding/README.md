@@ -7,7 +7,7 @@ The workflow of each account-opening application
 a saga orchestrator with its own state machine. Each change commits with its timer, its command and
 its audit entry in one transaction.
 
-The services that carry most steps (`identity`, `document`, `ekyc`, `screening`, `risk`, `review`,
+The services that carry most steps (`document`, `ekyc`, `screening`, `risk`, `review`,
 `provisioning`, `notification`) are not built. Starting an application is therefore off unless
 `ONBOARDING_NEW_APPLICATIONS` is `true`, and no journey runs end to end.
 
@@ -31,8 +31,8 @@ One Maven module, hexagonal
 | `bootstrap` | Configuration, security and wiring |
 
 Contracts are in [api/openapi.yaml](api/openapi.yaml) and [api/asyncapi.yaml](api/asyncapi.yaml). The
-API of `identity` that this service calls, and the result events it reads from services that are not
-built, are fixed by the consumer for now
+API of [`identity`](../identity/README.md) that this service calls follows what was fixed here, as do
+the result events read from services that are not built
 ([DEC-025](../../knowledge/decisions/DEC-025-onboarding-orchestrator-choices.md)).
 
 ## Build and test

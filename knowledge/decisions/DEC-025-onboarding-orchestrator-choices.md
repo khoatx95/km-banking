@@ -77,6 +77,7 @@ and to record the decisions. The tables hold what Claude chose.
 | Time limit and retries | 5 s for a call; no retry while the customer waits | The caller repeats with the same `Idempotency-Key`; SAD-001 gives one owner for retries |
 | Circuit breaker | One for each service: opens at 50% failures of the last 20 calls (at least 10), for 10 s | Stops a failing service from holding request threads |
 | Bulkhead and fallback | None | A step that needs an unreachable service has no other answer |
+| Copied platform code | Listed in `sonar.cpd.exclusions` of SonarQube | DEC-013 K5 allows no shared library, so each service carries the same record and message code |
 
 ### Pattern relationships
 

@@ -36,6 +36,8 @@ allowed_groups := {
 	# BCrypt cannot hash passwords longer than 72 bytes.
 	"org.springframework.security",
 	"org.bouncycastle",
+	# WebAuthn4J verifies the passkeys that identity registers (PRD-001 FR-019, DEC-027).
+	"com.webauthn4j",
 }
 
 relational_dependencies := {

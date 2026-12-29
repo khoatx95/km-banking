@@ -24,7 +24,7 @@ signed with `SIMULATOR_CALLBACK_KEY`. Calls need a bearer credential listed in
 
 ## Identity stand-in
 
-Until the `identity` service is built, the simulator also answers the calls of the
+In the test stack of onboarding alone, where no SMS code can be read, the simulator also answers the calls of the
 [onboarding service](../../../services/onboarding/README.md)
 ([DEC-025](../../../knowledge/decisions/DEC-025-onboarding-orchestrator-choices.md)): sending a code
 (`POST /v1/phone-verifications`), confirming it (any 6 digits but `000000`), reading the verified

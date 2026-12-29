@@ -1,0 +1,110 @@
+# Phone verification, device binding, passkeys and step tokens (PRD-001, SAD-001). Secrets and
+# addresses come from the environment.
+spring:
+  application:
+    name: identity
+  # No operation takes a file. A multipart request is then not parsed at all.
+  servlet:
+    multipart:
+      enabled: false
+  threads:
+    virtual:
+      enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  jackson:
+    deserialization:
+      # A value that the service does not know is refused, not silently dropped.
+      fail-on-unknown-properties: true
+  datasource:
+    url: ${IDENTITY_DB_URL:jdbc:postgresql://localhost:5432/identity}
+    username: ${IDENTITY_DB_RUNTIME_USERNAME:identity_app}
+    password: ${IDENTITY_DB_RUNTIME_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+      # No statement of the service waits for ever: not for a lock, and not in total.
+      connection-init-sql: set lock_timeout = '5s'; set statement_timeout = '10s'
+  flyway:
+    url: ${spring.datasource.url}
+    user: ${IDENTITY_DB_USERNAME:identity}
+    password: ${IDENTITY_DB_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${IDENTITY_KAFKA_SERVERS:localhost:9092}
+    consumer:
+      group-id: identity
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 100
+    listener:
+      ack-mode: record
+    producer:
+      acks: all
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  shutdown: graceful
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  tracing:
+    sampling:
+      probability: 1.0
+  # Names and buckets the SLO rules read (slo.yaml).
+  opentelemetry:
+    resource-attributes:
+      service.namespace: kbi
+  otlp:
+    metrics:
+      export:
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 500ms
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+identity:
+  callers:
+    onboarding: onboarding
+    bff: bff
+    owner-check: risk
+    contact: notification
+  security:
+    issuer: ${IDENTITY_TOKEN_ISSUER:https://localhost:18443/realms/kbi}
+    jwk-set-uri: ${IDENTITY_TOKEN_KEYS_URI:https://localhost:18443/realms/kbi/protocol/openid-connect/certs}
+  services:
+    token-uri: ${IDENTITY_TOKEN_URL:https://localhost:18443/realms/kbi/protocol/openid-connect/token}
+    client-id: identity
+    client-secret: ${IDENTITY_CLIENT_SECRET:}
+    application: ${IDENTITY_APPLICATION_URL:https://localhost:18202}
+    integration: ${IDENTITY_INTEGRATION_URL:https://localhost:18203}
+  keys:
+    hash: ${IDENTITY_HASH_KEY:}
+    column-version: ${IDENTITY_COLUMN_KEY_VERSION:1}
+    column:
+      "[1]": ${IDENTITY_COLUMN_KEY:}
+    step-private: ${IDENTITY_STEP_PRIVATE_KEY:}
+    step-public: ${IDENTITY_STEP_PUBLIC_KEY:}
+  passkey:
+    id: ${IDENTITY_PASSKEY_RP_ID:localhost}
+    origins: ${IDENTITY_PASSKEY_ORIGINS:https://localhost}
+  # Every service that checks a step token is one of its audiences.
+  step-audiences: onboarding,document,notification
