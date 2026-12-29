@@ -2329,7 +2329,7 @@
           "check": ".github/workflows/delivery-verification.yml"
         }
       ],
-      "unverified": "Each service's end-to-end tests (classes named *E2E) run against its deployed image: by delivery before it deploys, and by CI on main (DEC-013 K25). Which workflows are critical is a review question; other branches do not run them."
+      "unverified": "Each service's end-to-end tests (classes named *E2E) run against its deployed image: by delivery before it deploys, and by CI on every pushed branch (DEC-013 K25). Which workflows are critical is a review question."
     },
     {
       "id": "STD-TEST-05",
