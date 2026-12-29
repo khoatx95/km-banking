@@ -47,11 +47,9 @@ class CapabilitiesIT extends Stack {
                 .asBoolean())
         .isTrue();
     succeeded(IDENTITY, application, "ReadIdentityResult", null);
-    assertThat(
-            succeeded(SEARCH, application, "SearchWatchlistsResult", null)
-                .get("result")
-                .get("matches"))
-        .isEmpty();
+    var search = succeeded(SEARCH, application, "SearchWatchlistsResult", null).get("result");
+    assertThat(search.get("matches")).isEmpty();
+    assertThat(search.get("dataAsOf").asString()).isNotBlank();
     assertThat(succeeded(SIM, application, "CheckSimOwnerResult", null).get("result").asString())
         .isEqualTo("MATCH");
     succeeded(SMS, application, "SendSmsResult", null);

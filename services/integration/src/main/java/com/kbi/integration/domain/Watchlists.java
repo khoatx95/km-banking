@@ -1,5 +1,6 @@
 package com.kbi.integration.domain;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
@@ -22,10 +23,14 @@ public final class Watchlists {
     }
   }
 
-  /** The possible matches. */
-  public record Matches(List<Match> matches) {
-    /** Keeps an unchangeable copy. */
+  /**
+   * The possible matches, and the date of the list data that was searched. A clear result has no
+   * match to name a list version, so the date stands for it (PRD-001 FR-026).
+   */
+  public record Matches(Instant dataAsOf, List<Match> matches) {
+    /** Keeps an unchangeable copy; an answer without the date is broken. */
     public Matches {
+      Objects.requireNonNull(dataAsOf, "dataAsOf");
       matches = List.copyOf(matches);
     }
   }

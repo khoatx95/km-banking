@@ -42,7 +42,7 @@ public class SimulatorWatchlistClient implements WatchlistClient {
     return new Answer<>(
         found.declined(),
         found.providerReference(),
-        new Watchlists.Matches(result.matches()),
+        new Watchlists.Matches(result.dataAsOf(), result.matches()),
         found.reasonCodes());
   }
 }

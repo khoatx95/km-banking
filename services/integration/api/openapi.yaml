@@ -1323,8 +1323,13 @@ components:
       type: object
       additionalProperties: false
       required:
+      - dataAsOf
       - matches
       properties:
+        dataAsOf:
+          type: string
+          format: date-time
+          description: The date of the list data that was searched.
         matches:
           type: array
           items:
