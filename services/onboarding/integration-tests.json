@@ -38,6 +38,16 @@
     "TX-007": "No transaction timeout is configured; waits are bounded by the lock and statement timeouts (tested: ERR-006)",
     "CFG-005": "The service has no @Profile (DEC-013)",
     "RES-007": "No bulkhead: calls to the two services are bounded by their time limit and circuit breaker (DEC-025)",
-    "RES-009": "No fallback: a step that needs an unreachable service is refused and repeated by the customer (DEC-025)"
+    "RES-009": "No fallback: a step that needs an unreachable service is refused and repeated by the customer (DEC-025)",
+    "ABUSE-02": "No requirement limits concurrent requests; a request that waits times out as a 503 (tested: ERR-006)",
+    "ABUSE-03": "No operation returns a list to page through",
+    "AUDIT-03": "Roles and clients are granted in Keycloak; this service changes no permission",
+    "AUTHN-08": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived (SAD-001)",
+    "AUTHN-11": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived (SAD-001)",
+    "AUTHZ-05": "Authorization is by request rules and the step token's application; there is no method security",
+    "INPUT-04": "No request has a numeric field",
+    "INPUT-07": "The service runs no operating system command",
+    "INPUT-08": "No input is evaluated as an expression",
+    "INPUT-11": "No destination is taken from input: the addresses of identity and application come from configuration, and path parts are typed identifiers"
   }
 }

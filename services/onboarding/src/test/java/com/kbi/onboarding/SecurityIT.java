@@ -8,6 +8,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -246,5 +247,49 @@ class SecurityIT extends Stack {
         .doesNotContain("Secret Occupation")
         .doesNotContain("84987654321")
         .doesNotContain("owner-password");
+  }
+
+  @Test
+  @Tag("AUTHN-07")
+  void refreshTokenIsNotAnAccessToken() {
+    // A refresh token is addressed to the issuer, even when signed with a published key.
+    String refresh = Settings.ISSUER.forAudience(Issuer.NAME, "bff");
+
+    assertThat(
+            api()
+                .post("/v1/phone-verifications", refresh, "{\"phoneNumber\":\"+84912345678\"}")
+                .status())
+        .isEqualTo(401);
+  }
+
+  @Test
+  @Tag("AUDIT-04")
+  @Tag("AUDIT-05")
+  void sensitiveStepsAreAuditedByTheirActorWithoutTheirValues() {
+    UUID application = draft();
+    step(application, "data", "data", "{\"values\":{\"occupation\":\"astronaut\"}}");
+    passkey(application, "passkey");
+    for (String purpose : CONSENTS) {
+      consent(application, purpose, purpose);
+    }
+    step(application, "submissions", "submit", "");
+    answerEkyc(application, "PASSED");
+    answerScreening(application);
+    answerDecision(application, "APPROVE");
+    answerSigning(application);
+    answer(
+        application,
+        "PROVISIONING",
+        "provisioning.attempts-exhausted.v1",
+        Map.of("reasonCodes", List.of("CORE_UNAVAILABLE")));
+
+    assertThat(api().post(path(application, "abandonments"), operator(), "").status())
+        .isEqualTo(200);
+
+    var entries = events(application, "onboarding.audit-recorded.v1");
+    assertThat(entries).anyMatch(entry -> entry.contains("olive"));
+    assertThat(entries)
+        .noneMatch(entry ->
+            entry.contains("astronaut") || entry.contains("attestation") || entry.contains("eyJ"));
   }
 }

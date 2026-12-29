@@ -4,6 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import com.sun.net.httpserver.HttpsConfigurator;
+import com.sun.net.httpserver.HttpsServer;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.InetSocketAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -11,9 +20,13 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
@@ -56,6 +69,27 @@ class LifecycleIT {
       assertThatThrownBy(() -> Instances.start(settings))
           .as(invalid.getKey())
           .isInstanceOf(RuntimeException.class);
+    }
+  }
+
+  @Test
+  @Tag("DATA-09")
+  void serviceWithAnUntrustedCertificateIsNotSpokenTo(@TempDir Path directory)
+      throws IOException, InterruptedException, GeneralSecurityException {
+    var handled = new AtomicInteger();
+    HttpsServer untrusted = untrustedServer(directory, handled);
+    var settings = Instances.settings("onboarding_tls");
+    settings.put(
+        "onboarding.services.identity", "https://localhost:" + untrusted.getAddress().getPort());
+    try (var instance = Instances.start(settings)) {
+      var answer =
+          new Api(Instances.port(instance))
+              .post("/v1/phone-verifications", Stack.bff(), "{\"phoneNumber\":\"+84912345678\"}");
+
+      assertThat(answer.status()).as(answer.body()).isEqualTo(503);
+      assertThat(handled).hasValue(0);
+    } finally {
+      untrusted.stop(0);
     }
   }
 
@@ -177,6 +211,48 @@ class LifecycleIT {
                 .query(Long.class)
                 .single())
         .isEqualTo(1);
+  }
+
+  /** A TLS server whose certificate nobody signed. */
+  private static HttpsServer untrustedServer(Path directory, AtomicInteger handled)
+      throws IOException, InterruptedException, GeneralSecurityException {
+    Path store = directory.resolve("server.p12");
+    Process keytool =
+        new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "keytool").toString(),
+                "-genkeypair",
+                "-keyalg",
+                "RSA",
+                "-dname",
+                "CN=localhost",
+                "-ext",
+                "SAN=dns:localhost",
+                "-keystore",
+                store.toString(),
+                "-storetype",
+                "PKCS12",
+                "-storepass",
+                "test-password",
+                "-alias",
+                "server")
+            .inheritIO()
+            .start();
+    assertThat(keytool.waitFor()).isZero();
+    char[] password = "test-password".toCharArray();
+    KeyStore keys = KeyStore.getInstance("PKCS12");
+    try (InputStream stored = Files.newInputStream(store)) {
+      keys.load(stored, password);
+    }
+    KeyManagerFactory managers =
+        KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+    managers.init(keys, password);
+    SSLContext context = SSLContext.getInstance("TLS");
+    context.init(managers.getKeyManagers(), null, null);
+    HttpsServer server = HttpsServer.create(new InetSocketAddress("localhost", 0), 0);
+    server.setHttpsConfigurator(new HttpsConfigurator(context));
+    server.createContext("/", exchange -> handled.incrementAndGet());
+    server.start();
+    return server;
   }
 
   private static Connection administrator(String database) throws SQLException {

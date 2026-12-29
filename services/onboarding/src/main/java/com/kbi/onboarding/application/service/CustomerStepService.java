@@ -33,7 +33,7 @@ public class CustomerStepService implements CustomerStepUseCase {
 
   @Override
   public ApplicationView consent(StepRequest request, String purpose, String textVersion) {
-    if (!Steps.CONSENTS.contains(purpose)) {
+    if (!Steps.REQUIRED_CONSENTS.contains(purpose)) {
       throw new IllegalArgumentException("unknown purpose");
     }
     return flow.draftStep(

@@ -19,7 +19,7 @@ public enum NextAction {
   }
 
   private static NextAction draft(Steps steps) {
-    if (!steps.consents().containsAll(Steps.CONSENTS)) {
+    if (!steps.consents().containsAll(Steps.REQUIRED_CONSENTS)) {
       return GIVE_CONSENT;
     }
     return steps.passkeyRegistered() ? CAPTURE_AND_SUBMIT : REGISTER_PASSKEY;

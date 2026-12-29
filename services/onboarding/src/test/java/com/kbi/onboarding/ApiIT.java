@@ -54,6 +54,8 @@ class ApiIT extends Stack {
   @Tag("CONTRACT-007")
   @Tag("ERR-002")
   @Tag("INPUT-01")
+  @Tag("INPUT-03")
+  @Tag("INPUT-05")
   void requestsThatBreakTheContractAreRefusedAsProblems() {
     UUID application = draft();
     List<Api.Answer> refused =
@@ -252,5 +254,33 @@ class ApiIT extends Stack {
             Settings.TERMS_DIGEST);
     assertThat(rows("workflow_transition", application)).isEqualTo(6);
     assertThat(rows("retention_state", application)).isEqualTo(1);
+  }
+
+  @Test
+  @Tag("INPUT-06")
+  @Tag("INPUT-09")
+  @Tag("INPUT-12")
+  void injectionTraversalAndMalformedBodiesChangeNothing() {
+    UUID application = draft();
+    String sql = "'; drop table application_workflow; --";
+
+    var injected =
+        step(application, "data", "sql", "{\"values\":{\"occupation\":\"" + sql + "\"}}");
+    var number = api().post("/v1/phone-verifications", bff(), "{\"phoneNumber\":\"" + sql + "\"}");
+    var traversal = api().get("/v1/applications/..%2F..%2Factuator%2Fenv", customer(application));
+    var verification =
+        api()
+            .post(
+                "/v1/phone-verifications/..%2F..%2Ftoken/attempts", bff(), "{\"code\":\"123456\"}");
+    var broken = step(application, "consents", "broken", "{\"purpose\":");
+
+    // A value is only passed on to the owner of the data; it is never read as SQL.
+    assertThat(injected.status()).isEqualTo(200);
+    assertThat(number.status()).isEqualTo(400);
+    assertThat(traversal.status()).isIn(400, 401, 404);
+    assertThat(verification.status()).isIn(400, 401, 404);
+    assertThat(broken.status()).isEqualTo(400);
+    assertThat(broken.header("Content-Type")).startsWith("application/problem+json");
+    assertThat(status(application)).isEqualTo("DRAFT");
   }
 }

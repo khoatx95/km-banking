@@ -18,7 +18,7 @@ class WorkflowEngineTest {
 
   private static Workflow draft() {
     Workflow draft = Workflow.start(UUID.randomUUID(), UUID.randomUUID(), "device");
-    for (String purpose : Steps.CONSENTS) {
+    for (String purpose : Steps.REQUIRED_CONSENTS) {
       draft = draft.with(draft.steps().consented(purpose));
     }
     return draft.with(draft.steps().withPasskey());
@@ -189,7 +189,7 @@ class WorkflowEngineTest {
   void theNextActionFollowsTheStatusAndTheStepsDone() {
     Workflow fresh = Workflow.start(UUID.randomUUID(), UUID.randomUUID(), "device");
     Workflow consented = fresh;
-    for (String purpose : Steps.CONSENTS) {
+    for (String purpose : Steps.REQUIRED_CONSENTS) {
       consented = consented.with(consented.steps().consented(purpose));
     }
 
