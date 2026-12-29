@@ -97,6 +97,15 @@ with tempfile.TemporaryDirectory(prefix="kbi sql ") as temporary:
 
     check(write(base / "uncommented", {"V1__orders.sql": V1}), 1, ("table 'orders' has no COMMENT ON TABLE",))
 
+    check(write(base / "unnamed", {"V1__orders.sql": V1.replace("constraint ck_orders_total check", "check"),
+                                   "V2__customer.sql": V2}), 1, ("unnamed constraint in table 'orders'",))
+
+    # A column whose name starts with a constraint keyword is a column.
+    keywords = {"V1__orders.sql": V1.replace("    id uuid not null,\n",
+                                             "    id uuid not null,\n    check_id uuid not null,\n"),
+                "V2__customer.sql": V2 + "comment on column orders.check_id is 'Check.';\n"}
+    check(write(base / "keyword-columns", keywords), 0, ("SQL conventions met",))
+
     target = write(base / "target-ignored", {"V1__orders.sql": V1, "V2__customer.sql": V2})
     stale = target / "orders/target/classes/db/migration/V9__bad.sql"
     stale.parent.mkdir(parents=True)
@@ -195,7 +204,7 @@ comment on column orders.status is 'Order status.';
     check(released, 1, ("V1__orders.sql: released in orders-v0.10.0 and since removed",))
 
 print("SQL checks passed: explicit skip, compliant migrations across versions, a system-managed table, a SQLFluff "
-      "finding, naming and prefix violations, missing and nullable audit columns, missing comments, and build "
+      "finding, naming and prefix violations, missing and nullable audit columns, missing comments, an unnamed constraint and a column named like one, and build "
       "output ignored, and expand-only migrations: additive changes pass, each destructive change fails, a widened check "
       "constraint passes and every other replacement fails, a contract migration and migrations before the configured version are exempt, and released migrations: new ones pass, an "
       "edited or removed one fails, compared with the newest release tag by version.")
