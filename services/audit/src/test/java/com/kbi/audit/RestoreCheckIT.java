@@ -53,8 +53,11 @@ class RestoreCheckIT extends Stack {
   @Test
   @Tag("AUDIT-04")
   void signatureOfDayBeforeTheBackupMustBeInsideTheCopy() throws IOException {
-    signing.signToday();
+    // Today's signature must cover an entry of this test, whatever other tests signed before.
+    recorded(UUID.randomUUID(), "check-completed");
     Path file = SIGNATURES.resolve(LocalDate.now(ZoneOffset.UTC) + ".json");
+    Files.deleteIfExists(file);
+    signing.signToday();
     String original = Files.readString(file);
     long position =
         runtime().sql("select last_position from chain_head").query(Long.class).single();
