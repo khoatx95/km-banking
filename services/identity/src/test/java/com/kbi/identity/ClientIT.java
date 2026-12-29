@@ -49,6 +49,16 @@ class ClientIT extends Stack {
 
     check(applicant.application());
 
+    var asked = others().received("/v1/telco/sim-owner-checks").getLast();
+    assertThat(Events.JSON.readTree(asked.body()).get("data").get("identityNumber").asString())
+        .isEqualTo("001099000001");
+    // The stub answers as the contract of the application service says.
+    assertThat(
+            Contracts.problems(
+                "../../application/api/openapi.yaml",
+                "DataVersion",
+                Events.JSON.readTree(Others.APPLICANT)))
+        .isEmpty();
     var data = others().received("/" + applicant.application() + "/data").getFirst();
     assertThat(data.method()).isEqualTo("GET");
     assertThat(data.headers().get("authorization")).isEqualTo("Bearer service-token");

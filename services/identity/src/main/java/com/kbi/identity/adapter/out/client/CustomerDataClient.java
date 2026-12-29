@@ -26,8 +26,8 @@ public class CustomerDataClient implements CustomerDataGateway {
                 client.call(
                     "GET", "/v1/applications/" + applicationId + "/data", null, Map.of(), Map.of()))
             .path("values");
-    String number = values.path("identityNumber").asString("");
-    String name = values.path("fullName").asString("");
+    String number = values.path("identityNumber").path("value").asString("");
+    String name = values.path("fullName").path("value").asString("");
     return number.isEmpty() || name.isEmpty()
         ? Optional.empty()
         : Optional.of(new Identity(number, name));

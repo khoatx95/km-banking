@@ -34,9 +34,16 @@ final class Others {
   /** What the telecom operator says next. */
   volatile String owner = "MATCH";
 
+  /** An answer of the application service, in the shape of its contract. */
+  static final String APPLICANT =
+      """
+      {"version": 1, "source": "CUSTOMER", "recordedAt": "2026-12-01T00:00:00Z",
+       "values": {"identityNumber": {"value": "001099000001", "source": "CUSTOMER"},
+                  "fullName": {"value": "NGUYEN VAN A", "source": "CUSTOMER"}}}
+      """;
+
   /** What the application service knows about an applicant. */
-  volatile String data =
-      "{\"values\":{\"identityNumber\":\"001099000001\",\"fullName\":\"NGUYEN VAN A\"}}";
+  volatile String data = APPLICANT;
 
   private final HttpServer server;
 
@@ -71,7 +78,7 @@ final class Others {
     failing.clear();
     delayed.clear();
     owner = "MATCH";
-    data = "{\"values\":{\"identityNumber\":\"001099000001\",\"fullName\":\"NGUYEN VAN A\"}}";
+    data = APPLICANT;
   }
 
   private void handle(HttpExchange exchange) throws IOException {
