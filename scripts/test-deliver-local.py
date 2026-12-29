@@ -259,6 +259,8 @@ expect(sh.envs[drills[0]] == {"DEMO_DB_PASSWORD": sh.keychain["DEMO_DB_PASSWORD"
                               "DEMO_DB_RUNTIME_PASSWORD": sh.keychain["DEMO_DB_RUNTIME_PASSWORD"]},
        "the drill gets the database passwords, and only them, from the environment")
 expect("Restore drill of demo: passed" in text, "the drill's result is reported")
+jaeger = [i for i, c in enumerate(sh.commands) if c[:2] == ["docker", "compose"] and c[-1] == "jaeger" and "up" in c]
+expect(jaeger and jaeger[0] < first_deploy, "the trace store runs before the service that sends to it")
 # The first release finds a database without a schema: there is nothing to restore yet.
 def drilled(sh):
     return any("restore-drill.py" in " ".join(map(str, command)) for command in sh.commands)

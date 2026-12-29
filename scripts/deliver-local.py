@@ -608,8 +608,10 @@ def deliver(service, sh=None, say=print):
             checked(f"restore drill {service}", result.returncode, result.stdout,
                     f"backup {saved} failed its restore drill (scripts/restore-drill.py); nothing was deployed", say)
 
-    say("- metrics: Prometheus configuration and SLO rules")
+    say("- metrics and traces: Prometheus configuration, SLO rules and Jaeger")
     provision_prometheus(sh, env)
+    # The services send their traces there; nothing else starts it.
+    compose(sh, env, "up", "-d", "--wait", "jaeger")
 
     say("- deploy by digest")
     env[config["image"]] = image
