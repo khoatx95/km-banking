@@ -44,7 +44,11 @@ final class DocumentService {
 
   private void token(HttpExchange exchange) throws IOException {
     String form = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-    boolean known = form.contains("client_id=integration") && form.contains("client_secret=s3cret");
+    // Keycloak adds the audience of document only when it is asked for.
+    boolean known =
+        form.contains("client_id=integration")
+            && form.contains("client_secret=s3cret")
+            && form.contains("scope=aud-document");
     tokens.incrementAndGet();
     reply(
         exchange,

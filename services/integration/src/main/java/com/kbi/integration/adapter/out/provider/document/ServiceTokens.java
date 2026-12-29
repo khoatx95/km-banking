@@ -42,7 +42,8 @@ public class ServiceTokens {
     this.client = client;
     this.tokenUri = tokenUri;
     this.form =
-        "grant_type=client_credentials&client_id="
+        // The token is addressed to document alone: the client's audience is an optional scope.
+        "grant_type=client_credentials&scope=aud-document&client_id="
             + URLEncoder.encode(clientId, StandardCharsets.UTF_8)
             + "&client_secret="
             + URLEncoder.encode(secret, StandardCharsets.UTF_8);
