@@ -2,11 +2,12 @@
 
 Engineering knowledge, verification tooling and applications of KM Banking.
 
-Five applications exist: [audit](services/audit/README.md), the tamper-evident audit log of
+Six applications exist: [audit](services/audit/README.md), the tamper-evident audit log of
 customer onboarding; [application](services/application/README.md), the consent and encrypted
 customer data of each onboarding application; [onboarding](services/onboarding/README.md), the
 workflow of each application; [identity](services/identity/README.md), the verified phone
-numbers, device bindings, passkeys and step tokens; and [integration](services/integration/README.md), the adapters to
+numbers, device bindings, passkeys and step tokens; [screening](services/screening/README.md), the
+watchlist, blocklist and duplicate checks; and [integration](services/integration/README.md), the adapters to
 every outside system, which talk to [simulated providers](deploy/local/simulator/README.md). They run
 on the local Docker Compose stack with synthetic data. The other services of the approved
 [PRDs](docs/prd/README.md) are not built yet, so no onboarding journey runs from end to end.

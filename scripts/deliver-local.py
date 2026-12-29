@@ -132,6 +132,10 @@ ONBOARDING_COMMANDS = ["onboarding." + command + "-requested.v1" for command in 
 IDENTITY_CONSUMED = ["onboarding.phone-owner-requested.v1", "onboarding.credential-disable-requested.v1",
                      "onboarding.status-changed.v1", "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
 IDENTITY_DEAD_LETTERS = ["identity." + topic.replace(".", "-", 1) + ".dlt" for topic in IDENTITY_CONSUMED]
+# The events screening consumes (SAD-001 Contracts): the command and status of onboarding.
+SCREENING_CONSUMED = ["onboarding.screening-requested.v1", "onboarding.status-changed.v1",
+                      "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
+SCREENING_DEAD_LETTERS = ["screening." + topic.replace(".", "-", 1) + ".dlt" for topic in SCREENING_CONSUMED]
 AUDIT_SIGNING_POLICY = ('path "transit/sign/audit-signing" { capabilities = ["update"] }\n'
                         'path "transit/verify/audit-signing" { capabilities = ["update"] }\n')
 
@@ -232,6 +236,51 @@ SERVICES = {
                        "read_topics": ["identity.audit-recorded.v1"], "groups": ["e2e"]}],
             "checks": [{"name": "the verification was stored",
                         "sql": "select exists (select 1 from phone_verification)"}],
+        },
+    },
+    "screening": {
+        "image": "SCREENING_IMAGE",
+        "secrets": {**{name: "password" for name in (
+            "SCREENING_DB_PASSWORD", "SCREENING_DB_RUNTIME_PASSWORD", "SCREENING_DB_RELAY_PASSWORD",
+            "SCREENING_KAFKA_PASSWORD", "SCREENING_CLIENT_SECRET")},
+            "SCREENING_HASH_KEY": "aes256"},
+        "settings": {},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "health": "https://127.0.0.1:18206/actuator/health/readiness",
+        "smoke": ["https://127.0.0.1:18206/actuator/health/liveness"],
+        "database": {"container": "screening-db", "name": "screening", "owner": "screening",
+                     "ownerSecret": "SCREENING_DB_PASSWORD", "runtime": "screening_app",
+                     "runtimeSecret": "SCREENING_DB_RUNTIME_PASSWORD", "relay": "screening_relay",
+                     "roles": {"screening_relay": {"secret": "SCREENING_DB_RELAY_PASSWORD", "replication": True}},
+                     "backups": "screening-db-backups", "network": "screening-data"},
+        # An onboarding service: a backup never outlives this (PRD-003 FR-025, DEC-019 Q6).
+        "expireAfterDays": 35,
+        "platform": {
+            "kafka": {"user": "screening", "secret": "SCREENING_KAFKA_PASSWORD",
+                      "write_prefixes": ["screening."],
+                      "read_topics": SCREENING_CONSUMED + SCREENING_DEAD_LETTERS, "groups": ["screening"],
+                      "topics": [(name, 3) for name in [
+                          "screening.check-completed.v1",
+                          "screening.audit-recorded.v1", "screening.audit-checkpointed.v1",
+                          "screening.heartbeat.screening", *SCREENING_DEAD_LETTERS]]},
+            # Its calls to application and integration: one token for each of them.
+            "keycloak": {"realm": "kbi", "client": "screening", "secret": "SCREENING_CLIENT_SECRET",
+                         "audiences": ["application", "integration"]},
+            "connector": True,
+        },
+        "test": {
+            "port": "28206",
+            "scheme": "https",
+            # The callers carry the client names that the operations allow.
+            "identity": {"container": "keycloak", "realm": "kbi", "audience": "screening",
+                         "clients": {"risk": [], "e2e-compliance": ["compliance"],
+                                     "e2e-compliance-two": ["compliance"], "e2e-operator": ["operator"]},
+                         "fuzzers": ["risk", "e2e-compliance", "e2e-operator"]},
+            # A second screening of the test stack only: it reads what the outbox relay publishes.
+            "kafka": [{"user": "e2e", "secret": "SCREENING_E2E_KAFKA_PASSWORD", "write_prefixes": [],
+                       "read_topics": ["screening.audit-recorded.v1"], "groups": ["e2e"]}],
+            "checks": [{"name": "the approved blocklist was stored",
+                        "sql": "select exists (select 1 from blocklist_import where approved_by is not null)"}],
         },
     },
     "application": {

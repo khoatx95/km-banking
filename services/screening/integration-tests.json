@@ -1,0 +1,55 @@
+{
+  "buildCommand": [
+    "./mvnw",
+    "--batch-mode",
+    "verify"
+  ],
+  "failsafeReports": [
+    "target/failsafe-reports"
+  ],
+  "capabilities": [
+    "api-contract",
+    "configuration-properties",
+    "connection-pool",
+    "external-http-client",
+    "jwt-authentication",
+    "messaging",
+    "observability",
+    "rbac",
+    "relational-database",
+    "rest-api",
+    "scheduled-job",
+    "security",
+    "transactional-outbox"
+  ],
+  "notApplicable": {
+    "API-005": "Deny by default refuses a method without a rule with 403 before it is dispatched (CONFIG-07)",
+    "API-008": "No operation returns a list to page through",
+    "API-009": "No operation returns a list to page through",
+    "AUTHN-007": "The service only validates access tokens: it issues none and holds no refresh token, session or revocation list",
+    "AUTHN-008": "The service only validates access tokens: it issues none and holds no refresh token, session or revocation list",
+    "AUTHZ-003": "Authorization is by request rules on the calling service; there is no method security",
+    "DB-011": "No optimistic locking: screenings of one identity number wait on a lock of the number, and an import is locked while it is approved (tested: CON-007)",
+    "CON-004": "No optimistic locking: screenings of one identity number wait on a lock of the number, and an import is locked while it is approved (tested: CON-007)",
+    "ERR-007": "No requirement asks for a correlation ID in a response; logs carry the W3C trace ID",
+    "MIG-007": "This is the first version; there is no previous one to stay compatible with",
+    "RESOURCE-004": "The service has no worker pool of its own",
+    "TX-007": "No transaction timeout is configured; waits are bounded by the lock and statement timeouts (tested: ERR-006)",
+    "CFG-005": "The service has no @Profile (DEC-013)",
+    "RES-007": "No bulkhead: calls to the two services are bounded by their time limit and circuit breaker (DEC-028)",
+    "RES-009": "No fallback: a screening that cannot be done gives no result and waits for the command to be sent again (DEC-028)",
+    "ABUSE-02": "No requirement limits concurrent requests; a request that waits times out as a 503 (tested: ERR-006)",
+    "ABUSE-03": "No operation returns a list to page through",
+    "AUDIT-03": "Roles and clients are granted in Keycloak; this service changes no permission",
+    "AUTHN-08": "The service only validates access tokens: it issues none and holds no refresh token, session or revocation list",
+    "AUTHN-11": "The service only validates access tokens: it issues none and holds no refresh token, session or revocation list",
+    "AUTHZ-05": "Authorization is by request rules on the calling service; there is no method security",
+    "INPUT-04": "No request has a numeric field",
+    "INPUT-07": "The service runs no operating system command",
+    "INPUT-08": "No input is evaluated as an expression",
+    "INPUT-11": "No destination is taken from input: the addresses of application and integration come from configuration, and path parts are typed identifiers",
+    "CFG-006": "The service has no feature flag",
+    "CFG-007": "The service has no feature flag",
+    "DB-010": "No column holds a structured type: the columns are scalar"
+  }
+}

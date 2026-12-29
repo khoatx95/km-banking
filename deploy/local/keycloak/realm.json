@@ -11,7 +11,7 @@
       {"name": "reviewer", "description": "Decides review cases"},
       {"name": "operator", "description": "Retries and abandons applications, replays dead letters"},
       {"name": "auditor", "description": "Searches the audit log; never changes a legal hold"},
-      {"name": "compliance", "description": "Requests and confirms legal holds"}
+      {"name": "compliance", "description": "Requests and confirms legal holds; proposes and approves the blocklist"}
     ]
   },
   "requiredActions": [

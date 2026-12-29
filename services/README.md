@@ -8,6 +8,7 @@ Each application, with its responsibility:
 | [application](application/README.md) | Consent and encrypted, versioned customer data of each onboarding application (PRD-001) |
 | [onboarding](onboarding/README.md) | The workflow and status of each onboarding application (PRD-001) |
 | [identity](identity/README.md) | Phone verification, device binding, passkeys and step tokens (PRD-001) |
+| [screening](screening/README.md) | Watchlist, blocklist and duplicate checks of applicants (PRD-001) |
 | [integration](integration/README.md) | Every outside system behind an adapter (PRD-002) |
 
 Place each application in `services/<application-name>/`. An application may

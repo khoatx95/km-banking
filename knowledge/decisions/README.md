@@ -59,6 +59,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-025](DEC-025-onboarding-orchestrator-choices.md) Implementation choices of the onboarding orchestrator | PAT-016, PAT-021 | Build order, consumer-defined contracts, step tokens, resends and timers, calls to other services and the identity stand-in | decided |
 | [DEC-026](DEC-026-callback-csrf-finding.md) SonarQube's CSRF finding on the provider callback | none | How the finding on the signed callback of `integration` is accepted | pending |
 | [DEC-027](DEC-027-identity-choices.md) Implementation choices of the identity service | PAT-016, PAT-021 | Codes, device binding, passkeys, step tokens, calls, records and what is not built | decided |
+| [DEC-028](DEC-028-screening-choices.md) Implementation choices of the screening service | PAT-016, PAT-021 | What counts as a match, the two-person blocklist, the policy file, missing results, limits and records | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no
