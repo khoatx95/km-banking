@@ -63,6 +63,7 @@ These points are decided and not reopened here.
 | One PostgreSQL database per service, reachable only by its owner | DEC-013 K9 |
 | CloudEvents with JSON Schema in AsyncAPI, validated by the consumer at runtime | [DEC-010](../../knowledge/decisions/DEC-010-event-contracts-and-broker.md), [DEC-011](../../knowledge/decisions/DEC-011-event-payload-checks.md) |
 | Calls to another service pass a circuit breaker | DEC-013 K7 |
+| Keycloak for staff and service tokens; a customer starts again on another device | [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q1, Q2, Q5 |
 | Local stack only, test data only | [DEC-017](../../knowledge/decisions/DEC-017-onboarding-data-protection.md) |
 
 ## Building Blocks
@@ -189,10 +190,17 @@ sequenceDiagram
   A->>O: one-time password
   O->>I: verify
   I-->>O: subjectId
-  A->>O: create application
-  Note over O: returns the open application of this subjectId if one exists
-  A->>O: device public key
-  O->>I: bind key to application
+  A->>O: create application, with device public key and signed challenge
+  O->>I: compare key with the bound key
+  alt no open application
+    Note over O: creates the application
+    O->>I: bind key to application
+    O-->>A: new application
+  else open application, same device
+    O-->>A: open application
+  else open application, another device
+    O-->>A: 409, an application is open on another device
+  end
   A->>I: signed challenge
   I-->>A: step token for this application and device
   A->>O: consent, then customer data, with step token
@@ -204,6 +212,21 @@ sequenceDiagram
 Sending an SMS can take 5 seconds, longer than the 500 ms limit of a step. `identity` therefore answers
 after its commit, and a worker sends the message. The answer is the same whether or not the number is
 known.
+
+### Another device
+
+A customer who verifies the phone number on another device learns only that an application is open. The answer has no
+application ID, status or data. The customer then has two choices:
+
+1. **Continue on the first device.** Nothing changes.
+2. **Start again.** The app repeats the creation request with `replaceOpenApplication`. In one transaction `onboarding`
+   cancels the open application with the event `customer-cancelled` and creates a new one, which is bound to the new
+   device. From `PROVISIONING` on, this is refused with HTTP 409, like every cancellation.
+
+The request names the customer's own phone verification and never an application. The other device therefore gets
+no step token for the earlier application, and FR-012 and FR-017 hold for it without an exception. `notification`
+sends the cancellation to the contacts of the earlier application, so its owner sees a cancellation by someone else.
+An application without a bound device has no customer data yet; it binds the first device that returns.
 
 ### Automated checks
 
@@ -265,8 +288,33 @@ no answer is sent again without an end, and an alert is raised after 1 hour.
 | Caller | Proof | Check in every service |
 | --- | --- | --- |
 | Customer | Step token from `identity`, valid for 5 minutes, bound to one application and one device key | Signature, audience, expiry, and equality of the token's application ID with the requested one; HTTP 404 otherwise |
-| Staff | Token with a role ([DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q2) | Role for the operation; HTTP 403 otherwise |
-| Service | Service identity (DEC-019 Q1) | Allow-list per operation; HTTP 403 otherwise |
+| Staff | Keycloak token with a role, valid for 5 minutes | Signature, issuer, audience, expiry and the role for the operation; HTTP 403 without the role |
+| Service | Keycloak token of the calling service, valid for 5 minutes | Signature, issuer, audience, expiry and the allow-list per operation; HTTP 403 for an unlisted service |
+
+A missing or invalid token gets HTTP 401. Each endpoint accepts exactly one kind of caller, so a customer token is
+useless on a staff or service endpoint.
+
+### Tokens between services
+
+Every service is one Keycloak client with its own secret and gets its tokens with the client credentials grant.
+
+- **One audience per token.** A token names one called service. A service that receives it cannot use it elsewhere.
+- **Two lists.** Keycloak issues a token only for the services that the caller may call, and the called service
+  compares the client ID with the allow-list of the operation.
+- **Local check.** The called service verifies the token with the published keys of Keycloak, which it caches. A call
+  adds no request to Keycloak.
+- **Renewal.** A caller keeps the token in memory and renews it 1 minute before it expires.
+
+The connection uses TLS, and the caller checks the server certificate against the local certificate authority.
+
+### Staff
+
+The review console signs staff in through OpenID Connect with the authorization code flow and PKCE, and a second factor is
+required. The roles are `reviewer`, `operator`, `auditor` and `compliance`. The rules for two people compare the
+subject of the tokens, which is also the actor in audit entries and contains no name. Services depend only on the
+issuer address and the role claim, so another OpenID Connect provider can replace Keycloak.
+
+### Customers
 
 `identity` issues a step token only after it verified a signature over a single-use challenge with the bound
 device key. The other services verify the token locally with the public key of `identity`, so ownership
@@ -302,12 +350,13 @@ never moves a command to a dead-letter topic.
 
 | Failure | Reaction |
 | --- | --- |
-| Process stops after a commit | The outbox relay sends the command after the restart; timers are rows and fire late, not never |
+| Process stops after a commit | The command is in the outbox, and the relay sends it without the service; timers are rows and fire late, not never |
 | Capability service down for 24 hours | `step-timed-out` returns the application to `DRAFT` with its data |
 | `provisioning` silent for 24 hours | The PRD has no way back to `DRAFT` here. The orchestrator raises `attempts-exhausted`, and the application moves to `MANUAL_RECOVERY` |
 | Late `account-created` after that | Recorded without a status change; an operator retry finds the same account by reference |
 | Unknown outcome of a creation | `provisioning` looks up the reference before each new request; see [SAD-002](SAD-002-integration-adapters.md#unknown-outcomes) |
 | `identity` down | Steps fail with HTTP 503 and `Retry-After`; automated checks continue |
+| Keycloak down | Calls continue with the tokens in memory for at least 1 and at most 5 minutes. After that, customer steps fail with HTTP 503 and `Retry-After`, commands stay open and are sent again, and staff cannot sign in |
 | Push, SMS and email fail | `notification` records the failure; no other service waits for it |
 
 ## Deployment
@@ -330,14 +379,14 @@ Every service joins the C4 model in the change that creates it.
 
 | Requirement | How it is met |
 | --- | --- |
-| FR-001 | Partial unique index on `subject_id`; creation returns the open row |
+| FR-001 | Partial unique index on `subject_id`; creation returns the open row to its bound device, and only the fact that it exists to another device |
 | FR-002 | Only `onboarding` has the status table and the status channel; contracts of the other services have no such operation |
 | FR-003 | One local transaction in the workflow service for status, timer, outbox and audit entry |
 | FR-004 | `step_request` with key, body hash and stored response |
 | FR-005, FR-006 | `workflow_timer` rows and the retry schedule in Failure Handling |
 | FR-007 | Match on the open `commandId`; other results are recorded without effect |
 | FR-008 | Status resource with an allow-list of neutral codes |
-| FR-009 | Cancel transitions in the transition table; HTTP 409 from `PROVISIONING` on |
+| FR-009 | Cancel transitions in the transition table, also used by a start on another device; HTTP 409 from `PROVISIONING` on |
 | FR-010 | Compensation commands in reverse order with repeatable receivers |
 | FR-011 | `workflow_version` and one transition table per version |
 | FR-012 | Step token bound to application and device, checked in every service |
@@ -384,10 +433,11 @@ Every service joins the C4 model in the change that creates it.
 | Ten services for one flow | More contracts, containers and partial failures than one application would have | Decided by the diagram behind DEC-016; the build order above adds them step by step |
 | Reading by reference | A capability check fails when `application` or `document` is down | The command stays open and is sent again; no copy of personal data is needed |
 | Step token valid for 5 minutes | A revoked device can act until expiry | Short lifetime; `identity` refuses new tokens at once |
+| Keycloak is needed by every call between services | One stopped component stops all onboarding steps within 5 minutes and counts against the 99.5% of NFR-002 | Tokens in memory; health check, restart policy and an alert. The local stack runs one instance; a hosted environment needs at least two |
+| A stolen service token | Its holder can call one service in the name of another until it expires | One audience, 5 minutes, TLS, and no token in a log |
+| Start on another device | The holder of a taken-over phone number can cancel an open application, but sees no data | The owner is notified; the new application needs the owner's chip card and face |
 | Own workflow engine | Timers, versions and retries are code of this repository | Pure domain table, restart tests and one replay test per version |
 
 ## Open Questions
 
-- Which identity do services use toward each other? See [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q1.
-- Who issues the tokens of reviewers, operators, auditors and compliance? See DEC-019 Q2.
-- What happens when a customer continues an open application on another device? See DEC-019 Q5.
+None.

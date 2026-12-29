@@ -12,7 +12,7 @@ its requirements. Rules for all services are in
 | [SAD-002](SAD-002-integration-adapters.md) Integration Adapters Architecture | [PRD-002](../prd/PRD-002-integration-adapters.md) | Adapter isolation, outcomes, callbacks and provider change | in-review |
 | [SAD-003](SAD-003-data-platform.md) Onboarding Data Platform Architecture | [PRD-003](../prd/PRD-003-data-platform.md) | Outbox, inbox, encryption, audit chain, retention and erasure | in-review |
 
-The documents wait for [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md).
+The documents apply [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md).
 
 ## Lifecycle
 

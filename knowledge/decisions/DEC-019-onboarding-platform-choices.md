@@ -6,17 +6,17 @@ Six choices that the architecture documents of the onboarding PRDs need and that
 service identity, staff tokens, the outbox relay, the place of audit signatures, a change of device during
 onboarding, and the age of backups.
 
-- Status: pending
+- Status: decided
 - Conflict / relationship IDs: [PC-042](../principles/12-principle-conflicts.md),
   [PC-043](../principles/12-principle-conflicts.md) (Q1), [STC-047](../standards/13-standard-conflicts.md#how),
   [STC-048](../standards/13-standard-conflicts.md#how) (Q2), [PAT-030](../patterns/12-pattern-conflicts.md) (Q3),
   [PC-041](../principles/12-principle-conflicts.md) (Q4), [PC-065](../principles/12-principle-conflicts.md) (Q5),
   [STC-026](../standards/13-standard-conflicts.md#how), [STC-064](../standards/13-standard-conflicts.md#how) (Q6)
 - Opened: 2026-12-28
-- Decided: pending
-- Decision maker: pending
-- Supersedes / superseded by: Q6 would add a limit to
-  [DEC-013](DEC-013-factory-rules.md#rules) K26 Q2 for onboarding services
+- Decided: 2026-12-29
+- Decision maker: repository owner (user)
+- Supersedes / superseded by: adds exceptions to
+  [DEC-013](DEC-013-factory-rules.md#rules) K9, K11 Q13e and K26 for onboarding services only
 
 ## Why
 
@@ -35,7 +35,7 @@ Confirmed requirements that lead to the questions:
 - **Q6:** delivery keeps the last 5 backups whatever their age (DEC-013 K26 Q2). A service without a delivery for
   35 days would keep a backup longer than PRD-003 FR-025 permits.
 
-The architecture documents cannot be approved while this record is pending
+The architecture documents could not be approved before this record was decided
 ([DEC-018](DEC-018-architecture-documents-for-prds.md)).
 
 ## Where
@@ -99,11 +99,42 @@ Release 0.1.0 in the local stack. Revisit Q1, Q2 and Q4 when a hosting environme
 
 Question: do you accept option A for Q1 to Q6?
 
-Work that can proceed meanwhile: contracts, domain models, the transition table and the adapter lanes.
-
 ### User decision
 
-Pending.
+On 2026-12-29 the user decided each question. The last column says where the answer differs from the
+recommendation.
+
+| Question | Decision | Recommended |
+|---|---|---|
+| Q1 | B: TLS and a signed token per service | No, A was recommended |
+| Q1, issuer | Keycloak issues the service tokens too; each service is one client | Yes |
+| Q2 | A: Keycloak in the local stack, used through OpenID Connect | Yes |
+| Q3 | B: change data capture with Debezium | No, A was recommended |
+| Q3, isolation | One shared Kafka Connect process with one connector per service | Yes, for option B |
+| Q4 | A: append-only files in a volume that only `audit` mounts | Yes |
+| Q5 | A: start again | Yes |
+| Q6 | A: daily backups for 35 days; the last 5 delivery backups only while they are younger | Yes |
+
+No further rationale was given. For the isolation of Debezium the user was told that a break-in into the shared
+process exposes all 12 pairs of credentials.
+
+### Effect on earlier decisions
+
+These changes hold for onboarding services only. The earlier rules stay in effect for everything else.
+
+- **[DEC-013](DEC-013-factory-rules.md#rules) K9:** Kafka Connect may also reach each onboarding database, with a
+  role of its own. No service may reach the database of another one.
+- **DEC-013 K26 Q1:** each onboarding database has a third role, `<service>_relay`, next to the owner and runtime roles.
+- **DEC-013 K26 Q2:** a backup is deleted after 35 days, even when it is one of the last 5.
+- **DEC-013 K11 Q13e:** OpenID Connect waited for a browser client. The review console is that client.
+- **[DEC-017](DEC-017-onboarding-data-protection.md) Q1 stays as it is:** each connector writes to Kafka with the
+  identity of its service, not with one shared identity.
+
+### Limit of the relay role
+
+Reading the change log of PostgreSQL needs a role with the `REPLICATION` attribute. That attribute is wider than the
+outbox: a person who holds the password can choose another output plugin and read the changes of every table in that
+database. The connector itself reads only the outbox. Encrypted columns stay encrypted in the change log.
 
 ## Trade-offs
 
@@ -126,15 +157,19 @@ Pending.
 
 ## Anti-patterns
 
-- Building on a recommended option before the user has answered.
+- Accepting a service token without checking its audience, so that a receiver could use it at another service.
+- Writing to Kafka with one shared connector identity, which hides the publisher.
 - Turning off certificate checks between services to make the local stack start.
 - Letting the auditor and compliance roles share one account.
 
 ## Verification
 
 - `python3 scripts/check-docs.py` checks this record and its index row.
-- `python3 scripts/check-sad.py` refuses an approved architecture document that relates to this record while it is
-  pending.
-- After the answer: replace the open questions in the architecture documents, add new Maven groups to
-  `config/conftest/policy/dependencies.rego`, and test each choice with a refused caller, a refused role, a relay
-  that stops, a removed signature, a second device and a 36-day-old backup.
+- `python3 scripts/check-sad.py` checks that the architecture documents have no open question before approval.
+- When the choices are implemented, add new Maven groups to `config/conftest/policy/dependencies.rego`, the relay role
+  and network to `config/conftest/policy/compose.rego`, and test each choice:
+  - a call without a token, with an expired token, with a token for another audience and from an unlisted service;
+  - a staff account without the role, and an account with both the auditor and the compliance role;
+  - a rolled-back event, a restart of Kafka Connect, a lost replication slot and duplicates (PAT-030);
+  - a connector that writes to a topic of another service, and a relay role that selects from another table;
+  - a removed signature, a second device, and a backup that is 36 days old.

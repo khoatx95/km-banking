@@ -11,7 +11,8 @@ stable and not contiguous).
 - Decided: 2026-12-16
 - Decision maker: repository owner (user)
 - Supersedes / superseded by: the 1-year audit period of K11 Q13f is replaced for onboarding records
-  by [DEC-017](DEC-017-onboarding-data-protection.md) Q3
+  by [DEC-017](DEC-017-onboarding-data-protection.md) Q3; K9, K11 Q13e and K26 Q1 and Q2 have exceptions for
+  onboarding services in [DEC-019](DEC-019-onboarding-platform-choices.md#effect-on-earlier-decisions)
 
 ## Why
 

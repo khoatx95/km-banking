@@ -34,9 +34,9 @@ flowchart LR
   subgraph svc["Every service"]
     TX["Business transaction"] --> ST["State"]
     TX --> OB["Outbox: domain and audit events"]
-    OB --> RL["Relay"]
     IN["Inbox"] --> TX
   end
+  OB --> RL["Debezium connector of the service"]
   RL --> K["Kafka with one identity per service"]
   K --> IN
   K --> AUD["audit"]
@@ -56,6 +56,7 @@ flowchart LR
 | Envelope encryption in `document`, one data key per application | DEC-017 Q2 |
 | Record periods | DEC-017 Q3 |
 | CloudEvents, JSON Schema, no schema registry | [DEC-010](../../knowledge/decisions/DEC-010-event-contracts-and-broker.md), [DEC-011](../../knowledge/decisions/DEC-011-event-payload-checks.md) |
+| Keycloak tokens, Debezium relay, signature volume, backups for 35 days | [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q1 to Q4, Q6 |
 | Key service product chosen with the `document` service | DEC-017, conditions |
 
 ## Building Blocks
@@ -64,6 +65,8 @@ flowchart LR
 | --- | --- | --- |
 | Databases | PostgreSQL, one container per service | JDBC with TLS |
 | Broker | Apache Kafka, one KRaft node | TLS and SCRAM, access rules |
+| Relay | Debezium in one Kafka Connect process, one connector per service | Logical replication of PostgreSQL |
+| Token issuer | Keycloak with its own database | OpenID Connect: issuer address, published keys, role claim |
 | Object store | S3-compatible product, chosen with the `document` service | Put, get and delete of whole objects |
 | Key service | Software key service in the local stack, HSM-backed later | Wrap, unwrap, sign, verify, new key version |
 | `audit` | Spring Boot service | Search and legal hold REST contract, audit channels |
@@ -115,13 +118,14 @@ only one of them.
 
 | Table | Purpose | Kept |
 | --- | --- | --- |
-| `outbox_event` | Serialized event, topic, key, sequence, published time | 7 days after publication |
+| `outbox_event` | Serialized event, topic, key, sequence, creation time; rows are only inserted | 7 days; longer while the relay is behind |
 | `inbox_event` | Event ID with a unique key, consumer name, processed time | 14 days |
 | `event_sequence` | Last sequence per topic and application | As long as the application |
 | `audit_sequence` | One counter for the audit events of the service | Always |
 | `retention_state` | Application ID, end of period, legal hold | Until erasure |
 
-The runtime role reads and writes rows only. In `audit` it has no permission to update or delete entries.
+The runtime role reads and writes rows only. In `audit` it has no permission to update or delete entries. A third role,
+`<service>_relay`, may select from `outbox_event` and read the change log, and nothing else.
 
 ### Encryption of columns
 
@@ -166,10 +170,36 @@ These are design estimates, not measurements. The load test replaces the first o
    The row lock on the application keeps these numbers in commit order.
 2. As its last statement it takes the next number of `audit_sequence`. The lock on this counter makes audit numbers free of
    gaps, and taking it last keeps it short.
-3. The relay publishes unpublished events in sequence order for each application, waits for all acknowledgments,
-   and marks them. How the relay reads the outbox is
-   [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q3.
-4. While Kafka is down, the outbox grows and requests continue. After it returns, the relay continues where it stopped.
+3. The Debezium connector of the service reads committed inserts of `outbox_event` from the change log, in commit order. It
+   writes the stored event unchanged to the topic named in the row, with the application ID as key, and waits for all
+   acknowledgments. A rolled-back transaction never appears there.
+4. The connector then confirms its position. After a crash it repeats the events since the last confirmed position, and the
+   inbox of each consumer ignores them.
+5. While Kafka is down, the change log is kept and requests continue. After Kafka returns, the connector continues
+   where it stopped.
+
+### Relay
+
+All connectors run in one Kafka Connect process, but each one acts for one service only:
+
+| Side | Identity | Access |
+| --- | --- | --- |
+| PostgreSQL | `<service>_relay` | A publication, created by a migration, that contains only inserts of `outbox_event` |
+| Kafka | The SCRAM identity of the service | Its own topics, so the publisher stays provable |
+| Kafka Connect itself | A separate SCRAM identity | Only the internal topics for positions, settings and state |
+
+Connector settings name each secret but do not contain it, so the settings topic holds no password. The control
+interface of Kafka Connect listens only inside its container, and only delivery uses it.
+
+**Disk limit.** PostgreSQL keeps the change log until the connector confirms it. A stopped connector would therefore
+fill the disk and stop the service. Each database limits the kept log. The limit has to hold at least 24 hours of
+the measured load, as NFR-002 requires, and the alert comes at 50% of it. The audit checkpoint of each minute moves the
+position forward in a database with little traffic.
+
+**Lost position.** When the limit is passed, or after a restore, the replication slot is created again and the connector
+sends every row still in `outbox_event` once more, in insertion order. No event is lost, because the daily cleanup of the
+outbox stops while the relay is behind or its slot is missing. Consumers ignore the repeated events, because
+the inbox keeps their IDs for 14 days.
 
 ### Consuming
 
@@ -236,17 +266,27 @@ sequenceDiagram
 | Object store | One credential, held by `document`; TLS only; no public access |
 | Wrapping and signing keys | Stay in the key service; `document` may wrap and unwrap, `audit` may sign and verify |
 | Audit entries | Insert and select only; changes by an administrator break the chain or the signature |
-| Audit roles | Auditor searches; compliance handles holds; no role has both |
+| REST calls and staff roles | Keycloak tokens as in [SAD-001](SAD-001-onboarding-core.md#security) |
+| Audit roles | Auditor searches; compliance handles holds. No role permits both, and `audit` refuses a token that carries both |
+| Kafka Connect | Own container without a published port. It joins the network of each database, which no service may do |
 | Volumes and backups | Encrypted with AES-256 |
 
-A database administrator can rewrite the chain and compute new hashes, but cannot sign them. The place of the
-signatures is DEC-019 Q4. The verifier also expects one signature for each day, so a removed signature is found.
+A database administrator can rewrite the chain and compute new hashes, but cannot sign them.
+
+**Signatures.** `audit` writes one file for each day to a volume that no other container mounts. The file holds the date,
+the last position, its hash, the signature and the key version. The service only creates files and never opens one for
+writing again. The verifier expects one signature for each day, so a removed file is found. The directory is part of
+the daily backup. Storage is behind an outbound port, so a write-once store can replace the volume in a hosted environment.
 
 ## Failure Handling
 
 | Failure | Effect | Reaction |
 | --- | --- | --- |
-| Kafka down for 24 hours | Events wait in the outbox | Alert on the age of the oldest unpublished event; no request fails |
+| Kafka down for 24 hours | Events wait in the outbox and the change log | Alert on the distance between the log and the confirmed position; no request fails |
+| Kafka Connect down | No service publishes; requests continue | Restart policy; alert after 2 minutes; continues at the confirmed position |
+| One connector stops | Only its service stops publishing | Alert on the connector state and on the missing checkpoint |
+| Replication slot lost | The connector cannot continue | New slot, then every row in the outbox is sent again |
+| Keycloak down | Searches and holds stop when tokens expire; recording continues, because it uses Kafka | See [SAD-001](SAD-001-onboarding-core.md#failures-and-reactions) |
 | `audit` down | Events wait in Kafka for up to 7 days | Alert at 24 hours, when new applications are stopped |
 | Key service down | No upload, no read, no signature | HTTP 503 from `document`; commands stay open |
 | Object store down | No upload or read | As above |
@@ -257,7 +297,8 @@ signatures is DEC-019 Q4. The verifier also expects one signature for each day, 
 ## Deployment
 
 The first publishing service changes the local stack: the broker gets TLS, SCRAM and access rules, and a local
-certificate authority signs the server certificates.
+certificate authority signs the server certificates. Kafka Connect and Keycloak join the stack, and each onboarding
+database runs with `wal_level=logical`.
 
 | Group | Containers | Estimated memory |
 | --- | --- | --- |
@@ -265,21 +306,26 @@ certificate authority signs the server certificates.
 | Databases | 12 at 256 MB | 3 GB |
 | Existing infrastructure | Kafka, Jaeger, Prometheus, Mailpit, registry | 1.7 GB |
 | New platform parts | Object store, key service | 0.5 GB |
+| Relay and tokens | Kafka Connect at 1 GB, Keycloak at 750 MB with its database at 256 MB | 2 GB |
 | Providers of [SAD-002](SAD-002-integration-adapters.md#deployment) | Fineract, yente, signature service, simulators | 5 to 6 GB |
 
-The full stack needs about 16 to 17 GB by this estimate. Compose profiles start the providers only when they are
+The full stack needs about 18 to 19 GB by this estimate. Compose profiles start the providers only when they are
 needed, and the simulators replace them otherwise.
 
 ### Backups
 
 Every database, and with it the wrapped data keys, is backed up daily together with the object store, encrypted,
-and restored in the drill of DEC-013 K26. The present backup keeps the last 5 dumps whatever their age. PRD-003 lets no
-backup live longer than 35 days; how both rules fit together is DEC-019 Q6. The object copy in
+and restored in the drill of DEC-013 K26. A daily job deletes every backup older than 35 days, also when it is one of the
+last 5 delivery backups, which `scripts/backup.py` keeps whatever their age today. A service without a successful
+backup for 26 hours raises an alert, because after 35 days it would have none left. The object copy in
 `scripts/object_storage.py` accepts one fixed key layout and has to learn the layout of `document`.
+
+A dump contains no replication slot. A restore therefore ends with the steps for a lost position in
+[Relay](#relay).
 
 ### Order
 
-1. Certificate authority, broker access rules, `audit`, and the failure tests of the PRD.
+1. Certificate authority, broker access rules, Keycloak, Kafka Connect, `audit`, and the failure tests of the PRD.
 2. Seven days of successful verification with test events, then a restore drill.
 3. The services in the order of [SAD-001](SAD-001-onboarding-core.md#deployment).
 
@@ -287,8 +333,8 @@ backup live longer than 35 days; how both rules fit together is DEC-019 Q6. The 
 
 | Requirement | How it is met |
 | --- | --- |
-| FR-001 | One container, network and pair of roles per database |
-| FR-002 | Outbox in the business transaction; relay in sequence order |
+| FR-001 | One container and network per database, with owner, runtime and relay roles; no service has a route or password to another database |
+| FR-002 | Outbox in the business transaction; Debezium publishes in commit order |
 | FR-003 | `inbox_event` in the transaction of the effect, kept for 14 days |
 | FR-004 | AES-256-GCM columns and a keyed hash |
 | FR-005 | Topics declared at delivery with key, name and 7 days; automatic creation stays off |
@@ -296,7 +342,7 @@ backup live longer than 35 days; how both rules fit together is DEC-019 Q6. The 
 | FR-007 | Payload schemas with references only; a policy test reads all schemas |
 | FR-008 | `sequence` per topic and application |
 | FR-009 | 3 retries, consumer-owned dead-letter topic, replay endpoint, alert |
-| FR-010 | SCRAM identity per service, write access by prefix, read access by list |
+| FR-010 | SCRAM identity per service, also used by its connector; write access by prefix, read access by list |
 | FR-011 | Envelope encryption with a data key per application |
 | FR-012 | One store credential, held by `document` |
 | FR-013 | Tag and digest check before the first byte is returned |
@@ -304,15 +350,15 @@ backup live longer than 35 days; how both rules fit together is DEC-019 Q6. The 
 | FR-015 | Audit event through the same outbox and transaction |
 | FR-016 | Audit payload schema with exactly these fields |
 | FR-017 | Insert and select permissions only; no such operation in the contract |
-| FR-018, FR-019 | Hash chain, daily signature, daily verification |
+| FR-018, FR-019 | Hash chain, daily signature in a volume of its own, daily verification |
 | FR-020 | Gap-free audit sequence and a checkpoint each minute |
 | FR-021 | Search API with cursor; each search writes an audit entry |
 | FR-022, FR-023 | `retention_state`, daily job, key deletion, erasure monitor |
 | FR-024 | Removal of whole month partitions by a separate role; the last signed hash of a removed partition stays as the start of the next |
 | FR-025 | Daily encrypted backups with a limit of 35 days |
 | FR-026 | Legal hold API with two people and `audit.legal-hold-changed.v1` |
-| NFR-001 | Relay interval of at most 500 ms; recorder batches of at most 1 second |
-| NFR-002 | Outbox without a size limit; alert on its age and on free disk space |
+| NFR-001 | The connector streams committed rows without a polling interval; recorder batches of at most 1 second |
+| NFR-002 | Outbox rows and change log kept for at least 24 hours; alert at 50% of the log limit and on free disk space |
 | NFR-003 | Not provable in the local stack; daily dumps do not reach 5 minutes, so a hosted environment needs continuous log archiving |
 | NFR-004 | 22 TB a year is a target for a hosted store; the local stack measures the size per application |
 | NFR-005 | Index on application ID and time in each month partition; load test with 500 million generated entries |
@@ -328,13 +374,11 @@ backup live longer than 35 days; how both rules fit together is DEC-019 Q6. The 
 | 500 million entries come after about 3 years | Records are kept for 5 years, so the log grows beyond the tested size | Search uses one application in an index per partition; repeat the load test with the measured entry count |
 | Counter for audit numbers | All transactions of one service wait for each other for a moment | It is the last statement; a load test at 50 requests a second checks it |
 | Checking accounts every 30 days | 3.6 million accounts, a year of applications, need about 1.4 lookups a second | Inside the 20 calls a second of the adapter; an event from the core banking system would replace it |
+| One Kafka Connect process | Its failure stops publishing for all services, and a break-in exposes 12 database passwords and 12 Kafka identities | Accepted in DEC-019 Q3. No published port, no secret in the settings, one identity per connector; events wait and are not lost |
+| The relay role can read more than the outbox | PostgreSQL ties change log access to the `REPLICATION` attribute. A person with the password can read the changes of every table in that database | The connector uses only the outbox publication; physical replication is refused; identity data in columns is encrypted |
 | Same mechanism in 12 services | Outbox, inbox and retention code is repeated, because services share no library | Same table layout and one set of rule-tagged integration tests per service |
 | One machine | A failure of the machine can destroy data, backups and signatures together | Accepted for test data; hosting is a condition for real data |
 
 ## Open Questions
 
-- Which identity do services use toward each other? See [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q1.
-- Who issues the tokens of auditors and compliance? See DEC-019 Q2.
-- How does the relay read the outbox? See DEC-019 Q3.
-- Where are the daily audit signatures stored? See DEC-019 Q4.
-- How do the backup limits of DEC-013 K26 and PRD-003 fit together? See DEC-019 Q6.
+None.

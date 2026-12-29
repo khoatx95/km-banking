@@ -60,6 +60,7 @@ flowchart TB
 | Operations, limits, attempts and outcomes as listed in the PRD | [PRD-002](../prd/PRD-002-integration-adapters.md#adapters-and-limits) |
 | Providers of release 0.1.0 as listed in the PRD; no real customer data | DEC-016, [DEC-017](../../knowledge/decisions/DEC-017-onboarding-data-protection.md) |
 | Resilience4j is the approved library; a new Maven group needs approval | [DEC-013](../../knowledge/decisions/DEC-013-factory-rules.md#rules) K7, K23 |
+| Callers prove who they are with a Keycloak token | [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q1 |
 | Secrets come from the local key store as environment variables, never from a file | [Local delivery](../../deploy/local/README.md#secrets) |
 
 ## Building Blocks
@@ -194,8 +195,9 @@ the client of the former provider stays active until its last open operation end
 
 ## Security
 
-- **Callers.** The service identity of [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q1 is
-  compared with the allow-list of the operation before anything else happens.
+- **Callers.** Every call needs a Keycloak token for the audience `integration`, checked as described in
+  [SAD-001](SAD-001-onboarding-core.md#tokens-between-services). The client ID in it is compared with the allow-list of
+  the operation before anything else happens. A missing or invalid token gets HTTP 401 and an unlisted service HTTP 403.
 - **Credentials.** Each adapter has a current and a next credential slot. When a provider refuses the current
   one with HTTP 401, the lane uses the next one for the same request and raises a metric. This is safe for a
   creation too, because a refused request had no effect. Both slots are filled before the provider withdraws the
@@ -204,7 +206,8 @@ the client of the former provider stays active until its last open operation end
   compares the sent body with the list.
 - **Connections.** TLS 1.2 or later with certificate checks. Simulators and local providers use certificates of the
   local certificate authority, not a disabled check.
-- **Callbacks.** They are the only inbound path for outside systems and have their own request limit.
+- **Callbacks.** They are the only inbound path for outside systems and have their own request limit. They carry the
+  provider's signature in place of a Keycloak token, and no other endpoint accepts that signature.
 - **Logs.** Clients log the operation ID, provider, outcome and duration. HTTP client body logging is off in every
   environment.
 
@@ -256,7 +259,7 @@ delivery without a new image.
 | FR-006 | 60-second window, 20 calls, 50%, 30 seconds open, and the listener for 5 successful trial calls |
 | FR-007 | Refusals map to `UNAVAILABLE`; no lane has a fallback |
 | FR-008 | Rate limit inside the retry |
-| FR-009 | Allow-list per operation on the service identity |
+| FR-009 | Allow-list per operation on the client ID of the verified token |
 | FR-010 | Allow-listed request types; no body in the database |
 | FR-011 | One audit entry per `provider_operation`, also for stopped processes |
 | FR-012 | Current and next credential slot |
@@ -292,4 +295,4 @@ delivery without a new image.
 
 ## Open Questions
 
-- Which identity do services use toward each other? See [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q1.
+None.
