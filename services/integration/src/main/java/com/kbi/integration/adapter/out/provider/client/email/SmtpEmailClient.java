@@ -18,6 +18,12 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 
 /** Sends email to an SMTP server, with the caller's reference as a header (PRD-002 FR-025). */
 public class SmtpEmailClient implements EmailClient {
+  /**
+   * The mail implementation's "could not connect"; a runtime dependency, so named, not imported.
+   */
+  private static final Class<?> CONNECT_FAILED =
+      implementation("org.eclipse.angus.mail.util.MailConnectException");
+
   private final JavaMailSender mail;
   private final String from;
 
@@ -61,10 +67,18 @@ public class SmtpEmailClient implements EmailClient {
     for (Throwable cause = failed; cause != null; cause = cause.getCause()) {
       if (cause instanceof ConnectException
           || cause instanceof UnknownHostException
-          || cause.getClass().getSimpleName().equals("MailConnectException")) {
+          || CONNECT_FAILED.isInstance(cause)) {
         return true;
       }
     }
     return false;
+  }
+
+  private static Class<?> implementation(String name) {
+    try {
+      return Class.forName(name, false, SmtpEmailClient.class.getClassLoader());
+    } catch (ClassNotFoundException absent) {
+      throw new IllegalStateException("no mail implementation: " + name, absent);
+    }
   }
 }

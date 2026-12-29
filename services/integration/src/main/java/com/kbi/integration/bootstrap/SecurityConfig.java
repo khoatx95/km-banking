@@ -5,6 +5,7 @@ import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jose.util.DefaultResourceRetriever;
+import jakarta.servlet.http.HttpServletRequest;
 import java.net.MalformedURLException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -15,6 +16,7 @@ import java.util.Set;
 import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
@@ -61,17 +63,36 @@ class SecurityConfig {
           Map.entry(Operation.START_SIGNING, "/v1/e-signature/signings"),
           Map.entry(Operation.GET_EVIDENCE, "/v1/e-signature/evidence-requests"));
 
-  private static final String CALLBACKS = "/v1/callbacks/**";
+  private static final String CALLBACKS = "/v1/callbacks/";
+
+  /** The header of a provider's signature, which a browser cannot add to a cross-site request. */
+  private static final String SIGNATURE = "X-Provider-Signature";
+
+  /** Methods that change nothing and need no CSRF check. */
+  private static final Set<String> SAFE = Set.of("GET", "HEAD", "TRACE", "OPTIONS");
+
+  /**
+   * Whether a request needs the CSRF check: every state-changing one, but a provider callback that
+   * carries its signature header and no cookie.
+   */
+  private static boolean needsCsrfCheck(HttpServletRequest request) {
+    boolean signedCallback =
+        request.getRequestURI().startsWith(request.getContextPath() + CALLBACKS)
+            && request.getHeader(SIGNATURE) != null
+            && request.getHeader(HttpHeaders.COOKIE) == null;
+    return !SAFE.contains(request.getMethod()) && !signedCallback;
+  }
 
   @Bean
   SecurityFilterChain api(HttpSecurity http) throws Exception {
     // Requests with a bearer token are exempt from the CSRF check, which the resource server sets.
     // Every other state-changing request has no credential and is refused; the token cookie keeps
-    // that refusal from creating a session. A provider callback has no token and no cookie: it is
-    // accepted only with the provider's signature over its body, which a browser cannot make.
+    // that refusal from creating a session. A provider callback has no token and no cookie: its
+    // signature header is its defence, and the signature over its body is checked before anything
+    // happens.
     return http.csrf(csrf ->
             csrf.csrfTokenRepository(new CookieCsrfTokenRepository())
-                .ignoringRequestMatchers(CALLBACKS))
+                .requireCsrfProtectionMatcher(SecurityConfig::needsCsrfCheck))
         .exceptionHandling(errors -> errors.accessDeniedHandler(SecurityEvents.denied()))
         .sessionManagement(
             sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

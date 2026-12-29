@@ -91,6 +91,31 @@ class CallbackIT extends Stack {
   }
 
   @Test
+  void callbackWithoutSignatureHeaderOrWithCookieIsRefused()
+      throws IOException, InterruptedException {
+    UUID application = UUID.randomUUID();
+    String body = body("cb-" + application, signing(application), "SIGNED");
+    String now = Long.toString(Instant.now().getEpochSecond());
+    var unsigned =
+        HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + PATH))
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(body));
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      var discard = HttpResponse.BodyHandlers.discarding();
+
+      assertThat(client.send(unsigned.build(), discard).statusCode()).isEqualTo(401);
+      var withCookie =
+          unsigned
+              .header("X-Provider-Timestamp", now)
+              .header("X-Provider-Signature", sign(Settings.CALLBACK_KEY, now, body))
+              .header("Cookie", "session=1")
+              .build();
+      assertThat(client.send(withCookie, discard).statusCode()).isEqualTo(401);
+    }
+    assertThat(results(application)).isEmpty();
+  }
+
+  @Test
   void theNextKeyIsAcceptedAndRefusedSigningIsDeclined() {
     UUID application = UUID.randomUUID();
     String body = body("cb-" + application, signing(application), "REFUSED");
