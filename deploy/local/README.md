@@ -8,8 +8,9 @@ registry or deployed elsewhere.
 python3 scripts/deliver-local.py <service>
 ```
 
-The deployable services are [audit](../../services/audit/README.md) and
-[application](../../services/application/README.md). A service becomes deployable
+The deployable services are [audit](../../services/audit/README.md),
+[application](../../services/application/README.md) and
+[integration](../../services/integration/README.md). A service becomes deployable
 when it has a `Dockerfile`, its containers in [compose.yaml](compose.yaml) and an entry in `SERVICES` of
 [scripts/deliver-local.py](../../scripts/deliver-local.py), which documents the fields. A service
 that needs another is delivered after it.
@@ -65,6 +66,8 @@ written to a file or put on a command line.
 |---|---|---|
 | audit | `https://127.0.0.1:18201` | The audit log and its staff API ([runbook](../../services/audit/RUNBOOK.md)), database `audit-db`; the throwaway test stack publishes it on `28201` |
 | application | `https://127.0.0.1:18202` | Consent and customer data of each onboarding application ([runbook](../../services/application/RUNBOOK.md)), database `application-db`; the throwaway test stack publishes it on `28202` |
+| integration | `https://127.0.0.1:18203` | The adapters to outside systems ([runbook](../../services/integration/RUNBOOK.md)), database `integration-db`; the throwaway test stack publishes it on `28203` |
+| simulator | none | [Simulated providers](simulator/README.md) of integration, reached as `simulator:8443` on the `services` network; Compose profile `simulators`, which the scripts switch on |
 | Mailpit | `http://127.0.0.1:18025` | The SMTP server of the stack (`mailpit:1025`): keeps the newest 500 mails in memory, nothing leaves the machine. The throwaway test stack publishes it on `127.0.0.1:28025` |
 | Kafka | `127.0.0.1:19094` | Apache Kafka 4.4, one KRaft node, volume `kbi-local_kafka-data`; services reach it as `kafka:9092` on the `events` network; TLS and a SCRAM-SHA-512 identity per service, access denied without a rule ([DEC-017](../../knowledge/decisions/DEC-017-onboarding-data-protection.md) Q1); the throwaway test stack publishes it on `127.0.0.1:29094` |
 | Kafka Connect | none | Debezium relays each service's outbox ([DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q3); the REST interface listens inside the container only |
@@ -104,7 +107,7 @@ outside the stack trusts the local authority, whose certificate is in the Keycha
   last delivery, or at most 24 hours ago with scheduled backups
   (`python3 scripts/backup.py <name> --schedule`).
 - **Expiry** (PRD-003 FR-025, [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q6):
-  an onboarding service (`expireAfterDays` in `SERVICES`, now `audit` and `application`) keeps every backup until it is
+  an onboarding service (`expireAfterDays` in `SERVICES`, now `audit`, `application` and `integration`) keeps every backup until it is
   35 days old, and of its delivery backups at most the last 5. Delivery and every run of
   `scripts/backup.py` remove what is due, so it happens while the machine is on and Docker runs.
   Delivery schedules these services' daily backup. Each run of `scripts/backup.py` sends the time of

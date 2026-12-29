@@ -1,0 +1,115 @@
+# The integration service (PRD-002, SAD-002). Secrets and addresses come from the environment.
+spring:
+  application:
+    name: integration
+  # No operation takes a file: images are named by grants. A multipart request is not parsed at all.
+  servlet:
+    multipart:
+      enabled: false
+  threads:
+    virtual:
+      # A slow provider holds a virtual thread, not one of a fixed pool (SAD-002 Lanes).
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  jackson:
+    deserialization:
+      # A value that the service does not know is refused, not silently dropped.
+      fail-on-unknown-properties: true
+    default-property-inclusion: non_null
+  datasource:
+    url: ${INTEGRATION_DB_URL:jdbc:postgresql://localhost:5432/integration}
+    username: ${INTEGRATION_DB_RUNTIME_USERNAME:integration_app}
+    password: ${INTEGRATION_DB_RUNTIME_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+      # No statement of the service waits for ever: not for a lock, and not in total.
+      connection-init-sql: set lock_timeout = '5s'; set statement_timeout = '10s'
+  flyway:
+    url: ${spring.datasource.url}
+    user: ${INTEGRATION_DB_USERNAME:integration}
+    password: ${INTEGRATION_DB_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${INTEGRATION_KAFKA_SERVERS:localhost:9092}
+    consumer:
+      group-id: integration
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 100
+    listener:
+      ack-mode: record
+    producer:
+      acks: all
+  mail:
+    # Set the host to choose the SMTP provider of the email adapter (DEC-013 K4 time limits).
+    properties:
+      mail:
+        smtp:
+          connectiontimeout: 5000
+          timeout: 10000
+          writetimeout: 10000
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  shutdown: graceful
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  health:
+    # The mail server is one provider among others: its state does not decide readiness.
+    mail:
+      enabled: false
+  tracing:
+    sampling:
+      probability: 1.0
+  # Names and buckets the SLO rules read (slo.yaml).
+  opentelemetry:
+    resource-attributes:
+      service.namespace: kbi
+  otlp:
+    metrics:
+      export:
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 500ms
+        kbi.integration.calls.duration: 1s,3s,5s,10s,15s,22s
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+integration:
+  security:
+    issuer: ${INTEGRATION_TOKEN_ISSUER:https://localhost:18443/realms/kbi}
+    jwk-set-uri: ${INTEGRATION_TOKEN_KEYS_URI:https://localhost:18443/realms/kbi/protocol/openid-connect/certs}
+  # Every adapter is off until it is switched on (PRD-002 FR-008, AGENTS.md of services).
+  features:
+    national-id-enabled: false
+    ekyc-vendor-enabled: false
+    watchlist-enabled: false
+    telco-enabled: false
+    core-banking-enabled: false
+    e-signature-enabled: false
+    push-enabled: false
+    email-enabled: false
+  document:
+    url: ${INTEGRATION_DOCUMENT_URL:https://localhost:18204}
+    token-url: ${INTEGRATION_TOKEN_URL:https://localhost:18443/realms/kbi/protocol/openid-connect/token}
+    client-secret: ${INTEGRATION_CLIENT_SECRET:}

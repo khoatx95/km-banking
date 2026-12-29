@@ -1,0 +1,106 @@
+rule_files:
+  - slo-rules.yaml
+evaluation_interval: 1m
+tests:
+  # One request in ten fails in the service itself: the availability budget burns fast.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="kbi/integration",uri="/v1/watchlist/searches",status="200"}'
+        values: '0+540x300'
+      - series: 'http_server_requests_seconds_count{job="kbi/integration",uri="/v1/watchlist/searches",status="500"}'
+        values: '0+60x300'
+      - series: 'kbi_integration_calls_duration_seconds_count{job="kbi/integration",operation="search-watchlists"}'
+        values: '0+600x300'
+      - series: 'kbi_integration_calls_duration_seconds_bucket{job="kbi/integration",operation="search-watchlists",le="5.0"}'
+        values: '0+600x300'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: IntegrationHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              alertname: IntegrationHighErrorRate
+              owner: kbi
+              sloth_id: integration-requests-availability
+              sloth_service: integration
+              sloth_slo: requests-availability
+              category: availability
+              severity: page
+              sloth_severity: page
+            exp_annotations:
+              summary: "integration answers too many requests with a server error."
+              title: "(page) integration requests-availability SLO error budget burn rate is too fast."
+          - exp_labels:
+              alertname: IntegrationHighErrorRate
+              owner: kbi
+              sloth_id: integration-requests-availability
+              sloth_service: integration
+              sloth_slo: requests-availability
+              category: availability
+              severity: ticket
+              sloth_severity: ticket
+            exp_annotations:
+              summary: "integration answers too many requests with a server error."
+              title: "(ticket) integration requests-availability SLO error budget burn rate is too fast."
+      - eval_time: 80m
+        alertname: IntegrationSlowOperations
+        exp_alerts: []
+  # The same errors, caused by a provider, leave the budget of the service alone.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="kbi/integration",uri="/v1/watchlist/searches",status="200"}'
+        values: '0+540x300'
+      - series: 'http_server_requests_seconds_count{job="kbi/integration",uri="/v1/watchlist/searches",status="503"}'
+        values: '0+60x300'
+      - series: 'kbi_integration_calls_total{job="kbi/integration",operation="search-watchlists",outcome="UNAVAILABLE"}'
+        values: '0+60x300'
+      - series: 'kbi_integration_calls_duration_seconds_count{job="kbi/integration",operation="search-watchlists"}'
+        values: '0+600x300'
+      - series: 'kbi_integration_calls_duration_seconds_bucket{job="kbi/integration",operation="search-watchlists",le="5.0"}'
+        values: '0+600x300'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: IntegrationHighErrorRate
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: IntegrationSlowOperations
+        exp_alerts: []
+  # Every operation takes longer than 5 s: the latency budget burns fast.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="kbi/integration",uri="/v1/watchlist/searches",status="200"}'
+        values: '0+600x300'
+      - series: 'kbi_integration_calls_duration_seconds_count{job="kbi/integration",operation="search-watchlists"}'
+        values: '0+600x300'
+      - series: 'kbi_integration_calls_duration_seconds_bucket{job="kbi/integration",operation="search-watchlists",le="5.0"}'
+        values: '0+0x300'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: IntegrationHighErrorRate
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: IntegrationSlowOperations
+        exp_alerts:
+          - exp_labels:
+              alertname: IntegrationSlowOperations
+              owner: kbi
+              sloth_id: integration-operations-latency
+              sloth_service: integration
+              sloth_slo: operations-latency
+              category: latency
+              severity: page
+              sloth_severity: page
+            exp_annotations:
+              summary: "integration has too many provider operations slower than 5 s."
+              title: "(page) integration operations-latency SLO error budget burn rate is too fast."
+          - exp_labels:
+              alertname: IntegrationSlowOperations
+              owner: kbi
+              sloth_id: integration-operations-latency
+              sloth_service: integration
+              sloth_slo: operations-latency
+              category: latency
+              severity: ticket
+              sloth_severity: ticket
+            exp_annotations:
+              summary: "integration has too many provider operations slower than 5 s."
+              title: "(ticket) integration operations-latency SLO error budget burn rate is too fast."

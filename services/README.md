@@ -5,6 +5,8 @@ Each application, with its responsibility:
 | Application | Responsibility |
 |---|---|
 | [audit](audit/README.md) | Tamper-evident audit log of customer onboarding (PRD-003) |
+| [application](application/README.md) | Consent and encrypted, versioned customer data of each onboarding application (PRD-001) |
+| [integration](integration/README.md) | Every outside system behind an adapter (PRD-002) |
 
 Place each application in `services/<application-name>/`. An application may
 contain multiple modules. Java production code belongs in `src/main/java/`

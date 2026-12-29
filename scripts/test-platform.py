@@ -76,8 +76,8 @@ def environment(sh):
 
 def compose(sh, env, *args, input=None, project=None, check_exit=True):
     named = ["-p", project] if project else []
-    return sh.run(["docker", "compose", "-f", str(deliver.COMPOSE), *named, *args], env=env, input=input,
-                  check=check_exit)
+    return sh.run(["docker", "compose", "-f", str(deliver.COMPOSE), "--profile", "simulators", *named, *args],
+                  env=env, input=input, check=check_exit)
 
 
 def client_properties(user, password, mechanism="SCRAM-SHA-512"):

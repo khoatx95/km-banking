@@ -28,13 +28,17 @@ SECRETS = {
     "BAO_STATIC_KEY": "aes256",
     "BAO_PROVISIONER_SECRET_ID": "password",
     "CONNECT_KAFKA_PASSWORD": "password",
+    # The simulated providers of integration (DEC-024): the credential it calls them with and the key
+    # they sign callbacks with.
+    "SIMULATOR_CREDENTIAL": "password",
+    "SIMULATOR_CALLBACK_KEY": "password",
 }
 CA_NAMES = ("LOCAL_CA_KEY", "LOCAL_CA_CERT")
 SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 # Images built from deploy/local/<directory>/Dockerfile and the Compose variable that names each.
-IMAGES = {"KEYCLOAK_IMAGE": "keycloak", "CONNECT_IMAGE": "connect"}
+IMAGES = {"KEYCLOAK_IMAGE": "keycloak", "CONNECT_IMAGE": "connect", "SIMULATOR_IMAGE": "simulator"}
 # Containers of the platform, in start order; "connect" starts after its Kafka users exist.
-SERVERS = ["kafka", "keycloak-db", "keycloak", "bao"]
+SERVERS = ["kafka", "keycloak-db", "keycloak", "bao", "simulator"]
 CONNECT_TOPICS = [("connect.configs", 1), ("connect.offsets", 3), ("connect.status", 3)]
 # The image of the one-off containers that write volumes; it has sh, tar and base64.
 WRITER_IMAGE = "postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
@@ -140,7 +144,11 @@ def platform_volumes(env):
     kafka_key, kafka_cert = issue(ca_key, ca_cert, "kafka", ["kafka", "localhost", "127.0.0.1"])
     keycloak_key, keycloak_cert = issue(ca_key, ca_cert, "keycloak", ["keycloak", "localhost", "127.0.0.1"])
     bao_key, bao_cert = issue(ca_key, ca_cert, "bao", ["bao", "localhost", "127.0.0.1"])
+    simulator_key, simulator_cert = issue(ca_key, ca_cert, "simulator", ["simulator", "localhost", "127.0.0.1"])
     return {
+        "simulator-certs": [("tls.crt", simulator_cert.encode(), 0o444, SERVICE_UID, SERVICE_UID),
+                            ("tls.key", simulator_key.encode(), 0o400, SERVICE_UID, SERVICE_UID),
+                            ("ca.pem", ca, 0o444, SERVICE_UID, SERVICE_UID)],
         "kafka-certs": [("keystore.pem", (kafka_key + kafka_cert).encode(), 0o400, KAFKA_UID, KAFKA_UID),
                         ("ca.pem", ca, 0o444, KAFKA_UID, KAFKA_UID)],
         "keycloak-certs": [("tls.crt", keycloak_cert.encode(), 0o444, KEYCLOAK_UID, 0),
@@ -323,7 +331,8 @@ def provision(sh, env, compose, kafka=(), bao=(), services=(), project=None, say
 def volume_user(volume):
     """The container that mounts a volume; creating it first creates the volume with Compose's labels."""
     platform = {"kafka-certs": "kafka", "keycloak-certs": "keycloak", "keycloak-import": "keycloak",
-                "keycloak-db-certs": "keycloak-db", "bao-config": "bao", "connect-config": "connect"}
+                "keycloak-db-certs": "keycloak-db", "bao-config": "bao", "connect-config": "connect",
+                "simulator-certs": "simulator"}
     if volume in platform:
         return platform[volume]
     # A service's certificates, or its database's.

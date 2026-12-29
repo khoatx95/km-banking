@@ -176,6 +176,8 @@ services:
       CONNECT_AUDIT_KAFKA_PASSWORD: ${AUDIT_KAFKA_PASSWORD:-}
       CONNECT_APPLICATION_RELAY_PASSWORD: ${APPLICATION_DB_RELAY_PASSWORD:-}
       CONNECT_APPLICATION_KAFKA_PASSWORD: ${APPLICATION_KAFKA_PASSWORD:-}
+      CONNECT_INTEGRATION_RELAY_PASSWORD: ${INTEGRATION_DB_RELAY_PASSWORD:-}
+      CONNECT_INTEGRATION_KAFKA_PASSWORD: ${INTEGRATION_KAFKA_PASSWORD:-}
     volumes:
       - connect-config:/config:ro
     read_only: true
@@ -204,6 +206,7 @@ services:
       # The data network of each database whose outbox it relays (DEC-019 Q3).
       - audit-data
       - application-data
+      - integration-data
 
   # Issuer of staff and service tokens (DEC-019 Q2), over TLS with the local certificate authority.
   # The image is built from deploy/local/keycloak; the realm is imported from a volume.
@@ -577,6 +580,190 @@ services:
     networks:
       - application-data
 
+  # The simulated providers of integration (PRD-002 FR-023, DEC-024): every outside system but the
+  # mail server. An image of its own, built from deploy/local/simulator; no host port.
+  simulator:
+    image: ${SIMULATOR_IMAGE:-scratch}
+    profiles: ["simulators"]
+    environment:
+      SIMULATOR_CREDENTIALS: ${SIMULATOR_CREDENTIAL:-}
+      SIMULATOR_TLS_CERT_FILE: /certs/tls.crt
+      SIMULATOR_TLS_KEY_FILE: /certs/tls.key
+      SIMULATOR_CALLBACK_URL: https://integration:8080/v1/callbacks/e-signature
+      SIMULATOR_CALLBACK_KEY: ${SIMULATOR_CALLBACK_KEY:-}
+      SIMULATOR_CALLBACK_CA: /certs/ca.pem
+    volumes:
+      - simulator-certs:/certs:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import ssl,urllib.request;urllib.request.urlopen('https://127.0.0.1:8443/health',context=ssl.create_default_context(cafile='/certs/ca.pem'),timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.25"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+
+  # Every outside system behind an adapter (PRD-002, SAD-002). Its API on 127.0.0.1:18203 serves TLS.
+  # Delivery pins the image by digest. The document service that its image reading needs is not
+  # built yet, so the eKYC vendor operations answer UNAVAILABLE.
+  integration:
+    image: ${INTEGRATION_IMAGE:-scratch}
+    # Its email adapter sends to the mail server of the local stack.
+    depends_on:
+      - mailpit
+    environment:
+      INTEGRATION_DB_URL: jdbc:postgresql://integration-db:5432/integration?sslmode=verify-full&sslrootcert=/certs/ca.pem
+      INTEGRATION_DB_USERNAME: integration
+      INTEGRATION_DB_PASSWORD: ${INTEGRATION_DB_PASSWORD:-}
+      INTEGRATION_DB_RUNTIME_PASSWORD: ${INTEGRATION_DB_RUNTIME_PASSWORD:-}
+      INTEGRATION_KAFKA_SERVERS: kafka:9092
+      INTEGRATION_KAFKA_PASSWORD: ${INTEGRATION_KAFKA_PASSWORD:-}
+      INTEGRATION_PROVIDER_CREDENTIAL: ${SIMULATOR_CREDENTIAL:-}
+      INTEGRATION_CALLBACK_KEY: ${SIMULATOR_CALLBACK_KEY:-}
+      # The issuer is the address the browser uses; the keys are read on the services network.
+      INTEGRATION_TOKEN_ISSUER: https://localhost:${KEYCLOAK_PORT:-18443}/realms/kbi
+      INTEGRATION_TOKEN_KEYS_URI: https://keycloak:8443/realms/kbi/protocol/openid-connect/certs
+      INTEGRATION_TOKEN_URL: https://keycloak:8443/realms/kbi/protocol/openid-connect/token
+      INTEGRATION_DOCUMENT_URL: https://document:8080
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      # TLS for the API and for every connection but the local mail server: certificates of the
+      # local authority, and the service's own Kafka identity. $$ leaves the variable for Spring.
+      SPRING_APPLICATION_JSON: >-
+        {"server.ssl.bundle": "server",
+         "spring.ssl.bundle.pem.server.keystore.certificate": "file:/certs/tls.crt",
+         "spring.ssl.bundle.pem.server.keystore.private-key": "file:/certs/tls.key",
+         "spring.ssl.bundle.pem.platform.truststore.certificate": "file:/certs/ca.pem",
+         "spring.kafka.security.protocol": "SASL_SSL",
+         "spring.kafka.ssl.bundle": "platform",
+         "spring.kafka.properties.sasl.mechanism": "SCRAM-SHA-512",
+         "spring.kafka.properties.sasl.jaas.config": "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"integration\" password=\"$${INTEGRATION_KAFKA_PASSWORD}\";",
+         "integration.security.ssl-bundle": "platform",
+         "integration.document.ssl-bundle": "platform",
+         "integration.callback.current-key": "$${INTEGRATION_CALLBACK_KEY}",
+         "spring.mail.host": "mailpit",
+         "spring.mail.port": "1025",
+         "integration.features.national-id-enabled": true,
+         "integration.features.ekyc-vendor-enabled": true,
+         "integration.features.watchlist-enabled": true,
+         "integration.features.telco-enabled": true,
+         "integration.features.core-banking-enabled": true,
+         "integration.features.e-signature-enabled": true,
+         "integration.features.push-enabled": true,
+         "integration.features.email-enabled": true,
+         "integration.adapters.national-id.url": "https://simulator:8443/national-id",
+         "integration.adapters.national-id.credential": "$${INTEGRATION_PROVIDER_CREDENTIAL}",
+         "integration.adapters.national-id.ssl-bundle": "platform",
+         "integration.adapters.ekyc-vendor.url": "https://simulator:8443/ekyc-vendor",
+         "integration.adapters.ekyc-vendor.credential": "$${INTEGRATION_PROVIDER_CREDENTIAL}",
+         "integration.adapters.ekyc-vendor.ssl-bundle": "platform",
+         "integration.adapters.watchlist.url": "https://simulator:8443/watchlist",
+         "integration.adapters.watchlist.credential": "$${INTEGRATION_PROVIDER_CREDENTIAL}",
+         "integration.adapters.watchlist.ssl-bundle": "platform",
+         "integration.adapters.telco.url": "https://simulator:8443/telco",
+         "integration.adapters.telco.credential": "$${INTEGRATION_PROVIDER_CREDENTIAL}",
+         "integration.adapters.telco.ssl-bundle": "platform",
+         "integration.adapters.core-banking.url": "https://simulator:8443/core-banking",
+         "integration.adapters.core-banking.credential": "$${INTEGRATION_PROVIDER_CREDENTIAL}",
+         "integration.adapters.core-banking.ssl-bundle": "platform",
+         "integration.adapters.e-signature.url": "https://simulator:8443/e-signature",
+         "integration.adapters.e-signature.credential": "$${INTEGRATION_PROVIDER_CREDENTIAL}",
+         "integration.adapters.e-signature.ssl-bundle": "platform",
+         "integration.adapters.push.url": "https://simulator:8443/push",
+         "integration.adapters.push.credential": "$${INTEGRATION_PROVIDER_CREDENTIAL}",
+         "integration.adapters.push.ssl-bundle": "platform",
+         "integration.adapters.email.provider": "smtp"}
+    ports:
+      - "127.0.0.1:${INTEGRATION_PORT:-18203}:8080"
+    volumes:
+      - integration-certs:/certs:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test:
+        - CMD
+        - /opt/java/bin/java
+        - -cp
+        - /probe
+        - HealthProbe
+        - https://127.0.0.1:8080/actuator/health/readiness
+        - /certs/ca.pem
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+      - events
+      - integration-data
+
+  # The database of integration alone (DEC-013 K9): TLS only, and logical replication for the outbox relay.
+  # The kept change log is limited, so that a stopped connector cannot fill the disk (SAD-003 Relay).
+  integration-db:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/certs/server.crt", "-c", "ssl_key_file=/certs/server.key", "-c", "hba_file=/certs/pg_hba.conf", "-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=2GB"]
+    environment:
+      POSTGRES_USER: integration
+      POSTGRES_DB: integration
+      POSTGRES_PASSWORD: ${INTEGRATION_DB_PASSWORD:-}
+    volumes:
+      - integration-db-data:/var/lib/postgresql/data
+      - integration-db-certs:/certs:ro
+      # pg_dump files of scripts/deliver-local.py and scripts/backup.py.
+      - integration-db-backups:/backups:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql:uid=70,gid=70,mode=2775
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "integration", "-d", "integration"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+    user: postgres
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - integration-data
+
 volumes:
   audit-certs:
   audit-signatures:
@@ -587,6 +774,11 @@ volumes:
   application-db-data:
   application-db-certs:
   application-db-backups:
+  integration-certs:
+  integration-db-data:
+  integration-db-certs:
+  integration-db-backups:
+  simulator-certs:
   registry-data:
   # 30 days of metrics (DEC-013 K38 Q2).
   prometheus-data:
@@ -611,4 +803,6 @@ networks:
   audit-data:
     internal: true
   application-data:
+    internal: true
+  integration-data:
     internal: true

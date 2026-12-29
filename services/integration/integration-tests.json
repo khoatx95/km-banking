@@ -1,0 +1,63 @@
+{
+  "buildCommand": [
+    "./mvnw",
+    "--batch-mode",
+    "verify"
+  ],
+  "failsafeReports": [
+    "target/failsafe-reports"
+  ],
+  "capabilities": [
+    "api-contract",
+    "configuration-properties",
+    "connection-pool",
+    "external-http-client",
+    "jwt-authentication",
+    "messaging",
+    "observability",
+    "rate-limiter",
+    "rbac",
+    "relational-database",
+    "rest-api",
+    "scheduled-job",
+    "security",
+    "transactional-outbox"
+  ],
+  "notApplicable": {
+    "ABUSE-03": "No operation returns a list to page through",
+    "ABUSE-05": "One instance runs (SAD-002 Deployment), so the instance's request rate is the service's; a second instance needs a shared limiter (DEC-024)",
+    "API-003": "Only the signing callback names a stored resource; an unknown signing reference answers 404 (CallbackIT)",
+    "API-004": "A repeated reference of another application answers 409 (IDEM-005)",
+    "API-005": "Deny by default refuses a method without a rule with 403 before it is dispatched (CONFIG-07)",
+    "API-006": "Deny and content negotiation are the framework's; no requirement names 415",
+    "API-008": "No operation returns a list to page through",
+    "API-009": "No operation filters or sorts",
+    "API-010": "No request header is required by an operation other than the token and the signature headers of a callback, which are refused when wrong (CallbackIT)",
+    "AUDIT-03": "Roles and clients are granted in Keycloak; this service changes no permission",
+    "AUTHN-007": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived (SAD-003)",
+    "AUTHN-008": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived (SAD-003)",
+    "AUTHN-08": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived (SAD-003)",
+    "AUTHN-11": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived (SAD-003)",
+    "AUTHZ-003": "Authorization is by request rules only; there is no method security",
+    "AUTHZ-004": "No record belongs to a caller: a repeated reference is scoped to its caller and the allowed services act for any application; which may do what is the client allow-list (tested: AUTHZ-005)",
+    "AUTHZ-03": "No record belongs to a caller: the allowed services act for any application; which may do what is the client allow-list (tested: AUTHZ-005)",
+    "AUTHZ-05": "Authorization is by request rules only; there is no method security",
+    "CFG-005": "The service has no @Profile (DEC-013)",
+    "CON-004": "No optimistic locking: an operation is inserted once under its unique reference",
+    "CON-005": "No pessimistic locking of business rows",
+    "DB-008": "No entity relationship",
+    "DB-010": "No JSONB or other complex column type of the service's own",
+    "DB-011": "No optimistic locking",
+    "ERR-007": "No requirement asks for a correlation ID in a response; logs carry the W3C trace ID",
+    "INPUT-04": "No request has a numeric field",
+    "INPUT-05": "A request cannot set a stored field: unknown properties are refused (tested: CONTRACT-007)",
+    "INPUT-07": "The service runs no operating system command",
+    "INPUT-08": "No input is evaluated as an expression",
+    "INPUT-11": "No destination is taken from input: provider and document addresses come from configuration, and a read grant is one path segment (tested: INPUT-09)",
+    "MIG-007": "This is the first version; there is no previous one to stay compatible with",
+    "RES-009": "No fallback: PRD-002 FR-007 forbids a default or assumed result",
+    "RESOURCE-004": "Each call runs on a virtual thread; the concurrency limit of its lane bounds them (tested: RES-007)",
+    "TX-004": "No transaction propagation beyond one unit of work",
+    "TX-007": "No transaction timeout is configured; waits are bounded by the lock and statement timeouts (tested: ERR-006)"
+  }
+}

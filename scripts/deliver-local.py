@@ -114,6 +114,10 @@ AUDIT_DEAD_LETTERS = ["audit." + topic.replace(".", "-", 1) + ".dlt" for topic i
 APPLICATION_CONSUMED = ["onboarding.status-changed.v1", "provisioning.account-closed.v1",
                         "audit.legal-hold-changed.v1"]
 APPLICATION_DEAD_LETTERS = ["application." + topic.replace(".", "-", 1) + ".dlt" for topic in APPLICATION_CONSUMED]
+# The events integration consumes (SAD-002 Contracts) and its dead letters.
+INTEGRATION_CONSUMED = list(APPLICATION_CONSUMED)
+INTEGRATION_DEAD_LETTERS = ["integration." + topic.replace(".", "-", 1) + ".dlt" for topic in INTEGRATION_CONSUMED]
+INTEGRATION_CALLERS = ["ekyc", "screening", "identity", "notification", "provisioning", "document"]
 AUDIT_SIGNING_POLICY = ('path "transit/sign/audit-signing" { capabilities = ["update"] }\n'
                         'path "transit/verify/audit-signing" { capabilities = ["update"] }\n')
 
@@ -210,6 +214,52 @@ SERVICES = {
             "kafka": [{"user": "e2e", "secret": "APPLICATION_E2E_KAFKA_PASSWORD", "write_prefixes": ["onboarding."],
                        "read_topics": ["application.audit-recorded.v1"], "groups": ["e2e"],
                        "topics": [("onboarding.status-changed.v1", 3)]}],
+            "checks": [{"name": "the status event was processed",
+                        "sql": "select exists (select 1 from inbox_event)"}],
+        },
+    },
+    "integration": {
+        "image": "INTEGRATION_IMAGE",
+        "secrets": {name: "password" for name in (
+            "INTEGRATION_DB_PASSWORD", "INTEGRATION_DB_RUNTIME_PASSWORD", "INTEGRATION_DB_RELAY_PASSWORD",
+            "INTEGRATION_KAFKA_PASSWORD")},
+        "settings": {},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "health": "https://127.0.0.1:18203/actuator/health/readiness",
+        "smoke": ["https://127.0.0.1:18203/actuator/health/liveness"],
+        "database": {"container": "integration-db", "name": "integration", "owner": "integration",
+                     "ownerSecret": "INTEGRATION_DB_PASSWORD", "runtime": "integration_app",
+                     "runtimeSecret": "INTEGRATION_DB_RUNTIME_PASSWORD", "relay": "integration_relay",
+                     "roles": {"integration_relay": {"secret": "INTEGRATION_DB_RELAY_PASSWORD",
+                                                     "replication": True}},
+                     "backups": "integration-db-backups", "network": "integration-data"},
+        # An onboarding service: a backup never outlives this (PRD-003 FR-025, DEC-019 Q6).
+        "expireAfterDays": 35,
+        "platform": {
+            "kafka": {"user": "integration", "secret": "INTEGRATION_KAFKA_PASSWORD",
+                      "write_prefixes": ["integration."],
+                      "read_topics": INTEGRATION_CONSUMED + INTEGRATION_DEAD_LETTERS, "groups": ["integration"],
+                      "topics": [(name, 3) for name in [
+                          "integration.audit-recorded.v1", "integration.audit-checkpointed.v1",
+                          "integration.e-signature-completed.v1", "integration.heartbeat.integration",
+                          *INTEGRATION_DEAD_LETTERS]]},
+            "connector": True,
+        },
+        "test": {
+            "port": "28203",
+            "scheme": "https",
+            # The callers carry the client names that the operations allow.
+            "identity": {"container": "keycloak", "realm": "kbi", "audience": "integration",
+                         "clients": {**{caller: [] for caller in INTEGRATION_CALLERS}, "e2e-operator": ["operator"]},
+                         "fuzzers": [*INTEGRATION_CALLERS, "e2e-operator"]},
+            # The eKYC vendor operations read images from the document service, which is not built:
+            # they answer 503 by design, which the fuzzer would report.
+            "excluded": ["--exclude-path-regex", "^/v1/ekyc-vendor/"],
+            # A second identity of the test stack only: it writes as onboarding and reads what the
+            # outbox relay publishes.
+            "kafka": [{"user": "e2e", "secret": "INTEGRATION_E2E_KAFKA_PASSWORD", "write_prefixes": ["onboarding."],
+                       "read_topics": ["integration.audit-recorded.v1", "integration.e-signature-completed.v1"],
+                       "groups": ["e2e"], "topics": [("onboarding.status-changed.v1", 3)]}],
             "checks": [{"name": "the status event was processed",
                         "sql": "select exists (select 1 from inbox_event)"}],
         },
@@ -425,7 +475,9 @@ def ensure_signing_key(sh, directory, say):
 def compose(sh, env, *args, input=None, project=None):
     """docker compose on deploy/local/compose.yaml; another project name gives a separate stack."""
     named = ["-p", project] if project else []
-    return sh.run(["docker", "compose", "-f", str(COMPOSE), *named, *args], env=env, input=input)
+    # The simulators have a Compose profile of their own (SAD-002); the local stack always has them.
+    return sh.run(["docker", "compose", "-f", str(COMPOSE), "--profile", "simulators", *named, *args], env=env,
+                  input=input)
 
 
 def psql(sh, env, database, sql, project=None):

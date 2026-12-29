@@ -15,6 +15,9 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
             auditDb = container "Audit database" "The hash chain, legal holds, record periods and the outbox of audit." "PostgreSQL 17" "Database"
             application = container "application" "Keeps the consent and the encrypted, versioned customer data of each onboarding application (PRD-001, SAD-001)." "Java 21, Spring Boot"
             applicationDb = container "Application database" "Consent, data versions, record periods and the outbox of application." "PostgreSQL 17" "Database"
+            integration = container "integration" "Puts every outside system behind an adapter with limits, breakers and a fixed set of outcomes (PRD-002, SAD-002)." "Java 21, Spring Boot"
+            integrationDb = container "Integration database" "Provider operations and callbacks without their data, record periods and the outbox of integration." "PostgreSQL 17" "Database"
+            simulator = container "Provider simulator" "Answers for the outside systems that have no client yet (DEC-024); local stack and tests only." "Python" "Infrastructure"
             kafka = container "Kafka" "Carries the services' events; one KRaft node, TLS and a SCRAM identity per service (DEC-010 Q7, DEC-017 Q1)." "Apache Kafka 4.4" "Infrastructure"
             connect = container "Kafka Connect" "Publishes each service's outbox with a Debezium connector (DEC-019 Q3)." "Kafka Connect with Debezium" "Infrastructure"
             keycloak = container "Keycloak" "Issues staff and service tokens over TLS (DEC-019 Q2)." "Keycloak 26" "Infrastructure"
@@ -47,6 +50,17 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
         application -> jaeger "Sends traces" "OTLP over HTTP"
         application -> prometheus "Sends metrics" "OTLP over HTTP"
         staff -> application "Replays dead letters" "HTTPS, token"
+        integration -> integrationDb "Reads and writes provider operations and callbacks" "JDBC, TLS"
+        kafka -> integration "Delivers status, account and legal hold events" "Kafka protocol, TLS, SCRAM"
+        integration -> kafka "Writes dead letters" "Kafka protocol, TLS, SCRAM"
+        connect -> integrationDb "Reads the outbox changes of integration" "Logical replication, TLS"
+        integration -> simulator "Calls the providers" "HTTPS, JSON"
+        simulator -> integration "Sends signing results" "HTTPS, signed callback"
+        integration -> mailpit "Sends email" "SMTP"
+        integration -> keycloak "Reads the token signing keys" "HTTPS"
+        integration -> jaeger "Sends traces" "OTLP over HTTP"
+        integration -> prometheus "Sends metrics" "OTLP over HTTP"
+        staff -> integration "Replays dead letters" "HTTPS, token"
     }
 
     views {

@@ -1,0 +1,2197 @@
+openapi: 3.1.0
+info:
+  title: Integration API
+  version: 1.0.0
+  description: One capability for each outside system (PRD-002). Each operation has fixed callers and
+    answers one of five outcomes. No data of a request or a response is stored or logged.
+  contact:
+    name: Repository owner
+  license:
+    name: Proprietary
+    url: https://example.invalid/proprietary
+servers:
+- url: https://integration.kbi.internal:8080
+  description: The local stack.
+tags:
+- name: national-id
+  description: The national ID system.
+- name: ekyc-vendor
+  description: The eKYC vendor.
+- name: watchlist
+  description: Watchlist searches.
+- name: telco
+  description: The telco.
+- name: messages
+  description: Push messages and email.
+- name: core-banking
+  description: The core banking system.
+- name: e-signature
+  description: Electronic signing.
+- name: callbacks
+  description: Results that a provider sends later.
+- name: dead-letters
+  description: Events that could not be processed.
+security:
+- keycloak: []
+paths:
+  /v1/national-id/chip-verifications:
+    post:
+      tags:
+      - national-id
+      operationId: verifyChip
+      summary: Verify the signed chip data
+      description: 'Caller: ekyc.'
+      x-idempotency: repeatable
+      x-idempotency-reason: The operation has no further effect at the provider when repeated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyChipRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyChipResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/national-id/identity-data:
+    post:
+      tags:
+      - national-id
+      operationId: readIdentity
+      summary: Read identity data with recorded consent
+      description: 'Caller: ekyc.'
+      x-idempotency: repeatable
+      x-idempotency-reason: The operation has no further effect at the provider when repeated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadIdentityRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadIdentityResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/ekyc-vendor/text-extractions:
+    post:
+      tags:
+      - ekyc-vendor
+      operationId: extractText
+      summary: Read the printed text of the card
+      description: 'Caller: ekyc.'
+      x-idempotency: repeatable
+      x-idempotency-reason: The operation has no further effect at the provider when repeated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtractTextRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtractTextResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/ekyc-vendor/face-matches:
+    post:
+      tags:
+      - ekyc-vendor
+      operationId: matchFaces
+      summary: Compare two faces
+      description: 'Caller: ekyc.'
+      x-idempotency: repeatable
+      x-idempotency-reason: The operation has no further effect at the provider when repeated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatchFacesRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchFacesResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/ekyc-vendor/attack-detections:
+    post:
+      tags:
+      - ekyc-vendor
+      operationId: detectAttack
+      summary: Detect a presentation attack
+      description: 'Caller: ekyc.'
+      x-idempotency: repeatable
+      x-idempotency-reason: The operation has no further effect at the provider when repeated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DetectAttackRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetectAttackResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/watchlist/searches:
+    post:
+      tags:
+      - watchlist
+      operationId: searchWatchlists
+      summary: Search sanctions and politically exposed persons
+      description: 'Caller: screening.'
+      x-idempotency: repeatable
+      x-idempotency-reason: The operation has no further effect at the provider when repeated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchWatchlistsRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchWatchlistsResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/telco/sim-owner-checks:
+    post:
+      tags:
+      - telco
+      operationId: checkSimOwner
+      summary: Check the registered owner of a number
+      description: 'Caller: identity.'
+      x-idempotency: repeatable
+      x-idempotency-reason: The operation has no further effect at the provider when repeated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckSimOwnerRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckSimOwnerResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/telco/sms:
+    post:
+      tags:
+      - telco
+      operationId: sendSms
+      summary: Send one text message
+      description: 'Caller: identity and notification.'
+      x-idempotency: natural-key
+      x-idempotency-reason: A repeat with the same reference returns the stored outcome; the provider
+        is not called again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendSmsRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendSmsResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/push/messages:
+    post:
+      tags:
+      - messages
+      operationId: sendPush
+      summary: Send a push message
+      description: 'Caller: notification.'
+      x-idempotency: repeatable
+      x-idempotency-reason: The operation has no further effect at the provider when repeated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendPushRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendPushResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/email/messages:
+    post:
+      tags:
+      - messages
+      operationId: sendEmail
+      summary: Send an email
+      description: 'Caller: notification.'
+      x-idempotency: natural-key
+      x-idempotency-reason: A repeat with the same reference returns the stored outcome; the provider
+        is not called again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendEmailRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendEmailResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/core-banking/customer-searches:
+    post:
+      tags:
+      - core-banking
+      operationId: findCustomer
+      summary: Find an existing customer
+      description: 'Caller: screening and provisioning.'
+      x-idempotency: repeatable
+      x-idempotency-reason: The operation has no further effect at the provider when repeated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FindCustomerRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FindCustomerResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/core-banking/reference-searches:
+    post:
+      tags:
+      - core-banking
+      operationId: findByReference
+      summary: Find the records of an application
+      description: 'Caller: provisioning.'
+      x-idempotency: repeatable
+      x-idempotency-reason: The operation has no further effect at the provider when repeated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FindByReferenceRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FindByReferenceResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/core-banking/customers:
+    post:
+      tags:
+      - core-banking
+      operationId: createCustomer
+      summary: Create the customer record
+      description: 'Caller: provisioning.'
+      x-idempotency: natural-key
+      x-idempotency-reason: A repeat with the same reference returns the stored outcome; the provider
+        is not called again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCustomerRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateCustomerResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/core-banking/accounts:
+    post:
+      tags:
+      - core-banking
+      operationId: createAccount
+      summary: Create the account
+      description: 'Caller: provisioning.'
+      x-idempotency: natural-key
+      x-idempotency-reason: A repeat with the same reference returns the stored outcome; the provider
+        is not called again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAccountRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateAccountResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/core-banking/closures:
+    post:
+      tags:
+      - core-banking
+      operationId: closeRecords
+      summary: Close the records
+      description: 'Caller: provisioning.'
+      x-idempotency: natural-key
+      x-idempotency-reason: A repeat with the same reference returns the stored outcome; the provider
+        is not called again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseRecordsRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CloseRecordsResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/e-signature/signings:
+    post:
+      tags:
+      - e-signature
+      operationId: startSigning
+      summary: Start the signing of a digest
+      description: 'Caller: document.'
+      x-idempotency: natural-key
+      x-idempotency-reason: A repeat with the same reference returns the stored outcome; the provider
+        is not called again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartSigningRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StartSigningResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/e-signature/evidence-requests:
+    post:
+      tags:
+      - e-signature
+      operationId: getEvidence
+      summary: Read the signature and its evidence
+      description: 'Caller: document.'
+      x-idempotency: repeatable
+      x-idempotency-reason: The operation has no further effect at the provider when repeated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetEvidenceRequest'
+      responses:
+        '200':
+          description: A definite outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetEvidenceResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '422':
+          description: The provider refused the data (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+        '503':
+          description: The provider cannot be used now (UNAVAILABLE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+          headers:
+            Retry-After:
+              description: Seconds before a repeat.
+              schema:
+                type: integer
+        '504':
+          description: The provider may have acted (OUTCOME_UNKNOWN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OutcomeProblem'
+  /v1/callbacks/e-signature:
+    post:
+      tags:
+      - callbacks
+      operationId: signingCallback
+      summary: The result of a signing, sent by the provider
+      description: 'Signed by the provider instead of a token: X-Provider-Signature is the HMAC-SHA256,
+        in hexadecimal, of the timestamp, a full stop and the body, under the current or the next callback
+        key. The time may be at most five minutes from now.'
+      security: []
+      x-idempotency: natural-key
+      x-idempotency-reason: A repeated callback of the provider has no further effect.
+      parameters:
+      - name: X-Provider-Timestamp
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9]{1,12}$
+      - name: X-Provider-Signature
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SigningCallback'
+      responses:
+        '204':
+          description: Accepted, now or before.
+        '400':
+          description: The body cannot be read.
+        '401':
+          description: The signature or its time is not valid.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '429':
+          description: Too many callbacks.
+  /v1/dead-letter-replays:
+    post:
+      tags:
+      - dead-letters
+      operationId: replayDeadLetters
+      summary: Process the dead letters again
+      description: Operator role. The replay runs in the background and stops when nothing is left.
+      x-idempotency: repeatable
+      x-idempotency-reason: An event already processed is ignored.
+      responses:
+        '202':
+          description: The replay has started.
+        '401':
+          description: No valid token.
+        '403':
+          description: The role does not allow it.
+components:
+  securitySchemes:
+    keycloak:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Problem:
+      description: A problem, without internal details.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Grants:
+      type: object
+      additionalProperties: false
+      required:
+      - grants
+      properties:
+        grants:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,199}$
+          maxItems: 3
+          minItems: 1
+    Chip:
+      type: object
+      additionalProperties: false
+      required:
+      - documentNumber
+      - securityObject
+      properties:
+        documentNumber:
+          type: string
+          pattern: ^[0-9]{9,12}$
+        securityObject:
+          type: string
+          pattern: ^[A-Za-z0-9+/=]+$
+          maxLength: 8000
+    IdentityRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - identityNumber
+      - consentReference
+      properties:
+        identityNumber:
+          type: string
+          pattern: ^[0-9]{12}$
+        consentReference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+    Card:
+      type: object
+      additionalProperties: false
+      required:
+      - front
+      - back
+      properties:
+        front:
+          $ref: '#/components/schemas/Grants'
+        back:
+          $ref: '#/components/schemas/Grants'
+    Comparison:
+      type: object
+      additionalProperties: false
+      required:
+      - portrait
+      - selfie
+      properties:
+        portrait:
+          $ref: '#/components/schemas/Grants'
+        selfie:
+          $ref: '#/components/schemas/Grants'
+    Selfie:
+      type: object
+      additionalProperties: false
+      required:
+      - selfie
+      properties:
+        selfie:
+          $ref: '#/components/schemas/Grants'
+    Subject:
+      type: object
+      additionalProperties: false
+      required:
+      - fullName
+      - nationality
+      properties:
+        fullName:
+          type: string
+          pattern: ^[^\x00-\x1F\x7F-\x9F]+$
+          maxLength: 200
+          minLength: 1
+        dateOfBirth:
+          type: string
+          format: date
+        nationality:
+          type: string
+          pattern: ^[A-Z]{2}$
+    Subscriber:
+      type: object
+      additionalProperties: false
+      required:
+      - phoneNumber
+      - identityNumber
+      - fullName
+      properties:
+        phoneNumber:
+          type: string
+          pattern: ^\+[1-9][0-9]{7,14}$
+        identityNumber:
+          type: string
+          pattern: ^[0-9]{12}$
+        fullName:
+          type: string
+          pattern: ^[^\x00-\x1F\x7F-\x9F]+$
+          maxLength: 200
+          minLength: 1
+    Sms:
+      type: object
+      additionalProperties: false
+      required:
+      - phoneNumber
+      - text
+      properties:
+        phoneNumber:
+          type: string
+          pattern: ^\+[1-9][0-9]{7,14}$
+        text:
+          type: string
+          pattern: '[^ \t\r\n]'
+          maxLength: 600
+    Push:
+      type: object
+      additionalProperties: false
+      required:
+      - deviceToken
+      - title
+      - body
+      properties:
+        deviceToken:
+          type: string
+          pattern: ^[A-Za-z0-9:_-]{1,300}$
+        title:
+          type: string
+          pattern: ^[^\x00-\x1F\x7F-\x9F]+$
+          maxLength: 100
+          minLength: 1
+        body:
+          type: string
+          pattern: '[^ \t\r\n]'
+          maxLength: 500
+    Email:
+      type: object
+      additionalProperties: false
+      required:
+      - to
+      - subject
+      - body
+      properties:
+        to:
+          type: string
+          format: email
+          maxLength: 254
+          pattern: ^[^@\s\x00-\x1F]+@[A-Za-z0-9.-]+$
+        subject:
+          type: string
+          pattern: ^[^\x00-\x1F\x7F-\x9F]+$
+          maxLength: 200
+          minLength: 1
+        body:
+          type: string
+          pattern: '[^ \t\r\n]'
+          maxLength: 5000
+    CustomerQuery:
+      type: object
+      additionalProperties: false
+      required:
+      - identityNumber
+      properties:
+        identityNumber:
+          type: string
+          pattern: ^[0-9]{12}$
+    NewCustomer:
+      type: object
+      additionalProperties: false
+      required:
+      - fullName
+      - dateOfBirth
+      - identityNumber
+      - address
+      properties:
+        fullName:
+          type: string
+          pattern: ^[^\x00-\x1F\x7F-\x9F]+$
+          maxLength: 200
+          minLength: 1
+        dateOfBirth:
+          type: string
+          format: date
+        identityNumber:
+          type: string
+          pattern: ^[0-9]{12}$
+        address:
+          type: string
+          pattern: ^[^\x00-\x1F\x7F-\x9F]+$
+          maxLength: 300
+          minLength: 1
+    NewAccount:
+      type: object
+      additionalProperties: false
+      required:
+      - customerReference
+      - product
+      properties:
+        customerReference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        product:
+          type: string
+          pattern: ^[A-Z0-9_-]{1,30}$
+    Closure:
+      type: object
+      additionalProperties: false
+      required:
+      - customerReference
+      properties:
+        customerReference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        accountReference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+    Signing:
+      type: object
+      additionalProperties: false
+      required:
+      - digest
+      - signerName
+      properties:
+        digest:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        signerName:
+          type: string
+          pattern: ^[^\x00-\x1F\x7F-\x9F]+$
+          maxLength: 200
+          minLength: 1
+    EvidenceRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - signingReference
+      properties:
+        signingReference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+    ChipVerification:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        authentic:
+          type: boolean
+        method:
+          type: string
+        checkedAt:
+          type: string
+          format: date-time
+    Identity:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        fullName:
+          type: string
+        dateOfBirth:
+          type: string
+          format: date
+        nationality:
+          type: string
+    Text:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+        confidence:
+          type: number
+        modelVersion:
+          type: string
+    Score:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        score:
+          type: number
+        modelVersion:
+          type: string
+    Matches:
+      type: object
+      additionalProperties: false
+      required:
+      - matches
+      properties:
+        matches:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: []
+            properties:
+              list:
+                type: string
+              listVersion:
+                type: string
+              score:
+                type: number
+              topic:
+                type: string
+          maxItems: 1000
+    SimOwner:
+      type: string
+      enum:
+      - MATCH
+      - MISMATCH
+      - NOT_AVAILABLE
+    Records:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        customerReference:
+          type: string
+        accountReference:
+          type: string
+        accountState:
+          type: string
+        closedOn:
+          type: string
+          format: date
+    Evidence:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        signature:
+          type: string
+        certificateChain:
+          type: array
+          items:
+            type: string
+          maxItems: 20
+        signedAt:
+          type: string
+          format: date-time
+    Problem:
+      type: object
+      required:
+      - title
+      - status
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+    OutcomeProblem:
+      type: object
+      required:
+      - title
+      - status
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        outcome:
+          type: string
+          enum:
+          - INVALID_REQUEST
+          - UNAVAILABLE
+          - OUTCOME_UNKNOWN
+        operationId:
+          type: string
+          format: uuid
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+    VerifyChipRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/Chip'
+    VerifyChipResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+        result:
+          $ref: '#/components/schemas/ChipVerification'
+    ReadIdentityRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/IdentityRequest'
+    ReadIdentityResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+        result:
+          $ref: '#/components/schemas/Identity'
+    ExtractTextRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/Card'
+    ExtractTextResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+        result:
+          $ref: '#/components/schemas/Text'
+    MatchFacesRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/Comparison'
+    MatchFacesResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+        result:
+          $ref: '#/components/schemas/Score'
+    DetectAttackRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/Selfie'
+    DetectAttackResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+        result:
+          $ref: '#/components/schemas/Score'
+    SearchWatchlistsRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/Subject'
+    SearchWatchlistsResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+        result:
+          $ref: '#/components/schemas/Matches'
+    CheckSimOwnerRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/Subscriber'
+    CheckSimOwnerResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+        result:
+          $ref: '#/components/schemas/SimOwner'
+    SendSmsRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/Sms'
+    SendSmsResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+    SendPushRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/Push'
+    SendPushResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+    SendEmailRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/Email'
+    SendEmailResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+    FindCustomerRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/CustomerQuery'
+    FindCustomerResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+        result:
+          $ref: '#/components/schemas/Records'
+    FindByReferenceRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+    FindByReferenceResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+        result:
+          $ref: '#/components/schemas/Records'
+    CreateCustomerRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/NewCustomer'
+    CreateCustomerResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+        result:
+          $ref: '#/components/schemas/Records'
+    CreateAccountRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/NewAccount'
+    CreateAccountResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+        result:
+          $ref: '#/components/schemas/Records'
+    CloseRecordsRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/Closure'
+    CloseRecordsResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+        result:
+          $ref: '#/components/schemas/Records'
+    StartSigningRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/Signing'
+    StartSigningResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+    GetEvidenceRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - reference
+      - data
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        data:
+          $ref: '#/components/schemas/EvidenceRequest'
+    GetEvidenceResult:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - outcome
+      - at
+      - reasonCodes
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - SUCCEEDED
+          - DECLINED
+        providerReference:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reasonCodes:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+        result:
+          $ref: '#/components/schemas/Evidence'
+    SigningCallback:
+      type: object
+      additionalProperties: false
+      required:
+      - callbackId
+      - signingReference
+      - status
+      properties:
+        callbackId:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        signingReference:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+        status:
+          type: string
+          enum:
+          - SIGNED
+          - REFUSED
