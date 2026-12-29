@@ -8,8 +8,8 @@ registry or deployed elsewhere.
 python3 scripts/deliver-local.py <service>
 ```
 
-No service is delivered yet. A service becomes deployable when it has a `Dockerfile`, its
-containers in [compose.yaml](compose.yaml) and an entry in `SERVICES` of
+The deployable services are [audit](../../services/audit/README.md). A service becomes deployable
+when it has a `Dockerfile`, its containers in [compose.yaml](compose.yaml) and an entry in `SERVICES` of
 [scripts/deliver-local.py](../../scripts/deliver-local.py), which documents the fields. A service
 that needs another is delivered after it.
 
@@ -60,6 +60,7 @@ written to a file or put on a command line.
 
 | Service | Address | Notes |
 |---|---|---|
+| audit | `https://127.0.0.1:18201` | The audit log and its staff API ([runbook](../../services/audit/RUNBOOK.md)), database `audit-db`; the throwaway test stack publishes it on `28201` |
 | Mailpit | `http://127.0.0.1:18025` | The SMTP server of the stack (`mailpit:1025`): keeps the newest 500 mails in memory, nothing leaves the machine. The throwaway test stack publishes it on `127.0.0.1:28025` |
 | Kafka | `127.0.0.1:19094` | Apache Kafka 4.4, one KRaft node, volume `kbi-local_kafka-data`; services reach it as `kafka:9092` on the `events` network; TLS and a SCRAM-SHA-512 identity per service, access denied without a rule ([DEC-017](../../knowledge/decisions/DEC-017-onboarding-data-protection.md) Q1); the throwaway test stack publishes it on `127.0.0.1:29094` |
 | Kafka Connect | none | Debezium relays each service's outbox ([DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q3); the REST interface listens inside the container only |
@@ -124,7 +125,8 @@ outside the stack trusts the local authority, whose certificate is in the Keycha
   refused there.
 - **Events** ([DEC-010](../../knowledge/decisions/DEC-010-event-contracts-and-broker.md)): the broker keeps
   its log in `kbi-local_kafka-data` and its generated configuration in `kbi-local_kafka-config`.
-  Topics are created by the service that consumes them, never automatically. Backups do not cover
+  A service's topics are declared when it is delivered, never automatically
+  ([SAD-003](../../docs/architecture/SAD-003-data-platform.md) Contracts). Backups do not cover
   the broker: an event not yet consumed when its volume is lost is lost too.
 
 ## Testing a deployed service
@@ -147,7 +149,9 @@ The end-to-end tests read the mails the services sent from the stack's Mailpit
 (`<NAME>_E2E_MAILPIT_URL`). For a service that authenticates callers, the script creates test
 callers in the throwaway Keycloak with secrets generated in memory (the `identity` test setting);
 the suites get tokens with the client credentials grant, and fuzzing and the ZAP scan sign in as
-the first caller.
+the first caller; `identity.fuzzers` lists the callers that fuzz in turn, for operations that only
+one role reaches. A service that uses the platform gets it in the throwaway stack too, with a fresh
+certificate authority.
 
 ## Metrics and SLOs
 

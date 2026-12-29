@@ -8,7 +8,11 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
     model {
         developer = person "Developer" "Builds services and delivers them locally (scripts/deliver-local.py)."
 
+        staff = person "Staff" "Auditors, compliance officers and operators (PRD-003)."
+
         kbi = softwareSystem "KM Banking services" "The services run locally with Docker Compose (DEC-013 K24). Each service is a container here, with its database and relationships." {
+            audit = container "audit" "Keeps the signed audit log of every service; search and legal holds for staff (PRD-003, SAD-003)." "Java 21, Spring Boot"
+            auditDb = container "Audit database" "The hash chain, legal holds, record periods and the outbox of audit." "PostgreSQL 17" "Database"
             kafka = container "Kafka" "Carries the services' events; one KRaft node, TLS and a SCRAM identity per service (DEC-010 Q7, DEC-017 Q1)." "Apache Kafka 4.4" "Infrastructure"
             connect = container "Kafka Connect" "Publishes each service's outbox with a Debezium connector (DEC-019 Q3)." "Kafka Connect with Debezium" "Infrastructure"
             keycloak = container "Keycloak" "Issues staff and service tokens over TLS (DEC-019 Q2)." "Keycloak 26" "Infrastructure"
@@ -23,6 +27,16 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
         developer -> registry "Pushes signed images through local delivery" "OCI"
         connect -> kafka "Publishes the services' events" "Kafka protocol, TLS, SCRAM"
         keycloak -> keycloakDb "Reads and writes" "JDBC, TLS"
+        staff -> audit "Searches the log, asks for and confirms legal holds, replays dead letters" "HTTPS, JSON, token"
+        staff -> keycloak "Signs in" "OIDC over HTTPS"
+        audit -> auditDb "Reads and writes; appends to the hash chain" "JDBC, TLS"
+        kafka -> audit "Delivers audit events, checkpoints and account events" "Kafka protocol, TLS, SCRAM"
+        audit -> kafka "Writes dead letters" "Kafka protocol, TLS, SCRAM"
+        connect -> auditDb "Reads the outbox changes of audit" "Logical replication, TLS"
+        audit -> bao "Signs and verifies the daily hash" "HTTPS"
+        audit -> keycloak "Reads the token signing keys" "HTTPS"
+        audit -> jaeger "Sends traces" "OTLP over HTTP"
+        audit -> prometheus "Sends metrics" "OTLP over HTTP"
     }
 
     views {

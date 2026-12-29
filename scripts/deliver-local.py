@@ -43,6 +43,7 @@ import os
 from pathlib import Path
 import re
 import secrets as random
+import ssl
 import subprocess
 import sys
 import tarfile
@@ -53,6 +54,7 @@ import uuid
 
 import changelog
 import object_storage
+import platform_local
 import release_version
 import verification_mode as verification
 
@@ -81,15 +83,81 @@ SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 #               Flyway, data-only runtime role for the service, DEC-013 K26 Q1), "backups" (the volume,
 #               DEC-013 K26 Q2) and "network" (the internal network that only the service and its
 #               database join, DEC-013 K9), all as declared in deploy/local/compose.yaml;
+#   "files":    optional volume of files that the service writes once, beside its database; each backup
+#               copies the new ones into the backups volume;
 #   "objects":  optional object storage: "container" and "port" of the store, "bucket",
 #               "image" (the one Compose runs), "network" (only the service and its store join),
 #               "backups" (the volume), "accessKey" and "secretKey" (names of secrets), "table" and
 #               "listing" (SQL giving "<key> <SHA-256>" of every object that must be restorable);
+#   "platform": optional, for a service that uses the shared platform (scripts/platform_local.py):
+#               "kafka" (its identity, topics and access rules), "bao" (its role and keys) and
+#               "connector" (true when Kafka Connect relays its outbox). It gets certificate volumes
+#               <service>-certs and <service>-db-certs, and its database lists "relay", the role of the
+#               connector, and "roles", further roles its migrations grant to;
 #   "test":     settings of its throwaway test stack (scripts/test-deployed.py).
 # A service without a database has no "database" entry: nothing is backed up or drilled for it.
-# No service is delivered yet. Add one entry per deployable service, keyed by its directory name, with
-# the fields described above and its containers in deploy/local/compose.yaml.
-SERVICES = {}
+# Add one entry per deployable service, keyed by its directory name, with the fields described above
+# and its containers in deploy/local/compose.yaml.
+
+# The services that write audit events (SAD-003 Contracts).
+AUDIT_SOURCES = ("onboarding", "application", "identity", "document", "ekyc", "screening", "risk", "review",
+                 "provisioning", "notification", "integration")
+AUDIT_CONSUMED = ([f"{source}.audit-recorded.v1" for source in AUDIT_SOURCES]
+                  + [f"{source}.audit-checkpointed.v1" for source in AUDIT_SOURCES]
+                  + ["onboarding.status-changed.v1", "provisioning.account-closed.v1"])
+# Its dead letters carry the consumer's name (SAD-003 Contracts).
+AUDIT_DEAD_LETTERS = ["audit." + topic.replace(".", "-", 1) + ".dlt" for topic in AUDIT_CONSUMED]
+AUDIT_SIGNING_POLICY = ('path "transit/sign/audit-signing" { capabilities = ["update"] }\n'
+                        'path "transit/verify/audit-signing" { capabilities = ["update"] }\n')
+
+SERVICES = {
+    "audit": {
+        "image": "AUDIT_IMAGE",
+        "secrets": {name: "password" for name in (
+            "AUDIT_DB_PASSWORD", "AUDIT_DB_RUNTIME_PASSWORD", "AUDIT_DB_RETENTION_PASSWORD",
+            "AUDIT_DB_RELAY_PASSWORD", "AUDIT_KAFKA_PASSWORD", "AUDIT_KEY_SERVICE_SECRET_ID")},
+        "settings": {"AUDIT_FEATURES_SEARCH_ENABLED": "true"},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "health": "https://127.0.0.1:18201/actuator/health/readiness",
+        "smoke": ["https://127.0.0.1:18201/actuator/health/liveness"],
+        "database": {"container": "audit-db", "name": "audit", "owner": "audit", "ownerSecret": "AUDIT_DB_PASSWORD",
+                     "runtime": "audit_app", "runtimeSecret": "AUDIT_DB_RUNTIME_PASSWORD", "relay": "audit_relay",
+                     "roles": {"audit_retention": {"secret": "AUDIT_DB_RETENTION_PASSWORD"},
+                               "audit_relay": {"secret": "AUDIT_DB_RELAY_PASSWORD", "replication": True}},
+                     "backups": "audit-db-backups", "network": "audit-data"},
+        # The signature of each day (SAD-003 Signatures).
+        "files": "audit-signatures",
+        "platform": {
+            "kafka": {"user": "audit", "secret": "AUDIT_KAFKA_PASSWORD", "write_prefixes": ["audit."],
+                      "read_topics": AUDIT_CONSUMED + AUDIT_DEAD_LETTERS, "groups": ["audit"],
+                      "topics": [(name, 3) for name in ["audit.legal-hold-changed.v1", "audit.heartbeat.audit",
+                                                        *AUDIT_DEAD_LETTERS]]},
+            "bao": {"role": "audit", "secret": "AUDIT_KEY_SERVICE_SECRET_ID", "keys": {"audit-signing": "ed25519"},
+                    "policy": AUDIT_SIGNING_POLICY},
+            "connector": True,
+        },
+        "test": {
+            "port": "28201",
+            "scheme": "https",
+            "identity": {"container": "keycloak", "realm": "kbi", "audience": "audit",
+                         "clients": {"e2e-auditor": ["auditor"], "e2e-compliance": ["compliance"],
+                                     "e2e-compliance-two": ["compliance"], "e2e-operator": ["operator"]},
+                         "fuzzers": ["e2e-auditor", "e2e-compliance", "e2e-operator"]},
+            # A second identity of the test stack only: it writes as a source service and reads what
+            # the outbox relay publishes.
+            "kafka": [{"user": "e2e", "secret": "AUDIT_E2E_KAFKA_PASSWORD", "write_prefixes": ["onboarding."],
+                       "read_topics": ["audit.legal-hold-changed.v1"], "groups": ["e2e"],
+                       "topics": [("onboarding.audit-recorded.v1", 3)]}],
+            # The daily jobs run every few seconds there, so that signing and verification through the
+            # key service happen during the tests.
+            "env": {"AUDIT_JOBS_SIGN_CRON": "*/5 * * * * *", "AUDIT_JOBS_VERIFY_CRON": "*/10 * * * * *"},
+            "checks": [{"name": "the chain was verified",
+                        "sql": "select exists (select 1 from audit_entry where action_code = 'chain-verified' "
+                               "and outcome = 'PASSED')"}],
+            "files": ["/var/lib/audit/signatures"],
+        },
+    },
+}
 PROJECT = "kbi-local"  # the Compose project name in deploy/local/compose.yaml
 # The PostgreSQL image of the databases, used to take and restore backups; the self-test keeps it in
 # step with deploy/local/compose.yaml.
@@ -117,10 +185,12 @@ class Shell:
                                 f"{(result.stderr or result.stdout).strip()[-600:]}")
         return result
 
-    def get(self, url):
-        """HTTP status and body of a GET, or (0, error) when nothing answers."""
+    def get(self, url, ca=None):
+        """HTTP status and body of a GET, or (0, error) when nothing answers. `ca` is the PEM of
+        the authority that an https URL is checked against."""
         try:
-            with urllib.request.urlopen(url, timeout=10) as response:
+            context = ssl.create_default_context(cadata=ca) if ca else None
+            with urllib.request.urlopen(url, timeout=10, context=context) as response:
                 return response.status, response.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as error:
             return error.code, ""
@@ -229,6 +299,14 @@ def ensure_secrets(sh, say):
                 sh.keychain_set(name, value)
                 say(f"  created {name} in the Keychain ({KEYCHAIN}{name})")
             env[name] = value
+    if any("platform" in service for service in SERVICES.values()):
+        for name, kind in platform_local.SECRETS.items():
+            value = sh.keychain_get(name)
+            if value is None:
+                value = generate(kind, sh)
+                sh.keychain_set(name, value)
+                say(f"  created {name} in the Keychain ({KEYCHAIN}{name})")
+            env[name] = value
     return derived(env, sh)
 
 
@@ -274,6 +352,14 @@ do $$ begin
 end $$;
 alter role {role} with login nosuperuser nocreatedb nocreaterole noinherit password '{password}';
 """)
+    for name, extra in database.get("roles", {}).items():
+        replication = "replication" if extra.get("replication") else "noreplication"
+        psql(sh, env, database, project=project, sql=f"""
+do $$ begin
+  if not exists (select from pg_roles where rolname = '{name}') then create role {name} login; end if;
+end $$;
+alter role {name} with login nosuperuser nocreatedb nocreaterole noinherit {replication} password '{env[extra["secret"]]}';
+""")
 
 
 def backup_command(database, sql_tool, arguments):
@@ -314,8 +400,14 @@ def object_listing(sh, env, database, objects):
     return query(objects["listing"])
 
 
+# `cp -n` of this image's shell skips a whole directory that exists, so the files are copied one by one.
+COPY_NEW_FILES = ('set -e; mkdir -p /backups/files; for file in /files/*; do [ -e "$file" ] || continue; '
+                  '[ -e "/backups/files/${file##*/}" ] || cp "$file" /backups/files/; done')
+
+
 def backup_all(sh, env, config, label):
-    """Back up the database and, after it, the objects it names; returns the dump's name."""
+    """Back up the database and, after it, the objects it names and the service's files; returns the
+    dump's name."""
     database, objects = config["database"], config.get("objects")
     saved = backup(sh, env, database, label)
     if objects:
@@ -325,6 +417,11 @@ def backup_all(sh, env, config, label):
                                   object_listing(sh, env, database, objects), saved)
         except object_storage.ObjectStorageError as error:
             raise DeliveryError(str(error)) from None
+    if config.get("files"):
+        # Each file is written once, so a copy is never overwritten and a removed file stays in the backup.
+        sh.run(["docker", "run", "--rm", "--network", "none", "-v", f"{PROJECT}_{config['files']}:/files:ro",
+                "-v", f"{PROJECT}_{database['backups']}:/backups", DATABASE_IMAGE, "sh", "-c",
+                COPY_NEW_FILES])
     return saved
 
 
@@ -345,12 +442,15 @@ def provenance(service, version, commit, started):
     }
 
 
-def healthy(sh, config):
-    status, body = sh.get(config["health"])
+def healthy(sh, config, ca=None):
+    def get(url):
+        return sh.get(url, ca) if ca else sh.get(url)
+
+    status, body = get(config["health"])
     if status != 200 or '"UP"' not in body:
         return f"health {config['health']} answered {status}"
     for url in config["smoke"]:
-        status, _ = sh.get(url)
+        status, _ = get(url)
         if status != 200:
             return f"smoke test {url} answered {status}"
     return None
@@ -465,6 +565,17 @@ def deliver(service, sh=None, say=print):
             f"{image} failed its end-to-end tests or the previous release failed against its "
             "schema (scripts/test-deployed.py); nothing was deployed", say)
 
+    used, ca = config.get("platform"), None
+    if used:
+        say("- platform: certificates, identities, access rules and keys")
+        platform_local.ensure_ca(sh, env, say)
+        ca = platform_local.authority(env)[1]
+        env.update(platform_local.build_images(sh))
+        # Compose creates the service's container for its certificate volume; it starts below.
+        env[config["image"]] = image
+        platform_local.provision(sh, env, compose, kafka=[used["kafka"]], bao=[used["bao"]],
+                                 services=[service], say=say)
+
     database, saved = config.get("database"), None
     if database:
         say("- database: runtime role and backup")
@@ -494,9 +605,13 @@ def deliver(service, sh=None, say=print):
     problem = None
     try:
         compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", service)
-    except DeliveryError as error:
+        if used and used.get("connector"):
+            # After the migrations, which create the publication the connector reads.
+            platform_local.register_connector(sh, env, compose, service,
+                                              platform_local.connector_config(service, database))
+    except (DeliveryError, platform_local.PlatformError) as error:
         problem = f"not healthy: {error}"
-    problem = problem or healthy(sh, config)
+    problem = problem or healthy(sh, config, ca)
     if problem:
         say(f"  {problem}")
         if previous:
@@ -528,7 +643,7 @@ def main(argv):
         return 2
     try:
         return deliver(argv[0])
-    except DeliveryError as error:
+    except (DeliveryError, platform_local.PlatformError) as error:
         print(f"Delivery failed: {error}", file=sys.stderr)
         return 1
 

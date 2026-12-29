@@ -7,7 +7,10 @@ Usage: test-deployed.py [service] [--image REF] [--all] [--keep]
 2. Starts a throwaway Compose project, kbi-test-<service>, from deploy/local/compose.yaml on its own
    ports (the "test" settings of the service in scripts/deliver-local.py), with secrets generated in
    memory, and creates the database's runtime role. The persistent local deployment and its data
-   are never touched.
+   are never touched. A service that uses the shared platform gets it in that stack too
+   (scripts/platform_local.py): certificates of a fresh local authority, Kafka identities and access
+   rules, its key-service role, the further identities of its "test" settings, and its outbox
+   connector once it has started.
    A service without an API of its own names the one that uses it ("testedBy"): that stack runs,
    with the image given.
 3. When the stack runs several services, checks that each database is reachable only from its own
@@ -31,7 +34,10 @@ Usage: test-deployed.py [service] [--image REF] [--all] [--keep]
 
 Each service's "test" settings in SERVICES of scripts/deliver-local.py, all optional except the port:
 "port" (published on 127.0.0.1, through the <NAME>_PORT variable of the Compose file), "testedBy",
-"checks" (SQL on the service's database that must give true once the stack runs),
+"checks" (SQL on the service's database that must give true once the stack runs), "scheme" ("https"
+when the service serves TLS), "env" (Compose variables of the test stack only), "kafka" (further Kafka
+identities of the test stack, whose passwords the tests get), "files" (directories in the service's
+container that must not be empty after the tests),
 "dependencies" (services its stack also runs), "excluded" (Schemathesis options for operations the
 fuzzer must not call), "identity" (the Keycloak container, realm, audience and test callers with
 their realm roles; fuzzing and the scan sign in as the first caller) and "previousRelease" (a path the previous release must answer with 200 on
@@ -41,13 +47,16 @@ Reports go to build/reports/deployed/. Exit codes: 0 every suite passed, 1 a sui
 2 the stack could not start or a tool failed.
 """
 import argparse
+import base64
 import importlib.util
 import json
 import os
 from pathlib import Path
 import secrets
+import ssl
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -57,6 +66,7 @@ REPO = Path(__file__).resolve().parents[1]
 REPORTS = REPO / "build/reports/deployed"
 sys.path.insert(0, str(REPO / "scripts"))
 import decision_records  # noqa: E402
+import platform_local  # noqa: E402
 import resource_guard  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("deliver_local", REPO / "scripts/deliver-local.py")
@@ -74,7 +84,12 @@ def settings(service):
 
 
 def service_url(service):
-    return f"http://127.0.0.1:{settings(service)['port']}"
+    return f"{settings(service).get('scheme', 'http')}://127.0.0.1:{settings(service)['port']}"
+
+
+def trusting(ca):
+    """The TLS settings of a request: only the authority in the file `ca`, or the defaults."""
+    return ssl.create_default_context(cafile=ca) if ca else None
 
 
 def contract(service):
@@ -109,9 +124,10 @@ def zap_gate(report, exceptions, repo=REPO, out=print):
     return blocking
 
 
-def request(method, path, base):
+def request(method, path, base, ca=None):
     try:
-        with urllib.request.urlopen(urllib.request.Request(base + path, method=method), timeout=15) as response:
+        with urllib.request.urlopen(urllib.request.Request(base + path, method=method), timeout=15,
+                                    context=trusting(ca)) as response:
             return response.status
     except urllib.error.HTTPError as error:
         return error.code
@@ -122,7 +138,8 @@ def run(command, env=None, cwd=REPO, input=None):
 
 
 def token_url(realm):
-    return f"http://127.0.0.1:{PORTS['KEYCLOAK_PORT']}/realms/{realm}/protocol/openid-connect/token"
+    # "localhost" is the host name the realm issues its tokens under.
+    return f"https://localhost:{PORTS['KEYCLOAK_PORT']}/realms/{realm}/protocol/openid-connect/token"
 
 
 def identity_clients(sh, env, project, identity):
@@ -135,7 +152,12 @@ def identity_clients(sh, env, project, identity):
         return deliver.compose(sh, env, "exec", "-T", identity["container"], "bash", "-c", script,
                                input=input, project=project)
 
-    kcadm("config credentials --server http://127.0.0.1:8080 --realm master --user admin")
+    # Keycloak serves TLS only, with a certificate of the stack's own authority.
+    deliver.compose(sh, env, "exec", "-T", identity["container"], "keytool", "-importcert", "-noprompt", "-alias",
+                    "authority", "-file", "/certs/ca.pem", "-keystore", "/tmp/authority.p12", "-storetype", "PKCS12",
+                    "-storepass", "changeit", project=project)
+    kcadm("config truststore --trustpass changeit /tmp/authority.p12")
+    kcadm("config credentials --server https://localhost:8443 --realm master --user admin")
     created = {}
     for name, roles in identity["clients"].items():
         created[name] = secrets.token_urlsafe(32)
@@ -184,12 +206,14 @@ def console_tests(service, users, env):
     return []
 
 
-def access_token(identity, clients):
-    """A token of the first test caller, for the suites that send one header with every request."""
-    name = next(iter(identity["clients"]))
+def access_token(identity, clients, ca=None, name=None):
+    """A token of the test caller `name`, or of the first one, for the suites that send one header
+    with every request."""
+    name = name or next(iter(identity["clients"]))
     form = urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": name,
                                    "client_secret": clients[name]}).encode()
-    with urllib.request.urlopen(token_url(identity["realm"]), data=form, timeout=15) as response:
+    with urllib.request.urlopen(token_url(identity["realm"]), data=form, timeout=15,
+                                context=trusting(ca)) as response:
         return json.load(response)["access_token"]
 
 
@@ -199,7 +223,7 @@ def end_to_end(service, env):
     return [] if result.returncode == 0 else ["end-to-end tests"]
 
 
-def fuzz(service, token=None):
+def fuzz(service, token=None, ca=None):
     schemathesis = subprocess.run([sys.executable, str(REPO / "scripts/tools.py"), "path", "schemathesis"],
                                   text=True, capture_output=True, check=True).stdout.strip()
     REPORTS.mkdir(parents=True, exist_ok=True)
@@ -207,6 +231,7 @@ def fuzz(service, token=None):
                   "--checks", "not_a_server_error,status_code_conformance,content_type_conformance,"
                               "response_headers_conformance,response_schema_conformance",
                   "--max-examples", "25", "--report", "junit", "--report-dir", str(REPORTS / "schemathesis" / service),
+                  *(["--tls-verify", ca] if ca else []),
                   # A token of the throwaway stack, worthless once the stack is removed.
                   *(["--header", f"Authorization: Bearer {token}"] if token else []),
                   *settings(service).get("excluded", [])])
@@ -218,7 +243,7 @@ def dast(service, project, token=None):
     name = f"kbi-zap-{os.getpid()}"
     # The contract arrives on stdin and the report is copied out: nothing from the host is mounted.
     script = ("mkdir -p /zap/wrk && cat > /zap/wrk/openapi.yaml && /zap/zap-api-scan.py -t /zap/wrk/openapi.yaml "
-              f"-f openapi -O http://{service}:8080 -J zap.json -I")
+              f"-f openapi -O {settings(service).get('scheme', 'http')}://{service}:8080 -J zap.json -I")
     document = contract(service).read_text()
     try:
         # ZAP adds this header to its requests; the value comes from this process's environment.
@@ -293,7 +318,22 @@ def data_isolation(project, env, services):
     return ["data isolation"] if failures else []
 
 
-def previous_release(service, project, env, sh, previous):
+def filled_directories(service, project, env, sh):
+    """The directories of the service's "files" settings that hold nothing after the tests."""
+    failures = []
+    for path in settings(service).get("files", []):
+        with tempfile.TemporaryDirectory(prefix="kbi-files-") as temporary:
+            copy = Path(temporary) / "copy"
+            deliver.compose(sh, env, "cp", f"{service}:{path}", str(copy), project=project)
+            if not any(copy.iterdir()):
+                print(f"  FAIL {path} of {service} is empty")
+                failures.append(f"files in {path}")
+            else:
+                print(f"  {path} holds files")
+    return failures
+
+
+def previous_release(service, project, env, sh, previous, ca=None):
     """The previous release against the schema the new one migrated (DEC-013 K32 Q2): it must become
     ready and answer its check path. Returns the failed suites."""
     print(f"{service}: previous release {previous} against the new schema", flush=True)
@@ -306,7 +346,7 @@ def previous_release(service, project, env, sh, previous):
         print(f"{service}: the previous release does not work against the new schema: {error}")
         return ["previous release"]
     check = settings(service).get("previousRelease", "/actuator/health/readiness")
-    status = request("GET", check, service_url(service))
+    status = request("GET", check, service_url(service), ca)
     if status != 200:
         print(f"{service}: the previous release cannot answer {check} on the new schema ({status})")
         return ["previous release"]
@@ -338,12 +378,33 @@ def test_service(service, image, everything, keep, previous=None, given=None):
     deliver.derived(env, sh)
     for name, ref in images.items():
         env[deliver.SERVICES[name]["image"]] = ref
+    used = [name for name in images if "platform" in deliver.SERVICES[name]]
+    test_identities = [spec for name in used for spec in settings(name).get("kafka", [])]
+    ca, temporary = None, tempfile.TemporaryDirectory(prefix="kbi-deployed-")
     failed = []
     try:
+        if used:
+            for name, kind in platform_local.SECRETS.items():
+                env[name] = deliver.generate(kind, sh)
+            for spec in test_identities:
+                env[spec["secret"]] = deliver.generate("password", sh)
+            for name in used:
+                env.update(settings(name).get("env", {}))
+            key, certificate = platform_local.new_ca()
+            env.update(zip(platform_local.CA_NAMES,
+                           (base64.b64encode(pem.encode()).decode() for pem in (key, certificate))))
+            ca = str(Path(temporary.name) / "ca.pem")
+            Path(ca).write_text(certificate)
+            env.update(platform_local.build_images(sh, tag="test"))
         # An interrupted run leaves its stack behind, with volumes that refuse this run's passwords.
         deliver.compose(sh, env, "down", "-v", project=project)
         if any(deliver.SERVICES[name].get("socket") for name in images):
             env["DOCKER_SOCKET_GID"] = deliver.socket_group(sh)
+        if used:
+            platforms = [deliver.SERVICES[name]["platform"] for name in used]
+            platform_local.provision(sh, env, deliver.compose,
+                                     kafka=[needs["kafka"] for needs in platforms] + test_identities,
+                                     bao=[needs["bao"] for needs in platforms], services=used, project=project)
         for name in images:
             if not (database := deliver.SERVICES[name].get("database")):
                 continue
@@ -354,15 +415,20 @@ def test_service(service, image, everything, keep, previous=None, given=None):
         deliver.provision_prometheus(sh, env, project=project)
         for name in images:
             deliver.compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", name, project=project)
+            if deliver.SERVICES[name].get("platform", {}).get("connector"):
+                platform_local.register_connector(
+                    sh, env, deliver.compose, name,
+                    platform_local.connector_config(name, deliver.SERVICES[name]["database"]), project=project)
         print(f"{service}: throwaway stack {project} at {service_url(service)}", flush=True)
         if len(images) > 1:
             failed += data_isolation(project, env, list(images))
-        failed += stack_checks(service, project, env, sh)
-        e2e = {}
+        e2e = {spec["secret"]: env[spec["secret"]] for spec in test_identities}
         for name in images:
             e2e[f"{name.upper()}_E2E_BASE_URL"] = service_url(name)
             e2e[f"{name.upper()}_E2E_KAFKA"] = "127.0.0.1:" + PORTS["KAFKA_PORT"]
             e2e[f"{name.upper()}_E2E_MAILPIT_URL"] = "http://127.0.0.1:" + PORTS["MAILPIT_PORT"]
+            if ca:
+                e2e[f"{name.upper()}_E2E_CA"] = ca
         identity = settings(service).get("identity")
         clients = identity_clients(sh, env, project, identity) if identity else {}
         if identity:
@@ -375,14 +441,20 @@ def test_service(service, image, everything, keep, previous=None, given=None):
         users = identity_users(sh, env, project, identity) if identity else {}
         failed += end_to_end(service, e2e)
         failed += console_tests(service, users, e2e)
+        # After the tests, which give the service's jobs time to run and data to work on.
+        failed += stack_checks(service, project, env, sh)
+        failed += filled_directories(service, project, env, sh)
         # Fuzzing and the scan send arbitrary requests, so they run after the workflows.
         if everything:
-            token = access_token(identity, clients) if identity else None
-            failed += fuzz(service, token)
+            token = access_token(identity, clients, ca) if identity else None
+            # A role reaches only its own operations, so each listed caller fuzzes in turn.
+            for name in (identity or {}).get("fuzzers", [None]):
+                failed += fuzz(service, access_token(identity, clients, ca, name) if name else token, ca)
             failed += dast(service, project, token)
         if previous and not failed:
-            failed += previous_release(service, project, env, sh, previous)
-    except (deliver.DeliveryError, SuiteError, subprocess.CalledProcessError, urllib.error.URLError) as error:
+            failed += previous_release(service, project, env, sh, previous, ca)
+    except (deliver.DeliveryError, platform_local.PlatformError, SuiteError, subprocess.CalledProcessError,
+            urllib.error.URLError) as error:
         print(f"{service}: deployed tests could not run: {error}")
         return 2
     finally:
@@ -391,6 +463,7 @@ def test_service(service, image, everything, keep, previous=None, given=None):
                 deliver.compose(sh, env, "down", "-v", project=project)
             except deliver.DeliveryError as error:
                 print(f"{service}: the stack {project} was not removed: {error}")
+        temporary.cleanup()
     print(f"{service}: deployed tests passed." if not failed else f"{service}: failed: {', '.join(failed)}")
     return 1 if failed else 0
 

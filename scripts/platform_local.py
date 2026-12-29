@@ -40,6 +40,8 @@ CONNECT_TOPICS = [("connect.configs", 1), ("connect.offsets", 3), ("connect.stat
 WRITER_IMAGE = "postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
 # Owners of the files inside the volumes, by the user of the image that reads them.
 KAFKA_UID, KEYCLOAK_UID, BAO_UID, BAO_GID, POSTGRES_UID = 1000, 1000, 100, 1000, 70
+# The non-root user of the distroless service images.
+SERVICE_UID = 65532
 
 
 class PlatformError(Exception):
@@ -156,6 +158,16 @@ def platform_volumes(env):
     }
 
 
+def service_volumes(env, name):
+    """The certificate volumes of a delivered service and of its database <name>-db."""
+    ca_key, ca_cert = authority(env)
+    key, cert = issue(ca_key, ca_cert, name, [name, "localhost", "127.0.0.1"])
+    return {f"{name}-certs": [("tls.crt", cert.encode(), 0o444, SERVICE_UID, SERVICE_UID),
+                              ("tls.key", key.encode(), 0o400, SERVICE_UID, SERVICE_UID),
+                              ("ca.pem", ca_cert.encode(), 0o444, SERVICE_UID, SERVICE_UID)],
+            f"{name}-db-certs": database_certificates(ca_key, ca_cert, f"{name}-db")}
+
+
 def build_images(sh, tag="latest"):
     """Build the platform images; returns the Compose variables that name them."""
     images = {}
@@ -265,45 +277,15 @@ def provision_bao(sh, env, compose, specs, project=None):
 
 
 def connector_config(service, database):
-    """The Debezium connector of a service's outbox (DEC-019 Q3, SAD-003 Relay). Secrets are named,
-    never written; the service's own Kafka identity writes its topics."""
-    upper = service.upper().replace("-", "_")
-    return {
-        "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
-        "tasks.max": "1",
-        "plugin.name": "pgoutput",
-        "database.hostname": database["container"],
-        "database.port": "5432",
-        "database.dbname": database["name"],
-        "database.user": database["relay"],
-        "database.password": "${env:CONNECT_" + upper + "_RELAY_PASSWORD}",
-        "database.sslmode": "verify-full",
-        "database.sslrootcert": "/config/ca.pem",
-        "topic.prefix": service,
-        "slot.name": database["relay"],
-        "publication.name": f"{database['name']}_outbox",
-        "publication.autocreate.mode": "disabled",
-        "table.include.list": "public.outbox_event",
-        "snapshot.mode": "when_needed",
-        "tombstones.on.delete": "false",
-        "heartbeat.interval.ms": "60000",
-        "heartbeat.action.query": "select pg_logical_emit_message(false, 'heartbeat', '')",
-        "topic.heartbeat.prefix": f"{service}.heartbeat",
-        "transforms": "outbox",
-        "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
-        "transforms.outbox.route.by.field": "topic",
-        "transforms.outbox.route.topic.replacement": "${routedByValue}",
-        "transforms.outbox.table.field.event.id": "id",
-        "transforms.outbox.table.field.event.key": "message_key",
-        "transforms.outbox.table.field.event.payload": "payload",
-        "producer.override.security.protocol": "SASL_SSL",
-        "producer.override.sasl.mechanism": "SCRAM-SHA-512",
-        "producer.override.sasl.jaas.config":
-            'org.apache.kafka.common.security.scram.ScramLoginModule required username="' + service
-            + '" password="${env:CONNECT_' + upper + '_KAFKA_PASSWORD}";',
-        "producer.override.ssl.truststore.type": "PEM",
-        "producer.override.ssl.truststore.location": "/config/ca.pem",
-    }
+    """The Debezium connector of a service's outbox (DEC-019 Q3, SAD-003 Relay), from the template
+    that the service's integration tests also use. Secrets are named, never written; the service's own
+    Kafka identity writes its topics."""
+    values = {"SERVICE": service, "UPPER": service.upper().replace("-", "_"), "DB_HOST": database["container"],
+              "DB_NAME": database["name"], "DB_RELAY": database["relay"]}
+    template = (REPO / "deploy/local/connect/connector.json").read_text(encoding="utf-8")
+    for name, value in values.items():
+        template = template.replace(f"@{name}@", value)
+    return json.loads(template)
 
 
 def register_connector(sh, env, compose, name, config, project=None):
@@ -318,12 +300,15 @@ def register_connector(sh, env, compose, name, config, project=None):
         raise PlatformError(f"registering connector {name} answered {status!r}")
 
 
-def provision(sh, env, compose, kafka=(), bao=(), project=None, say=print):
+def provision(sh, env, compose, kafka=(), bao=(), services=(), project=None, say=print):
     """Start and configure the platform. `env` holds the platform secrets, the certificate authority
     and the image variables; `kafka` and `bao` are the specs of the services (see provision_kafka
-    and provision_bao)."""
+    and provision_bao), and `services` names those that need certificates of their own."""
     named = project or "kbi-local"
-    for volume, files in platform_volumes(env).items():
+    volumes = platform_volumes(env)
+    for name in services:
+        volumes.update(service_volumes(env, name))
+    for volume, files in volumes.items():
         compose(sh, env, "create", "--no-recreate", volume_user(volume), project=project)
         write_volume(sh, f"{named}_{volume}", files)
     say("- platform: certificates and configuration written")
@@ -336,5 +321,9 @@ def provision(sh, env, compose, kafka=(), bao=(), project=None, say=print):
 
 def volume_user(volume):
     """The container that mounts a volume; creating it first creates the volume with Compose's labels."""
-    return {"kafka-certs": "kafka", "keycloak-certs": "keycloak", "keycloak-import": "keycloak",
-            "keycloak-db-certs": "keycloak-db", "bao-config": "bao", "connect-config": "connect"}[volume]
+    platform = {"kafka-certs": "kafka", "keycloak-certs": "keycloak", "keycloak-import": "keycloak",
+                "keycloak-db-certs": "keycloak-db", "bao-config": "bao", "connect-config": "connect"}
+    if volume in platform:
+        return platform[volume]
+    # A service's certificates, or its database's.
+    return volume.removesuffix("-certs")

@@ -78,7 +78,8 @@ for module in (deliver, drill.deliver, backup.deliver):
 OBJECTS = CONFIG["objects"]
 # Compose reads the whole file, so the secrets of every service are in the Keychain.
 SECRETS = {name: f"value-of-{index}"
-           for index, name in enumerate(name for config in deliver.SERVICES.values() for name in config["secrets"])}
+           for index, name in enumerate([name for config in deliver.SERVICES.values() for name in config["secrets"]]
+                                        + list(deliver.platform_local.SECRETS))}
 ID = "0b0e2c6e-1111-4222-8333-944445555666"
 KEY = f"projects/{ID}/artifacts/{ID}"
 DIGEST = "a" * 64
@@ -161,6 +162,15 @@ message = refused(lambda: deliver.backup_all(FakeShell(objects_status=4, output=
                                              SECRETS, CONFIG, "manual"),
                   deliver.DeliveryError, "a failed object backup fails the backup")
 expect("missing" in message, message)
+
+
+# A service's files are copied after the dump, read-only and without a network, never over a copy.
+sh = FakeShell()
+deliver.backup_all(sh, SECRETS, CONFIG | {"files": "demo-signatures"}, "manual")
+files = sh.commands[-1]
+expect("kbi-local_demo-signatures:/files:ro" in files and "kbi-local_demo-db-backups:/backups" in files
+       and files[files.index("--network") + 1] == "none" and files[-1] == deliver.COPY_NEW_FILES,
+       "the files are copied into the backups volume")
 
 
 # The drill.
