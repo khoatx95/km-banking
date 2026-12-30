@@ -145,6 +145,10 @@ EKYC_DEAD_LETTERS = ["ekyc." + topic.replace(".", "-", 1) + ".dlt" for topic in 
 RISK_CONSUMED = ["onboarding.decision-requested.v1", "onboarding.status-changed.v1",
                  "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
 RISK_DEAD_LETTERS = ["risk." + topic.replace(".", "-", 1) + ".dlt" for topic in RISK_CONSUMED]
+# The events review consumes (SAD-001 Contracts): the command and status of onboarding.
+REVIEW_CONSUMED = ["onboarding.review-requested.v1", "onboarding.status-changed.v1",
+                   "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
+REVIEW_DEAD_LETTERS = ["review." + topic.replace(".", "-", 1) + ".dlt" for topic in REVIEW_CONSUMED]
 # The events document consumes (SAD-001 Contracts) and its dead letters.
 DOCUMENT_CONSUMED = ["onboarding.signing-requested.v1", "onboarding.terms-void-requested.v1",
                      "integration.e-signature-completed.v1", "onboarding.status-changed.v1",
@@ -383,6 +387,49 @@ SERVICES = {
                        "read_topics": ["risk.audit-recorded.v1"], "groups": ["e2e"]}],
             "checks": [{"name": "the policy was registered",
                         "sql": "select exists (select 1 from policy_version)"}],
+        },
+    },
+    "review": {
+        "image": "REVIEW_IMAGE",
+        "secrets": {name: "password" for name in (
+            "REVIEW_DB_PASSWORD", "REVIEW_DB_RUNTIME_PASSWORD", "REVIEW_DB_RELAY_PASSWORD",
+            "REVIEW_KAFKA_PASSWORD", "REVIEW_CLIENT_SECRET")},
+        "settings": {},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "health": "https://127.0.0.1:18210/actuator/health/readiness",
+        "smoke": ["https://127.0.0.1:18210/actuator/health/liveness"],
+        "database": {"container": "review-db", "name": "review", "owner": "review",
+                     "ownerSecret": "REVIEW_DB_PASSWORD", "runtime": "review_app",
+                     "runtimeSecret": "REVIEW_DB_RUNTIME_PASSWORD", "relay": "review_relay",
+                     "roles": {"review_relay": {"secret": "REVIEW_DB_RELAY_PASSWORD", "replication": True}},
+                     "backups": "review-db-backups", "network": "review-data"},
+        # An onboarding service: a backup never outlives this (PRD-003 FR-025, DEC-019 Q6).
+        "expireAfterDays": 35,
+        "platform": {
+            "kafka": {"user": "review", "secret": "REVIEW_KAFKA_PASSWORD",
+                      "write_prefixes": ["review."],
+                      "read_topics": REVIEW_CONSUMED + REVIEW_DEAD_LETTERS, "groups": ["review"],
+                      "topics": [(name, 3) for name in [
+                          "review.case-decided.v1",
+                          "review.audit-recorded.v1", "review.audit-checkpointed.v1",
+                          "review.heartbeat.review", *REVIEW_DEAD_LETTERS]]},
+            # Its calls to risk, ekyc, screening and document: one token for each of them.
+            "keycloak": {"realm": "kbi", "client": "review", "secret": "REVIEW_CLIENT_SECRET",
+                         "audiences": ["risk", "ekyc", "screening", "document"]},
+            "connector": True,
+        },
+        "test": {
+            "port": "28210",
+            "scheme": "https",
+            # The callers carry the roles that the operations allow.
+            "identity": {"container": "keycloak", "realm": "kbi", "audience": "review",
+                         "clients": {"e2e-reviewer": ["reviewer"], "e2e-operator": ["operator"]},
+                         "fuzzers": ["e2e-reviewer", "e2e-operator"]},
+            # A second identity of the test stack only: it reads what the outbox relay publishes.
+            "kafka": [{"user": "e2e", "secret": "REVIEW_E2E_KAFKA_PASSWORD", "write_prefixes": [],
+                       "read_topics": ["review.audit-recorded.v1"], "groups": ["e2e"]}],
+            "checks": [{"name": "the schema was migrated",
+                        "sql": "select exists (select 1 from flyway_schema_history where success)"}],
         },
     },
     "document": {
@@ -716,11 +763,15 @@ def backup_rules(names):
 
 
 def prometheus_files(backed_up=()):
-    """Prometheus's configuration and the SLO rules Sloth generated from each service's slo.yaml
-    (DEC-013 K38 Q2, Q3), by their path in the configuration volume."""
+    """Prometheus's configuration, the SLO rules Sloth generated from each service's slo.yaml
+    (DEC-013 K38 Q2, Q3) and the alerts a service writes itself (alert-rules.yaml), by their path in the
+    configuration volume."""
     files = {"prometheus.yml": (REPO / "deploy/local/prometheus.yml").read_bytes()}
     for name in SERVICES:
         files[f"rules/{name}.yaml"] = (REPO / "services" / name / "slo-rules.yaml").read_bytes()
+        alerts = REPO / "services" / name / "alert-rules.yaml"
+        if alerts.is_file():
+            files[f"rules/{name}-alerts.yaml"] = alerts.read_bytes()
     if backed_up:
         files["rules/backups.yaml"] = backup_rules(backed_up)
     return files

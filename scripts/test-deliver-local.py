@@ -61,6 +61,7 @@ atexit.register(shutil.rmtree, FIXTURE, True)
 (FIXTURE / "deploy/local/prometheus.yml").write_bytes((REPO / "deploy/local/prometheus.yml").read_bytes())
 (FIXTURE / "services/demo").mkdir(parents=True)
 (FIXTURE / "services/demo/slo-rules.yaml").write_text("groups: []\n")
+(FIXTURE / "services/demo/alert-rules.yaml").write_text("groups: [] # own alerts\n")
 
 
 # Release versions.
@@ -286,8 +287,10 @@ expect(copies and copies[0] < first_deploy, "Prometheus's configuration is copie
 expect(copies and not any("/" in a and Path(a).is_absolute() and Path(a).exists() for a in sh.commands[copies[0]]),
        "nothing from the host is mounted for Prometheus")
 archive = tarfile.open(fileobj=io.BytesIO(base64.b64decode(sh.inputs[copies[0]])))
-expect(sorted(archive.getnames()) == ["prometheus.yml", "rules/demo.yaml"],
-       "Prometheus gets its configuration and every service's SLO rules")
+expect(sorted(archive.getnames()) == ["prometheus.yml", "rules/demo-alerts.yaml", "rules/demo.yaml"],
+       "Prometheus gets its configuration, every service's SLO rules and its own alerts")
+expect(archive.extractfile("rules/demo-alerts.yaml").read() == b"groups: [] # own alerts\n",
+       "a service's own alerts are copied as they are")
 expect(archive.extractfile("rules/demo.yaml").read() == (FIXTURE / "services/demo/slo-rules.yaml").read_bytes(),
        "the rules are the generated slo-rules.yaml")
 expect(any(c[-1] == "prometheus" and "--force-recreate" in c for c in sh.commands[copies[0]:]),

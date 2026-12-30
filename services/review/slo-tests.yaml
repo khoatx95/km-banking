@@ -1,0 +1,116 @@
+rule_files:
+  - slo-rules.yaml
+  - alert-rules.yaml
+evaluation_interval: 1m
+tests:
+  # One request in ten fails: the availability budget burns fast.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="kbi/review",uri="/v1/checks/{checkId}",status="200"}'
+        values: '0+540x300'
+      - series: 'http_server_requests_seconds_count{job="kbi/review",uri="/v1/checks/{checkId}",status="500"}'
+        values: '0+60x300'
+      - series: 'http_server_requests_seconds_bucket{job="kbi/review",uri="/v1/checks/{checkId}",status="200",le="0.5"}'
+        values: '0+600x300'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: ReviewHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              alertname: ReviewHighErrorRate
+              owner: kbi
+              sloth_id: review-requests-availability
+              sloth_service: review
+              sloth_slo: requests-availability
+              category: availability
+              severity: page
+              sloth_severity: page
+            exp_annotations:
+              summary: "review answers too many requests with a server error."
+              title: "(page) review requests-availability SLO error budget burn rate is too fast."
+          - exp_labels:
+              alertname: ReviewHighErrorRate
+              owner: kbi
+              sloth_id: review-requests-availability
+              sloth_service: review
+              sloth_slo: requests-availability
+              category: availability
+              severity: ticket
+              sloth_severity: ticket
+            exp_annotations:
+              summary: "review answers too many requests with a server error."
+              title: "(ticket) review requests-availability SLO error budget burn rate is too fast."
+      - eval_time: 80m
+        alertname: ReviewSlowRequests
+        exp_alerts: []
+  # Every request is slower than 500 ms: the latency budget burns fast.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="kbi/review",uri="/v1/checks/{checkId}",status="200"}'
+        values: '0+600x300'
+      - series: 'http_server_requests_seconds_bucket{job="kbi/review",uri="/v1/checks/{checkId}",status="200",le="0.5"}'
+        values: '0+0x300'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: ReviewHighErrorRate
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: ReviewSlowRequests
+        exp_alerts:
+          - exp_labels:
+              alertname: ReviewSlowRequests
+              owner: kbi
+              sloth_id: review-requests-latency
+              sloth_service: review
+              sloth_slo: requests-latency
+              category: latency
+              severity: page
+              sloth_severity: page
+            exp_annotations:
+              summary: "review answers too many requests slower than 500 ms."
+              title: "(page) review requests-latency SLO error budget burn rate is too fast."
+          - exp_labels:
+              alertname: ReviewSlowRequests
+              owner: kbi
+              sloth_id: review-requests-latency
+              sloth_service: review
+              sloth_slo: requests-latency
+              category: latency
+              severity: ticket
+              sloth_severity: ticket
+            exp_annotations:
+              summary: "review answers too many requests slower than 500 ms."
+              title: "(ticket) review requests-latency SLO error budget burn rate is too fast."
+  # Fast and successful requests stay quiet.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="kbi/review",uri="/v1/checks/{checkId}",status="200"}'
+        values: '0+600x300'
+      - series: 'http_server_requests_seconds_bucket{job="kbi/review",uri="/v1/checks/{checkId}",status="200",le="0.5"}'
+        values: '0+600x300'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: ReviewHighErrorRate
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: ReviewSlowRequests
+        exp_alerts: []
+  # One case is past its 4 working hours from minute 6 on (NFR-009).
+  - interval: 1m
+    input_series:
+      - series: 'kbi_review_cases_late{job="kbi/review"}'
+        values: '0x5 1x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ReviewCaseLate
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: ReviewCaseLate
+        exp_alerts:
+          - exp_labels:
+              alertname: ReviewCaseLate
+              job: kbi/review
+              severity: warning
+              service: review
+            exp_annotations:
+              summary: "A review case is older than 4 working hours."

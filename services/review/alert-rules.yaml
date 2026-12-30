@@ -1,0 +1,14 @@
+# Alerts of review that no service level objective expresses; delivery copies them into Prometheus
+# and slo-tests.yaml tests them.
+groups:
+  - name: review-cases
+    rules:
+      # NFR-009: a case older than 4 working hours raises an alert.
+      - alert: ReviewCaseLate
+        expr: kbi_review_cases_late{job="kbi/review"} > 0
+        for: 5m
+        labels:
+          severity: warning
+          service: review
+        annotations:
+          summary: "A review case is older than 4 working hours."

@@ -1,0 +1,51 @@
+{
+  "buildCommand": [
+    "./mvnw",
+    "--batch-mode",
+    "verify"
+  ],
+  "failsafeReports": [
+    "target/failsafe-reports"
+  ],
+  "capabilities": [
+    "api-contract",
+    "configuration-properties",
+    "connection-pool",
+    "external-http-client",
+    "jwt-authentication",
+    "messaging",
+    "observability",
+    "rbac",
+    "relational-database",
+    "rest-api",
+    "scheduled-job",
+    "security",
+    "transactional-outbox"
+  ],
+  "notApplicable": {
+    "API-005": "Deny by default refuses a method without a rule with 403 before it is dispatched (CONFIG-07)",
+    "AUTHN-007": "The service only validates access tokens: it issues none and holds no refresh token, session or revocation list",
+    "AUTHN-008": "The service only validates access tokens: it issues none and holds no refresh token, session or revocation list",
+    "AUTHZ-003": "Authorization is by request rules on the role of the caller; there is no method security",
+    "DB-011": "No optimistic locking: a step on a case takes a lock on its row (tested: CON-001)",
+    "CON-004": "No optimistic locking: a step on a case takes a lock on its row (tested: CON-001)",
+    "ERR-007": "No requirement asks for a correlation ID in a response; logs carry the W3C trace ID",
+    "MIG-007": "This is the first version; there is no previous one to stay compatible with",
+    "RESOURCE-004": "The service has no worker pool of its own",
+    "TX-007": "No transaction timeout is configured; waits are bounded by the lock and statement timeouts (tested: ERR-006)",
+    "CFG-005": "The service has no @Profile (DEC-013)",
+    "RES-007": "No bulkhead: calls to the four services are bounded by their time limit and circuit breaker (DEC-032)",
+    "RES-009": "No fallback: a case or a value that cannot be read is not guessed; the command is sent again or the reviewer retries (DEC-032)",
+    "ABUSE-02": "No requirement limits concurrent requests; a request that waits times out as a 503 (tested: ERR-006)",
+    "AUDIT-03": "Roles and clients are granted in Keycloak; this service changes no permission",
+    "AUTHN-08": "The service only validates access tokens: it issues none and holds no refresh token, session or revocation list",
+    "AUTHN-11": "The service only validates access tokens: it issues none and holds no refresh token, session or revocation list",
+    "AUTHZ-05": "Authorization is by request rules on the role of the caller; there is no method security",
+    "INPUT-07": "The service runs no operating system command",
+    "INPUT-08": "No input is evaluated as an expression",
+    "INPUT-11": "No destination is taken from input: the addresses of risk, ekyc, screening and document come from configuration, and path parts are typed identifiers",
+    "CFG-006": "The service has no feature flag",
+    "CFG-007": "The service has no feature flag",
+    "DB-010": "No column holds a structured type: the columns are scalar"
+  }
+}

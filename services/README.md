@@ -11,6 +11,7 @@ Each application, with its responsibility:
 | [screening](screening/README.md) | Watchlist, blocklist and duplicate checks of applicants (PRD-001) |
 | [ekyc](ekyc/README.md) | Checks of the captured identity card and face (PRD-001) |
 | [risk](risk/README.md) | The approve, review or reject decision about each application (PRD-001) |
+| [review](review/README.md) | Case review by two people (PRD-001) |
 | [document](document/README.md) | Encrypted files, one-time read grants and signing of the terms (PRD-001) |
 | [integration](integration/README.md) | Every outside system behind an adapter (PRD-002) |
 

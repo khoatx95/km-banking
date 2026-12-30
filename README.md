@@ -2,14 +2,15 @@
 
 Engineering knowledge, verification tooling and applications of KM Banking.
 
-Nine applications exist: [audit](services/audit/README.md), the tamper-evident audit log of
+Ten applications exist: [audit](services/audit/README.md), the tamper-evident audit log of
 customer onboarding; [application](services/application/README.md), the consent and encrypted
 customer data of each onboarding application; [onboarding](services/onboarding/README.md), the
 workflow of each application; [identity](services/identity/README.md), the verified phone
 numbers, device bindings, passkeys and step tokens; [screening](services/screening/README.md), the
 watchlist, blocklist and duplicate checks; [ekyc](services/ekyc/README.md), the checks of the
 captured identity card and face; [risk](services/risk/README.md), the approve, review or reject
-decision; [document](services/document/README.md), the encrypted files, read grants and signed
+decision; [review](services/review/README.md), case review by two people;
+[document](services/document/README.md), the encrypted files, read grants and signed
 terms of each application; and [integration](services/integration/README.md), the adapters to
 every outside system, which talk to [simulated providers](deploy/local/simulator/README.md). They run
 on the local Docker Compose stack with synthetic data. The other services of the approved
