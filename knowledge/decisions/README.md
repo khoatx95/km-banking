@@ -64,6 +64,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-030](DEC-030-ekyc-choices.md) Implementation choices of the eKYC service | PAT-016, PAT-021 | Verdicts and the capture limit, age, the chip file, calls, thresholds, records and what is not built | decided |
 | [DEC-031](DEC-031-risk-choices.md) Implementation choices of the risk service | PAT-016, PAT-021 | The rules and score, missing inputs, replay, the rule file, calls, records and what is not built | decided |
 | [DEC-032](DEC-032-review-choices.md) Implementation choices of the review service | PAT-016, PAT-021 | Who proposes and confirms, reasons, queue order, working time, masking and openings, calls, records and what is not built | decided |
+| [DEC-033](DEC-033-provisioning-choices.md) Implementation choices of the provisioning service | PAT-016, PAT-021 | Evidence of approval and signature, what a try is, lookup before creating, closing, calls, records and what is not built | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

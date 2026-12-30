@@ -1,0 +1,604 @@
+asyncapi: 3.0.0
+info:
+  title: provisioning events
+  version: 1.0.0
+  description: CloudEvents 1.0 in structured JSON mode (DEC-010). provisioning answers the provisioning and closure commands
+    of onboarding, and follows the decisions, signatures, statuses and legal holds it must check or keep. No schema has a
+    field for a name, an identity number or a phone number (PRD-001 NFR-008).
+  contact:
+    name: Repository owner
+  license:
+    name: Proprietary
+  tags:
+  - name: provisioning
+    description: Results and commands.
+servers:
+  local:
+    host: kafka:9092
+    protocol: kafka-secure
+    description: The local stack.
+defaultContentType: application/cloudevents+json
+channels:
+  provisioningAccountCreated:
+    address: provisioning.account-created.v1
+    description: The account of the application exists.
+    messages:
+      provisioningAccountCreated:
+        $ref: '#/components/messages/provisioningAccountCreated'
+  provisioningAttemptsExhausted:
+    address: provisioning.attempts-exhausted.v1
+    description: Five tries to open the account failed.
+    messages:
+      provisioningAttemptsExhausted:
+        $ref: '#/components/messages/provisioningAttemptsExhausted'
+  provisioningAccountClosed:
+    address: provisioning.account-closed.v1
+    description: The records are closed, or there were none.
+    messages:
+      provisioningAccountClosed:
+        $ref: '#/components/messages/provisioningAccountClosed'
+  provisioningAuditRecorded:
+    address: provisioning.audit-recorded.v1
+    description: Audit events of the service.
+    messages:
+      provisioningAuditRecorded:
+        $ref: '#/components/messages/provisioningAuditRecorded'
+  provisioningAuditCheckpointed:
+    address: provisioning.audit-checkpointed.v1
+    description: Its highest committed audit number, each minute.
+    messages:
+      provisioningAuditCheckpointed:
+        $ref: '#/components/messages/provisioningAuditCheckpointed'
+  onboardingProvisioningRequested:
+    address: onboarding.provisioning-requested.v1
+    description: Open the account of the application.
+    messages:
+      onboardingProvisioningRequested:
+        $ref: '#/components/messages/onboardingProvisioningRequested'
+  onboardingClosureRequested:
+    address: onboarding.closure-requested.v1
+    description: Close the account and the customer record.
+    messages:
+      onboardingClosureRequested:
+        $ref: '#/components/messages/onboardingClosureRequested'
+  onboardingStatusChanged:
+    address: onboarding.status-changed.v1
+    description: Status of an application.
+    messages:
+      onboardingStatusChanged:
+        $ref: '#/components/messages/onboardingStatusChanged'
+  riskDecisionMade:
+    address: risk.decision-made.v1
+    description: The decision of the rules.
+    messages:
+      riskDecisionMade:
+        $ref: '#/components/messages/riskDecisionMade'
+  reviewCaseDecided:
+    address: review.case-decided.v1
+    description: The decision of two reviewers.
+    messages:
+      reviewCaseDecided:
+        $ref: '#/components/messages/reviewCaseDecided'
+  documentTermsSigned:
+    address: document.terms-signed.v1
+    description: The customer signed the terms.
+    messages:
+      documentTermsSigned:
+        $ref: '#/components/messages/documentTermsSigned'
+  documentTermsVoided:
+    address: document.terms-voided.v1
+    description: The signed terms are marked as void.
+    messages:
+      documentTermsVoided:
+        $ref: '#/components/messages/documentTermsVoided'
+  auditLegalHoldChanged:
+    address: audit.legal-hold-changed.v1
+    description: A confirmed change of a legal hold.
+    messages:
+      auditLegalHoldChanged:
+        $ref: '#/components/messages/auditLegalHoldChanged'
+operations:
+  sendProvisioningAccountCreated:
+    action: send
+    channel:
+      $ref: '#/channels/provisioningAccountCreated'
+    summary: The account of the application exists.
+    description: The account of the application exists.
+  sendProvisioningAttemptsExhausted:
+    action: send
+    channel:
+      $ref: '#/channels/provisioningAttemptsExhausted'
+    summary: Five tries to open the account failed.
+    description: Five tries to open the account failed.
+  sendProvisioningAccountClosed:
+    action: send
+    channel:
+      $ref: '#/channels/provisioningAccountClosed'
+    summary: The records are closed, or there were none.
+    description: The records are closed, or there were none.
+  sendProvisioningAuditRecorded:
+    action: send
+    channel:
+      $ref: '#/channels/provisioningAuditRecorded'
+    summary: Audit events of the service.
+    description: Audit events of the service.
+  sendProvisioningAuditCheckpointed:
+    action: send
+    channel:
+      $ref: '#/channels/provisioningAuditCheckpointed'
+    summary: Its highest committed audit number, each minute.
+    description: Its highest committed audit number, each minute.
+  receiveOnboardingProvisioningRequested:
+    action: receive
+    channel:
+      $ref: '#/channels/onboardingProvisioningRequested'
+    summary: Open the account of the application.
+    description: Open the account of the application.
+  receiveOnboardingClosureRequested:
+    action: receive
+    channel:
+      $ref: '#/channels/onboardingClosureRequested'
+    summary: Close the account and the customer record.
+    description: Close the account and the customer record.
+  receiveOnboardingStatusChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/onboardingStatusChanged'
+    summary: Status of an application.
+    description: Status of an application.
+  receiveRiskDecisionMade:
+    action: receive
+    channel:
+      $ref: '#/channels/riskDecisionMade'
+    summary: The decision of the rules.
+    description: The decision of the rules.
+  receiveReviewCaseDecided:
+    action: receive
+    channel:
+      $ref: '#/channels/reviewCaseDecided'
+    summary: The decision of two reviewers.
+    description: The decision of two reviewers.
+  receiveDocumentTermsSigned:
+    action: receive
+    channel:
+      $ref: '#/channels/documentTermsSigned'
+    summary: The customer signed the terms.
+    description: The customer signed the terms.
+  receiveDocumentTermsVoided:
+    action: receive
+    channel:
+      $ref: '#/channels/documentTermsVoided'
+    summary: The signed terms are marked as void.
+    description: The signed terms are marked as void.
+  receiveAuditLegalHoldChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/auditLegalHoldChanged'
+    summary: A confirmed change of a legal hold.
+    description: A confirmed change of a legal hold.
+components:
+  messages:
+    provisioningAccountCreated:
+      name: com.kbi.provisioning.account-created.v1
+      summary: The account of the application exists.
+      payload:
+        $ref: '#/components/schemas/AccountCreated'
+    provisioningAttemptsExhausted:
+      name: com.kbi.provisioning.attempts-exhausted.v1
+      summary: Five tries to open the account failed.
+      payload:
+        $ref: '#/components/schemas/AttemptsExhausted'
+    provisioningAccountClosed:
+      name: com.kbi.provisioning.account-closed.v1
+      summary: The records are closed, or there were none.
+      payload:
+        $ref: '#/components/schemas/AccountClosed'
+    provisioningAuditRecorded:
+      name: com.kbi.provisioning.audit-recorded.v1
+      summary: Audit events of the service.
+      payload:
+        $ref: '#/components/schemas/AuditRecorded'
+    provisioningAuditCheckpointed:
+      name: com.kbi.provisioning.audit-checkpointed.v1
+      summary: Its highest committed audit number, each minute.
+      payload:
+        $ref: '#/components/schemas/AuditCheckpointed'
+    onboardingProvisioningRequested:
+      name: com.kbi.onboarding.provisioning-requested.v1
+      summary: Open the account of the application.
+      payload:
+        $ref: '#/components/schemas/ProvisioningRequested'
+    onboardingClosureRequested:
+      name: com.kbi.onboarding.closure-requested.v1
+      summary: Close the account and the customer record.
+      payload:
+        $ref: '#/components/schemas/ClosureRequested'
+    onboardingStatusChanged:
+      name: com.kbi.onboarding.status-changed.v1
+      summary: Status of an application.
+      payload:
+        $ref: '#/components/schemas/StatusChanged'
+    riskDecisionMade:
+      name: com.kbi.risk.decision-made.v1
+      summary: The decision of the rules.
+      payload:
+        $ref: '#/components/schemas/RiskDecisionMade'
+    reviewCaseDecided:
+      name: com.kbi.review.case-decided.v1
+      summary: The decision of two reviewers.
+      payload:
+        $ref: '#/components/schemas/ReviewCaseDecided'
+    documentTermsSigned:
+      name: com.kbi.document.terms-signed.v1
+      summary: The customer signed the terms.
+      payload:
+        $ref: '#/components/schemas/TermsSigned'
+    documentTermsVoided:
+      name: com.kbi.document.terms-voided.v1
+      summary: The signed terms are marked as void.
+      payload:
+        $ref: '#/components/schemas/TermsVoided'
+    auditLegalHoldChanged:
+      name: com.kbi.audit.legal-hold-changed.v1
+      summary: A confirmed change of a legal hold.
+      payload:
+        $ref: '#/components/schemas/LegalHoldChanged'
+  schemas:
+    Envelope:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - datacontenttype
+      - sequence
+      - data
+      properties:
+        specversion:
+          const: '1.0'
+        id:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        source:
+          type: string
+          pattern: ^/[a-z]{1,40}$
+        type:
+          type: string
+          maxLength: 120
+        time:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$
+        datacontenttype:
+          const: application/json
+        applicationid:
+          type: string
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        sequence:
+          type: integer
+          minimum: 1
+        traceparent:
+          type: string
+          pattern: ^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$
+        data:
+          type: object
+    AuditRecorded:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - actor
+            - action
+            - outcome
+            - reasonCodes
+            properties:
+              actor:
+                type: string
+                pattern: ^[A-Za-z0-9._:-]{1,100}$
+              action:
+                type: string
+                pattern: ^[a-z0-9-]{1,60}$
+              outcome:
+                type: string
+                pattern: ^[A-Z0-9_-]{1,40}$
+              reasonCodes:
+                type: array
+                maxItems: 16
+                items:
+                  type: string
+                  pattern: ^[A-Za-z0-9_.-]{1,60}$
+              ruleVersion:
+                type: string
+                pattern: ^[A-Za-z0-9_.:-]{1,60}$
+              reference:
+                type: string
+                pattern: ^[A-Za-z0-9_.:-]{1,100}$
+    AuditCheckpointed:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - highestSequence
+            properties:
+              highestSequence:
+                type: integer
+                minimum: 0
+    StatusChanged:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - status
+            - decisionMade
+            properties:
+              status:
+                type: string
+                pattern: ^[A-Z_]{1,40}$
+              decisionMade:
+                type: boolean
+              reasonCode:
+                type: string
+                pattern: ^[A-Z_]{1,40}$
+    LegalHoldChanged:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - requestId
+            - change
+            - changedAt
+            properties:
+              requestId:
+                type: string
+                format: uuid
+              change:
+                enum:
+                - PLACE
+                - LIFT
+              changedAt:
+                type: string
+                format: date-time
+    ProvisioningRequested:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - commandId
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              decisionId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              termsDigest:
+                type: string
+                pattern: ^[0-9a-f]{64}$
+              screeningCheckId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              screenedAt:
+                type: string
+                format: date-time
+    ClosureRequested:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - commandId
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+    RiskDecisionMade:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            required:
+            - commandId
+            - outcome
+            - decisionId
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              outcome:
+                enum:
+                - APPROVE
+                - REVIEW
+                - REJECT
+              decisionId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              reasonCodes:
+                type: array
+                maxItems: 16
+                items:
+                  type: string
+                  pattern: ^[A-Za-z0-9_.-]{1,60}$
+    ReviewCaseDecided:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            required:
+            - commandId
+            - outcome
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              outcome:
+                enum:
+                - APPROVE
+                - REJECT
+                - MORE_INFORMATION
+              reasonCodes:
+                type: array
+                maxItems: 16
+                items:
+                  type: string
+                  pattern: ^[A-Za-z0-9_.-]{1,60}$
+    TermsSigned:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            required:
+            - commandId
+            - termsDigest
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              termsDigest:
+                type: string
+                pattern: ^[0-9a-f]{64}$
+              reasonCodes:
+                type: array
+                maxItems: 16
+                items:
+                  type: string
+                  pattern: ^[A-Za-z0-9_.-]{1,60}$
+    TermsVoided:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            required:
+            - commandId
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              reasonCodes:
+                type: array
+                maxItems: 16
+                items:
+                  type: string
+                  pattern: ^[A-Za-z0-9_.-]{1,60}$
+    AccountCreated:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            required:
+            - commandId
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              reasonCodes:
+                type: array
+                maxItems: 16
+                items:
+                  type: string
+                  pattern: ^[A-Za-z0-9_.-]{1,60}$
+    AttemptsExhausted:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            required:
+            - commandId
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              reasonCodes:
+                type: array
+                maxItems: 16
+                items:
+                  type: string
+                  pattern: ^[A-Za-z0-9_.-]{1,60}$
+    AccountClosed:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            required:
+            - closedOn
+            properties:
+              closedOn:
+                type: string
+                format: date
+                pattern: ^\d{4}-\d{2}-\d{2}$
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$

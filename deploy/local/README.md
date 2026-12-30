@@ -75,6 +75,7 @@ written to a file or put on a command line.
 | ekyc | `https://127.0.0.1:18208` | Checks of the captured identity card and face ([runbook](../../services/ekyc/RUNBOOK.md)), database `ekyc-db`; the throwaway test stack publishes it on `28208` |
 | risk | `https://127.0.0.1:18209` | The risk decision about each application ([runbook](../../services/risk/RUNBOOK.md)), database `risk-db`; the throwaway test stack publishes it on `28209` |
 | review | `https://127.0.0.1:18210` | Case review by two people ([runbook](../../services/review/RUNBOOK.md)), database `review-db`; the throwaway test stack publishes it on `28210` |
+| provisioning | `https://127.0.0.1:18211` | Opening and closing of accounts ([runbook](../../services/provisioning/RUNBOOK.md)), database `provisioning-db`; the throwaway test stack publishes it on `28211` |
 | document | `https://127.0.0.1:18207` | Files of applications, read grants and signing of the terms ([runbook](../../services/document/RUNBOOK.md)), database `document-db` and object store `document-objects` (reached by document alone, TLS); the throwaway test stack publishes it on `28207` |
 | simulator | none | [Simulated providers](simulator/README.md) of integration and, in the test stack of onboarding alone, the stand-in for `identity`, reached as `simulator:8443` on the `services` network; Compose profile `simulators`, which the scripts switch on |
 | Mailpit | `http://127.0.0.1:18025` | The SMTP server of the stack (`mailpit:1025`): keeps the newest 500 mails in memory, nothing leaves the machine. The throwaway test stack publishes it on `127.0.0.1:28025` |
@@ -118,7 +119,7 @@ outside the stack trusts the local authority, whose certificate is in the Keycha
   last delivery, or at most 24 hours ago with scheduled backups
   (`python3 scripts/backup.py <name> --schedule`).
 - **Expiry** (PRD-003 FR-025, [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q6):
-  an onboarding service (`expireAfterDays` in `SERVICES`, now `audit`, `application`, `onboarding`, `identity`, `screening`, `ekyc`, `risk`, `review`, `document` and `integration`) keeps every backup until it is
+  an onboarding service (`expireAfterDays` in `SERVICES`, now `audit`, `application`, `onboarding`, `identity`, `screening`, `ekyc`, `risk`, `review`, `provisioning`, `document` and `integration`) keeps every backup until it is
   35 days old, and of its delivery backups at most the last 5. Delivery and every run of
   `scripts/backup.py` remove what is due, so it happens while the machine is on and Docker runs.
   Delivery schedules these services' daily backup. Each run of `scripts/backup.py` sends the time of

@@ -149,6 +149,12 @@ RISK_DEAD_LETTERS = ["risk." + topic.replace(".", "-", 1) + ".dlt" for topic in 
 REVIEW_CONSUMED = ["onboarding.review-requested.v1", "onboarding.status-changed.v1",
                    "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
 REVIEW_DEAD_LETTERS = ["review." + topic.replace(".", "-", 1) + ".dlt" for topic in REVIEW_CONSUMED]
+# The events provisioning consumes (SAD-001 Contracts, DEC-033): the commands and status of
+# onboarding, and what risk, review and document publish about an application.
+PROVISIONING_CONSUMED = ["onboarding.provisioning-requested.v1", "onboarding.closure-requested.v1",
+                         "onboarding.status-changed.v1", "risk.decision-made.v1", "review.case-decided.v1",
+                         "document.terms-signed.v1", "document.terms-voided.v1", "audit.legal-hold-changed.v1"]
+PROVISIONING_DEAD_LETTERS = ["provisioning." + topic.replace(".", "-", 1) + ".dlt" for topic in PROVISIONING_CONSUMED]
 # The events document consumes (SAD-001 Contracts) and its dead letters.
 DOCUMENT_CONSUMED = ["onboarding.signing-requested.v1", "onboarding.terms-void-requested.v1",
                      "integration.e-signature-completed.v1", "onboarding.status-changed.v1",
@@ -428,6 +434,50 @@ SERVICES = {
             # A second identity of the test stack only: it reads what the outbox relay publishes.
             "kafka": [{"user": "e2e", "secret": "REVIEW_E2E_KAFKA_PASSWORD", "write_prefixes": [],
                        "read_topics": ["review.audit-recorded.v1"], "groups": ["e2e"]}],
+            "checks": [{"name": "the schema was migrated",
+                        "sql": "select exists (select 1 from flyway_schema_history where success)"}],
+        },
+    },
+    "provisioning": {
+        "image": "PROVISIONING_IMAGE",
+        "secrets": {name: "password" for name in (
+            "PROVISIONING_DB_PASSWORD", "PROVISIONING_DB_RUNTIME_PASSWORD", "PROVISIONING_DB_RELAY_PASSWORD",
+            "PROVISIONING_KAFKA_PASSWORD", "PROVISIONING_CLIENT_SECRET")},
+        "settings": {},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "health": "https://127.0.0.1:18211/actuator/health/readiness",
+        "smoke": ["https://127.0.0.1:18211/actuator/health/liveness"],
+        "database": {"container": "provisioning-db", "name": "provisioning", "owner": "provisioning",
+                     "ownerSecret": "PROVISIONING_DB_PASSWORD", "runtime": "provisioning_app",
+                     "runtimeSecret": "PROVISIONING_DB_RUNTIME_PASSWORD", "relay": "provisioning_relay",
+                     "roles": {"provisioning_relay": {"secret": "PROVISIONING_DB_RELAY_PASSWORD", "replication": True}},
+                     "backups": "provisioning-db-backups", "network": "provisioning-data"},
+        # An onboarding service: a backup never outlives this (PRD-003 FR-025, DEC-019 Q6).
+        "expireAfterDays": 35,
+        "platform": {
+            "kafka": {"user": "provisioning", "secret": "PROVISIONING_KAFKA_PASSWORD",
+                      "write_prefixes": ["provisioning."],
+                      "read_topics": PROVISIONING_CONSUMED + PROVISIONING_DEAD_LETTERS, "groups": ["provisioning"],
+                      "topics": [(name, 3) for name in [
+                          "provisioning.account-created.v1", "provisioning.attempts-exhausted.v1",
+                          "provisioning.account-closed.v1",
+                          "provisioning.audit-recorded.v1", "provisioning.audit-checkpointed.v1",
+                          "provisioning.heartbeat.provisioning", *PROVISIONING_DEAD_LETTERS]]},
+            # Its calls to application and integration: one token for each of them.
+            "keycloak": {"realm": "kbi", "client": "provisioning", "secret": "PROVISIONING_CLIENT_SECRET",
+                         "audiences": ["application", "integration"]},
+            "connector": True,
+        },
+        "test": {
+            "port": "28211",
+            "scheme": "https",
+            # The callers carry the roles that the operations allow.
+            "identity": {"container": "keycloak", "realm": "kbi", "audience": "provisioning",
+                         "clients": {"e2e-compliance": ["compliance"], "e2e-operator": ["operator"]},
+                         "fuzzers": ["e2e-operator"]},
+            # A second identity of the test stack only: it reads what the outbox relay publishes.
+            "kafka": [{"user": "e2e", "secret": "PROVISIONING_E2E_KAFKA_PASSWORD", "write_prefixes": [],
+                       "read_topics": ["provisioning.audit-recorded.v1"], "groups": ["e2e"]}],
             "checks": [{"name": "the schema was migrated",
                         "sql": "select exists (select 1 from flyway_schema_history where success)"}],
         },
