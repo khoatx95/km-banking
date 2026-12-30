@@ -2,10 +2,13 @@
 id: SAD-004
 title: Onboarding Channels Architecture
 prd: PRD-004
-status: in-review
+status: approved
 owner: Repository owner
 reviewers:
   - Repository owner (security review)
+approvers:
+  - Repository owner
+approved_at: 2026-12-30
 security_impact: true
 data_classification: restricted
 related_decisions:
