@@ -66,6 +66,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-032](DEC-032-review-choices.md) Implementation choices of the review service | PAT-016, PAT-021 | Who proposes and confirms, reasons, queue order, working time, masking and openings, calls, records and what is not built | decided |
 | [DEC-033](DEC-033-provisioning-choices.md) Implementation choices of the provisioning service | PAT-016, PAT-021 | Evidence of approval and signature, what a try is, lookup before creating, closing, calls, records and what is not built | decided |
 | [DEC-034](DEC-034-notification-choices.md) Implementation choices of the notification service | PAT-016, PAT-021 | Which statuses send which message, fixed texts, tries, claiming, push target and receipt, contacts and what is not built | decided |
+| [DEC-035](DEC-035-backup-encryption.md) Encryption of database backups | none | GnuPG with AES-256, one key for each database, decrypt before restore, and what stays unmet | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

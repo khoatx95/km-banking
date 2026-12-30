@@ -43,7 +43,7 @@ DEPLOYED = dict(deliver.SERVICES)
 # A fixture service: no real service needs to exist for the delivery steps to be tested.
 DEMO = {
     "image": "DEMO_IMAGE",
-    "secrets": {"DEMO_DB_PASSWORD": "password", "DEMO_DB_RUNTIME_PASSWORD": "password",
+    "secrets": {"DEMO_DB_PASSWORD": "password", "DEMO_DB_RUNTIME_PASSWORD": "password", "DEMO_BACKUP_KEY": "password",
                 "DEMO_SIGNING_KEY": "rsa", "DEMO_TOKEN_KEY": "ec", "DEMO_DATA_KEY": "aes256"},
     "optional": ["DEMO_RETIRED_KEYS"],
     "settings": {"DEMO_ADMIN_USERNAME": "operator"},
@@ -53,7 +53,7 @@ DEMO = {
     "smoke": ["http://127.0.0.1:18080/actuator/health/readiness"],
     "database": {"container": "demo-db", "name": "demo", "owner": "demo", "ownerSecret": "DEMO_DB_PASSWORD",
                  "runtime": "demo_app", "runtimeSecret": "DEMO_DB_RUNTIME_PASSWORD", "backups": "demo-db-backups",
-                 "network": "demo-data"},
+                 "network": "demo-data", "backupKeySecret": "DEMO_BACKUP_KEY"},
 }
 FIXTURE = Path(tempfile.mkdtemp(prefix="kbi delivery "))
 atexit.register(shutil.rmtree, FIXTURE, True)
@@ -222,7 +222,7 @@ expect(tags and "-a" in tags[0] and "### Features" in tags[0][tags[0].index("-m"
        "the release is tagged after a successful deployment, with notes in an annotated tag")
 expect(sh.saved and sh.saved["current"] == DIGEST and sh.saved["previous"] is None, f"state recorded: {sh.saved}")
 secrets = [v for k, v in sh.keychain.items() if k not in ("COSIGN_PUBLIC_KEY",)]
-expect(len(sh.keychain) == 8 and all(v for v in secrets), f"secrets and signing key in the Keychain: {list(sh.keychain)}")
+expect(len(sh.keychain) == 9 and all(v for v in secrets), f"secrets and signing key in the Keychain: {list(sh.keychain)}")
 # A public key is derived over stdin from the private key in the Keychain.
 compose_envs = [env for c, env in zip(sh.commands, sh.envs) if c[:2] == ["docker", "compose"] and "up" in c]
 expect(compose_envs and all(env.get("DEMO_VERIFYING_KEY") for env in compose_envs),
@@ -253,12 +253,13 @@ expect(sh.commands[backups[0]][sh.commands[backups[0]].index("--network") + 1] =
 expect(not any("pg_restore" in str(c) for c in sh.commands), "a successful delivery restores nothing")
 # The restore drill (STD-DB-09, STD-REL-09) restores the backup just taken, before the deployment.
 drills = [i for i, c in enumerate(sh.commands) if "restore-drill.py" in " ".join(map(str, c))]
-saved_backup = sh.commands[backups[0]][-1].split("/backups/", 1)[1].split()[0]
+saved_backup = re.search(r"\S+\.dump\.gpg", sh.commands[backups[0]][-1]).group(0)
+expect(sh.envs[backups[0]].get("BACKUP_KEY") == sh.keychain["DEMO_BACKUP_KEY"], "the dump is encrypted with its key")
 expect(drills and backups[0] < drills[0] < first_deploy and sh.commands[drills[0]][-3:] == ["demo", "--backup", saved_backup],
        f"the drill restores the backup just taken, before the deployment: {sh.commands[drills[0]] if drills else None}")
-expect(sh.envs[drills[0]] == {"DEMO_DB_PASSWORD": sh.keychain["DEMO_DB_PASSWORD"],
-                              "DEMO_DB_RUNTIME_PASSWORD": sh.keychain["DEMO_DB_RUNTIME_PASSWORD"]},
-       "the drill gets the database passwords, and only them, from the environment")
+expect(sh.envs[drills[0]] == {name: sh.keychain[name]
+                              for name in ("DEMO_DB_PASSWORD", "DEMO_DB_RUNTIME_PASSWORD", "DEMO_BACKUP_KEY")},
+       "the drill gets the database passwords and the backup key, and only them, from the environment")
 expect("Restore drill of demo: passed" in text, "the drill's result is reported")
 jaeger = [i for i, c in enumerate(sh.commands) if c[:2] == ["docker", "compose"] and c[-1] == "jaeger" and "up" in c]
 expect(jaeger and jaeger[0] < first_deploy, "the trace store runs before the service that sends to it")
@@ -393,7 +394,7 @@ failed = FakeShell(state={"current": OLD}, healthy=False)
 result, text = run_delivery(failed)
 expect(isinstance(result, deliver.DeliveryError) and not any("pg_restore" in str(c) for c in failed.commands),
        f"no restore on rollback\n{text}")
-expect("keeping the data" in text and "before-0.1.0.dump stays available" in text, "the backup is named for a manual restore")
+expect("keeping the data" in text and "before-0.1.0.dump.gpg stays available" in text, "the backup is named for a manual restore")
 
 # Without a previous version, a failed deployment stops the service.
 failing = FakeShell(healthy=False)

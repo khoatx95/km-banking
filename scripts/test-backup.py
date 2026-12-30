@@ -61,14 +61,14 @@ def refused(action, error, message):
 # A fixture service: no real service needs to exist for backup and restore to be tested.
 CONFIG = {
     "image": "DEMO_IMAGE",
-    "secrets": {"DEMO_DB_PASSWORD": "password", "DEMO_DB_RUNTIME_PASSWORD": "password",
+    "secrets": {"DEMO_DB_PASSWORD": "password", "DEMO_DB_RUNTIME_PASSWORD": "password", "DEMO_BACKUP_KEY": "password",
                 "DEMO_STORE_ACCESS_KEY": "password", "DEMO_STORE_SECRET_KEY": "password"},
     "settings": {},
     "health": "http://127.0.0.1:18080/actuator/health",
     "smoke": ["http://127.0.0.1:18080/actuator/health/readiness"],
     "database": {"container": "demo-db", "name": "demo", "owner": "demo", "ownerSecret": "DEMO_DB_PASSWORD",
                  "runtime": "demo_app", "runtimeSecret": "DEMO_DB_RUNTIME_PASSWORD", "backups": "demo-db-backups",
-                 "network": "demo-data"},
+                 "network": "demo-data", "backupKeySecret": "DEMO_BACKUP_KEY"},
     "objects": {"container": "demo-store", "port": "8333", "bucket": "demo-artifacts",
                 "image": "chrislusf/seaweedfs:4.59@sha256:"
                          "99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef",
@@ -89,7 +89,7 @@ SECRETS = {name: f"value-of-{index}"
 ID = "0b0e2c6e-1111-4222-8333-944445555666"
 KEY = f"projects/{ID}/artifacts/{ID}"
 DIGEST = "a" * 64
-DUMP = "20261222T120000Z-manual.dump"
+DUMP = "20261222T120000Z-manual.dump.gpg"
 
 
 class FakeShell:
@@ -156,12 +156,16 @@ for unsafe in (f"{KEY}; rm -rf / {DIGEST}", f"{KEY} {DIGEST[:-1]}", "projects/..
 # Backup: the dump first, then the objects the database names.
 sh = FakeShell()
 saved = deliver.backup_all(sh, SECRETS, CONFIG, "manual")
-expect(saved.endswith("-manual.dump") and "pg_dump" in sh.commands[0][-1], "the database is dumped first")
+expect(saved.endswith("-manual.dump.gpg") and "pg_dump" in sh.commands[0][-1], "the database is dumped first")
+expect("| gpg " in sh.commands[0][-1] and "--cipher-algo AES256" in sh.commands[0][-1]
+       and sh.envs[0].get("BACKUP_KEY") == SECRETS["DEMO_BACKUP_KEY"], "the dump is encrypted with the service's key")
+expect(storage.manifest_name("20261222T120000Z-manual.dump") == storage.manifest_name(DUMP),
+       "a dump from before encryption has the same manifest name")
 copy = sh.commands[-1]
 expect(OBJECTS["image"] in copy and sh.inputs[-1] == f"{KEY} {DIGEST}\n", "the listed objects are copied")
 expect("kbi-local_demo-objects" in copy and "kbi-local_demo-store-backups:/backups" in copy,
        "on the store's network into its backups volume")
-expect(saved.removesuffix(".dump") in copy[-1], "the manifest belongs to the dump")
+expect(saved.removesuffix(".dump.gpg") in copy[-1], "the manifest belongs to the dump")
 expect(secret_free(sh), "no secret on a command line")
 
 sh = FakeShell(present="f")
@@ -231,7 +235,7 @@ with patch.dict("os.environ", {}, clear=False), patch.object(deliver, "ensure_se
            "a young backup is left alone")
     for modified in (old, ""):
         saved = backup.back_up("demo", 23, sh=FakeShell(modified=modified), say=lambda _: None, now=lambda: now)
-        expect(saved and saved.endswith("-scheduled.dump"), f"an old or missing backup is renewed: {saved}")
+        expect(saved and saved.endswith("-scheduled.dump.gpg"), f"an old or missing backup is renewed: {saved}")
     with patch.object(FakeShell, "keychain_get", lambda self, name: None):
         refused(lambda: backup.back_up("demo", sh=FakeShell()), backup.BackupError,
                 "a missing secret is reported, not created")
@@ -268,6 +272,9 @@ try:
         aged(dumps / f"d{day}-before-0.{9 - day}.0.dump", day)
     for day in (2, 20, 34, 35, 60):
         aged(dumps / f"d{day}-scheduled.dump", day)
+    for day in (3, 36):
+        aged(dumps / f"e{day}-scheduled.dump.gpg", day)
+    aged(dumps / "e36-manual.part", 36)
     aged(dumps / "d40-before-0.0.1.dump", 40)
     aged(dumps / "files/2026-01-01.json", 90)
     shared, old, fresh = "a" * 64, "b" * 64, "c" * 64
@@ -284,12 +291,14 @@ try:
     expect(kept == sorted([f"d{day}-before-0.{9 - day}.0.dump" for day in range(1, 6)]
                           + [f"d{day}-scheduled.dump" for day in (2, 20, 34)]),
            f"5 delivery dumps and the daily ones younger than 35 days stay: {kept}")
+    expect(sorted(path.name for path in dumps.glob("*.dump.gpg")) == ["e3-scheduled.dump.gpg"]
+           and not (dumps / "e36-manual.part").exists(), "encrypted dumps and left-over parts leave by age too")
     expect((dumps / "files/2026-01-01.json").exists(), "signature copies are not erasable data and stay")
     expect(sorted(path.name for path in (store / "objects").iterdir()) == [shared, fresh],
            "an object leaves with the last manifest that names it")
     expect(not (store / "old.manifest").exists() and (store / "young.manifest").exists(), "manifests leave by age")
     # A volume with nothing in it, and a store without a manifest left.
-    for path in [*dumps.glob("*.dump"), *store.glob("*.manifest*")]:
+    for path in [*dumps.glob("*.dump"), *dumps.glob("*.dump.gpg"), *store.glob("*.manifest*")]:
         path.unlink()
     result = subprocess.run(["sh", "-c", expiry], capture_output=True, text=True)
     expect(result.returncode == 0 and not list((store / "objects").iterdir()), f"empty volumes: {result.stderr}")

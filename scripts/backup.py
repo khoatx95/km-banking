@@ -6,7 +6,7 @@ Usage: python3 scripts/backup.py <service> [--if-older-than HOURS]
        python3 scripts/backup.py <service> --restore-objects <file>.manifest
        python3 scripts/backup.py <service> --schedule | --unschedule
 
-A backup is a pg_dump of the database and, for a service with object storage, a copy of every object
+A backup is a pg_dump of the database, encrypted with the service's backup key, and, for a service with object storage, a copy of every object
 the database names, both in volumes of the deployment. The database and the object store must be
 running. With --if-older-than, no backup is made while the newest dump is younger.
 
@@ -67,7 +67,7 @@ def newest_taken(sh, database):
     """When the newest dump of the backups volume was written, in Unix seconds, or None without one."""
     command = ["docker", "run", "--rm", "--network", "none", "-v",
                f"{deliver.PROJECT}_{database['backups']}:/backups:ro", deliver.DATABASE_IMAGE, "sh", "-c",
-               "ls -1t /backups/*.dump 2>/dev/null | head -n 1 | xargs -r stat -c %Y"]
+               "ls -1t /backups/*.dump /backups/*.dump.gpg 2>/dev/null | head -n 1 | xargs -r stat -c %Y"]
     modified = sh.run(command).stdout.strip()
     return int(modified) if modified else None
 

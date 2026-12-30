@@ -731,10 +731,24 @@ PROJECT = "kbi-local"  # the Compose project name in deploy/local/compose.yaml
 # step with deploy/local/compose.yaml.
 PROMETHEUS_IMAGE = "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
 DATABASE_IMAGE = "postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
+# The Debian image of the same major release, for dumps and restores: it holds GnuPG and bash, which
+# the Alpine image of the databases lacks.
+BACKUP_IMAGE = "postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57"
+# AES-256 with the service's own key, which reaches gpg on a descriptor and never a command line
+# (PRD-003 FR-025 and NFR-006, DEC-035).
+GPG = "gpg --batch --quiet --no-symkey-cache --passphrase-fd 3"
+# Both kinds of dump a backups volume can hold: encrypted ones, and those from before encryption.
+DUMPS = "*.dump *.dump.gpg"
 BACKUPS_KEPT = 5
 # A service whose backups expire raises an alert when it had no successful backup for this long.
 BACKUP_ALERT_HOURS = 26
 COMMAND_TIMEOUT = 1800  # seconds; a Docker that stopped answering must not hang a run for hours
+
+for _name, _config in SERVICES.items():
+    if "database" in _config:
+        _config["database"]["backupKeySecret"] = f"{_name.upper()}_BACKUP_KEY"
+        _config["secrets"][_config["database"]["backupKeySecret"]] = "password"
+
 
 
 class DeliveryError(Exception):
@@ -976,21 +990,40 @@ alter role {name} with login nosuperuser nocreatedb nocreaterole noinherit {repl
 """)
 
 
-def backup_command(database, sql_tool, arguments):
-    """A one-off container on the database's network with the backups volume; PGPASSWORD comes from
-    the environment of this process, never from a command line."""
+def backup_command(database, script):
+    """A one-off container on the database's network with the backups volume; PGPASSWORD and
+    BACKUP_KEY come from the environment of this process, never from a command line."""
     return ["docker", "run", "--rm", "--network", f"{PROJECT}_{database['network']}", "-e", "PGPASSWORD",
-            "-v", f"{PROJECT}_{database['backups']}:/backups", DATABASE_IMAGE, "sh", "-c",
-            f"{sql_tool} -h {database['container']} -U {database['owner']} -d {database['name']} {arguments}"]
+            "-e", "BACKUP_KEY", "-v", f"{PROJECT}_{database['backups']}:/backups", BACKUP_IMAGE, "bash", "-c",
+            script]
+
+
+def decrypt_lines():
+    """Shell lines that set $restorable to the plain form of the dump $backup, in /tmp, which the
+    caller mounts in memory. A dump from before encryption is restored as it is."""
+    return ('case "$backup" in\n'
+            f'*.gpg) restorable=/tmp/restorable.dump; {GPG} --decrypt -o "$restorable" "$backup" 3<<KEY\n'
+            '$BACKUP_KEY\n'
+            'KEY\n'
+            ';;\n'
+            '*) restorable="$backup" ;;\n'
+            'esac\n')
 
 
 def backup(sh, env, database, label, keep=BACKUPS_KEPT):
-    """pg_dump in custom format; with `keep`, only that many dumps stay (DEC-013 K26 Q2). Without it
+    """pg_dump in custom format, encrypted while it is written, so that no plain dump reaches the
+    volume; with `keep`, only that many dumps stay (DEC-013 K26 Q2). Without it
     the dumps of a service leave by age instead (expire)."""
-    name = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{label}.dump"
-    prune = f"&& ls -1t /backups/*.dump | tail -n +{keep + 1} | xargs -r rm --" if keep else ""
-    sh.run(backup_command(database, "pg_dump", f"-Fc -f /backups/{name} {prune}"),
-           env={"PGPASSWORD": env[database["ownerSecret"]]})
+    name = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{label}.dump.gpg"
+    dump = f"pg_dump -h {database['container']} -U {database['owner']} -d {database['name']} -Fc"
+    script = (f"set -o pipefail; cd /backups; {{ {dump} | {GPG} --symmetric --cipher-algo AES256 "
+              f'-o {name}.part 3<<<"$BACKUP_KEY" && mv {name}.part {name}; }} '
+              f"|| {{ rm -f {name}.part; exit 1; }}")
+    if keep:
+        # ls fails for the pattern that matches nothing, which must not fail the backup.
+        script += f"; set +o pipefail; ls -1t -- {DUMPS} 2>/dev/null | tail -n +{keep + 1} | xargs -r rm --"
+    sh.run(backup_command(database, script), env={"PGPASSWORD": env[database["ownerSecret"]],
+                                                  "BACKUP_KEY": env[database["backupKeySecret"]]})
     return name
 
 
@@ -1002,8 +1035,9 @@ def expiry_script(days):
     hold hashes only, and verification needs every day."""
     minutes = days * 24 * 60 - 60
     return ("set -e; cd /backups; "
-            f"ls -1t -- *.dump 2>/dev/null | grep -e '-before-' | tail -n +{BACKUPS_KEPT + 1} | xargs -r rm --; "
-            f"find . -maxdepth 1 -name '*.dump' -mmin +{minutes} -delete; "
+            f"ls -1t -- {DUMPS} 2>/dev/null | grep -e '-before-' | tail -n +{BACKUPS_KEPT + 1} | xargs -r rm --; "
+            f"find . -maxdepth 1 \\( -name '*.dump' -o -name '*.dump.gpg' -o -name '*.part' \\) "
+            f"-mmin +{minutes} -delete; "
             "if [ -d /objects ]; then cd /objects; "
             f"find . -maxdepth 1 -name '*.manifest*' -mmin +{minutes} -delete; "
             'for file in objects/*; do [ -f "$file" ] || continue; '
@@ -1249,7 +1283,8 @@ def deliver(service, sh=None, say=print):
             say("- restore drill of the backup")
             # The backup must restore before the new release migrates the data (STD-DB-09, STD-REL-09);
             # the passwords reach the drill as environment variables.
-            secrets = {name: env[name] for name in (database["ownerSecret"], database["runtimeSecret"])}
+            secrets = {name: env[name] for name in (database["ownerSecret"], database["runtimeSecret"],
+                                                    database["backupKeySecret"])}
             command = [sys.executable, str(REPO / "scripts/restore-drill.py"), service, "--backup", saved]
             if config.get("restoreCheck"):
                 # The new release checks the restored copy; the one deployed may not know how.

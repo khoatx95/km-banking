@@ -41,9 +41,10 @@ def expect(condition, message):
 
 
 DEMO = {"container": "demo-db", "name": "demo", "owner": "demo", "ownerSecret": "DEMO_DB_PASSWORD",
-        "runtime": "demo_app", "runtimeSecret": "DEMO_DB_RUNTIME_PASSWORD", "backups": "demo-db-backups",
+        "runtime": "demo_app", "runtimeSecret": "DEMO_DB_RUNTIME_PASSWORD", "backups": "demo-db-backups", "backupKeySecret": "DEMO_BACKUP_KEY",
         "network": "demo-data"}
-SECRETS = {"DEMO_DB_PASSWORD": "owner-secret-1", "DEMO_DB_RUNTIME_PASSWORD": "runtime-secret-2"}
+SECRETS = {"DEMO_DB_PASSWORD": "owner-secret-1", "DEMO_DB_RUNTIME_PASSWORD": "runtime-secret-2",
+           "DEMO_BACKUP_KEY": "backup-secret-3"}
 TAKEN = datetime(2026, 12, 17, 12, 0, tzinfo=timezone.utc)
 NOW = datetime(2026, 12, 17, 13, 0, tzinfo=timezone.utc)
 FLYWAY = {"1": "1:111", "2": "2:222"}
@@ -105,13 +106,14 @@ try:
     expect(outcome["result"] == "passed" and outcome["problems"] == [] and outcome["attempts"] == 1,
            f"a matching drill passes: {outcome}")
     command = sh.commands[0]
-    expect(command[:3] == ["docker", "run", "--rm"] and drill.deliver.DATABASE_IMAGE in command,
+    expect(command[:3] == ["docker", "run", "--rm"] and drill.deliver.BACKUP_IMAGE in command,
            "a one-off container of the database image")
     expect(command[command.index("--network") + 1] == "kbi-local_demo-data", "on the database's own network")
     expect("kbi-local_demo-db-backups:/backups:ro" in command, "the backups volume is mounted read-only")
     expect(not any(secret in argument for argument in command for secret in SECRETS.values()),
            "no password appears on the command line")
-    expect(sh.envs[0] == {"PGPASSWORD": SECRETS["DEMO_DB_PASSWORD"], "RUNTIME_PASSWORD": SECRETS["DEMO_DB_RUNTIME_PASSWORD"]},
+    expect(sh.envs[0] == {"PGPASSWORD": SECRETS["DEMO_DB_PASSWORD"], "RUNTIME_PASSWORD": SECRETS["DEMO_DB_RUNTIME_PASSWORD"],
+                           "BACKUP_KEY": SECRETS["DEMO_BACKUP_KEY"]},
            "the passwords reach the container as environment variables")
     expect(["-e", "PGPASSWORD"] == command[command.index("PGPASSWORD") - 1:command.index("PGPASSWORD") + 1],
            "PGPASSWORD is passed by name")

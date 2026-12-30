@@ -53,7 +53,7 @@ import object_storage  # noqa: E402
 REPORTS = REPO / "build/reports/restore-drill"
 ATTEMPTS = 3
 IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
-BACKUP_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.dump$")
+BACKUP_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.dump(\.gpg)?$")
 SCRATCH = ("_restore_drill", "_restore_check")
 CHAIN = "_restore_chain"
 CHECK_PREFIX = "restore-check|"
@@ -118,7 +118,8 @@ def script(database, backup, objects=None):
     if backup is not None and not BACKUP_NAME.match(backup):
         raise DrillError(f"unexpected backup name: {backup!r}")
     name, runtime = database["name"], database["runtime"]
-    chosen = f"/backups/{backup}" if backup else "$(ls -1t /backups/*.dump 2>/dev/null | head -n 1)"
+    newest = "$(ls -1t /backups/*.dump /backups/*.dump.gpg 2>/dev/null | head -n 1)"
+    chosen = f"/backups/{backup}" if backup else newest
     sql = fingerprint_sql(runtime).replace("'", "'\\''")
     return f"""set -eu
 H="-h {database['container']} -U {database['owner']}"
@@ -128,7 +129,7 @@ now() {{ cut -d' ' -f1 /proc/uptime; }}
 since() {{ awk -v a="$1" -v b="$(now)" 'BEGIN {{ printf "%.2f", b - a }}'; }}
 cleanup() {{
   for db in "$drill" "$copy"; do psql -X $H -d "$live" -qtAc "drop database if exists $db" >/dev/null 2>&1 || true; done
-  rm -f /tmp/live.dump
+  rm -f /tmp/live.dump /tmp/restorable.dump
 }}
 trap cleanup EXIT
 fingerprint() {{ psql -X $H -d "$1" -v ON_ERROR_STOP=1 -qtA -c '{sql}' | sed "s/^/$2|/"; }}
@@ -142,7 +143,7 @@ for db in "$drill" "$copy"; do
   psql -X $H -d "$live" -qtAc "create database $db owner {database['owner']}" >/dev/null
 done
 start=$(now)
-pg_restore $H --clean --if-exists --single-transaction --exit-on-error -d "$drill" "$backup"
+{deliver.decrypt_lines()}pg_restore $H --clean --if-exists --single-transaction --exit-on-error -d "$drill" "$restorable"
 echo "time|restore|$(since "$start")"
 fingerprint "$drill" restored
 {object_rows(objects)}for table in $(psql -X $H -d "$drill" -qtAc "select table_name from information_schema.role_table_grants \\
@@ -234,8 +235,9 @@ def chain_script(database, backup, action):
     if action == "drop":
         return start
     return start + (f'psql -X $H -d {live} -qtAc "create database {name} owner {database["owner"]}"\n'
-                    f'pg_restore $H --clean --if-exists --single-transaction --exit-on-error -d {name} '
-                    f'/backups/{backup}\n')
+                    f'backup="/backups/{backup}"\n' + deliver.decrypt_lines()
+                    + f'pg_restore $H --clean --if-exists --single-transaction --exit-on-error -d {name} '
+                    '"$restorable"\n')
 
 
 def check_message(output):
@@ -267,8 +269,9 @@ def chain_check(sh, service, config, env, backup, taken_at, image, say):
 
     def database_container(action):
         return ["docker", "run", "--rm", "--network", f"{deliver.PROJECT}_{database['network']}",
-                "-e", "PGPASSWORD", "-v", f"{deliver.PROJECT}_{database['backups']}:/backups:ro",
-                deliver.DATABASE_IMAGE, "sh", "-c", chain_script(database, backup, action)]
+                "-e", "PGPASSWORD", "-e", "BACKUP_KEY", "--tmpfs", "/tmp",
+                "-v", f"{deliver.PROJECT}_{database['backups']}:/backups:ro",
+                deliver.BACKUP_IMAGE, "sh", "-c", chain_script(database, backup, action)]
 
     variables = {check["urlVariable"]: check["url"].format(database=database["name"] + CHAIN),
                  **check.get("environment", {})}
@@ -343,10 +346,11 @@ def drill(service, backup=None, sh=None, say=print, now=lambda: datetime.now(tim
     config = deliver.SERVICES[service]
     database = config["database"]
     objects = config.get("objects")
-    env = {"PGPASSWORD": secret(sh, database["ownerSecret"]), "RUNTIME_PASSWORD": secret(sh, database["runtimeSecret"])}
+    env = {"PGPASSWORD": secret(sh, database["ownerSecret"]), "RUNTIME_PASSWORD": secret(sh, database["runtimeSecret"]),
+           "BACKUP_KEY": secret(sh, database["backupKeySecret"])}
     command = ["docker", "run", "--rm", "--network", f"{deliver.PROJECT}_{database['network']}",
-               "-e", "PGPASSWORD", "-e", "RUNTIME_PASSWORD",
-               "-v", f"{deliver.PROJECT}_{database['backups']}:/backups:ro", deliver.DATABASE_IMAGE,
+               "-e", "PGPASSWORD", "-e", "RUNTIME_PASSWORD", "-e", "BACKUP_KEY", "--tmpfs", "/tmp",
+               "-v", f"{deliver.PROJECT}_{database['backups']}:/backups:ro", deliver.BACKUP_IMAGE,
                "sh", "-c", script(database, backup, objects)]
     for attempt in range(1, ATTEMPTS + 1):
         result = sh.run(command, env=env, check=False)

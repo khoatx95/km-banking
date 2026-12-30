@@ -39,7 +39,7 @@ class ObjectStorageError(Exception):
 
 def manifest_name(dump):
     """The manifest that belongs to a database dump."""
-    name = dump.removesuffix(".dump") + ".manifest"
+    name = dump.removesuffix(".gpg").removesuffix(".dump") + ".manifest"
     if not MANIFEST_NAME.match(name):
         raise ObjectStorageError(f"unexpected backup name: {dump!r}")
     return name

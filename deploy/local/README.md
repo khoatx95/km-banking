@@ -116,7 +116,10 @@ outside the stack trusts the local authority, whose certificate is in the Keycha
   migrates as the owner `<name>`; the service connects as `<name>_app`, which cannot create, alter,
   drop or truncate anything. The script creates the role; migrations grant it data access.
 - **Backups** (Q2): before each deployment, `pg_dump` writes a custom-format dump to the volume
-  `kbi-local_<name>-db-backups`; the last 5 are kept. The recovery point is the last backup: the
+  `kbi-local_<name>-db-backups`, encrypted while it is written with AES-256 and the key
+  `kbi-local/<NAME>_BACKUP_KEY` of the Keychain (`<time>-<label>.dump.gpg`, PRD-003 FR-025,
+  [DEC-035](../../knowledge/decisions/DEC-035-backup-encryption.md)). Without that key a dump cannot
+  be read; keep a copy of it wherever a copy of the volume goes, apart from the copy. The last 5 are kept. The recovery point is the last backup: the
   last delivery, or at most 24 hours ago with scheduled backups
   (`python3 scripts/backup.py <name> --schedule`).
 - **Expiry** (PRD-003 FR-025, [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md) Q6):
@@ -135,12 +138,26 @@ outside the stack trusts the local authority, whose certificate is in the Keycha
   schema until the service has started once. A backup that fails its drill stops the delivery before the deployment; the report
   is in `build/reports/restore-drill/<name>.json`. A
   rollback keeps the data (DEC-013 K32 Q3); restoring is a manual step for real corruption, by hand
-  with `pg_restore --clean --if-exists --single-transaction` from a container on the database's
-  network (`kbi-local_<name>-data`) that mounts that volume.
+  (below).
   For a service with `restoreCheck` (now `audit`), the drill also restores the backup into
   `<name>_restore_chain` and runs the service's own check of its log there, from the release being
   delivered: hashes, and the signatures against the copies in the backup (PRD-003 AC-017). A backup
   older than the service keeps them fails the drill.
+- **Restore by hand**, from a container on the database's network that mounts the backups volume.
+  The image is `BACKUP_IMAGE` of `scripts/deliver-local.py`. The dump is decrypted completely before
+  `pg_restore` starts, so a changed file restores nothing:
+
+  ```sh
+  BACKUP_KEY="$(security find-generic-password -a "$USER" -s kbi-local/<NAME>_BACKUP_KEY -w)" \
+  PGPASSWORD="$(security find-generic-password -a "$USER" -s kbi-local/<NAME>_DB_PASSWORD -w)" \
+  docker run --rm --network kbi-local_<name>-data -e BACKUP_KEY -e PGPASSWORD --tmpfs /tmp \
+    -v kbi-local_<name>-db-backups:/backups:ro <BACKUP_IMAGE> bash -c \
+    'gpg --batch --quiet --no-symkey-cache --passphrase-fd 3 -o /tmp/r.dump \
+       --decrypt /backups/<file>.dump.gpg 3<<<"$BACKUP_KEY" &&
+     pg_restore -h <name>-db -U <name> -d <name> --clean --if-exists --single-transaction \
+       --exit-on-error /tmp/r.dump'
+  ```
+
 - **Objects**:
   an object is written once and only ever deleted. After the dump, each object the database names is
   copied once, as a file named by its SHA-256 digest, into `kbi-local_<name>-store-backups`, with a
