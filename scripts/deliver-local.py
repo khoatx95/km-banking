@@ -141,6 +141,10 @@ SCREENING_DEAD_LETTERS = ["screening." + topic.replace(".", "-", 1) + ".dlt" for
 EKYC_CONSUMED = ["onboarding.ekyc-requested.v1", "onboarding.status-changed.v1",
                  "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
 EKYC_DEAD_LETTERS = ["ekyc." + topic.replace(".", "-", 1) + ".dlt" for topic in EKYC_CONSUMED]
+# The events risk consumes (SAD-001 Contracts): the command and status of onboarding.
+RISK_CONSUMED = ["onboarding.decision-requested.v1", "onboarding.status-changed.v1",
+                 "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
+RISK_DEAD_LETTERS = ["risk." + topic.replace(".", "-", 1) + ".dlt" for topic in RISK_CONSUMED]
 # The events document consumes (SAD-001 Contracts) and its dead letters.
 DOCUMENT_CONSUMED = ["onboarding.signing-requested.v1", "onboarding.terms-void-requested.v1",
                      "integration.e-signature-completed.v1", "onboarding.status-changed.v1",
@@ -334,6 +338,49 @@ SERVICES = {
             # A second identity of the test stack only: it reads what the outbox relay publishes.
             "kafka": [{"user": "e2e", "secret": "EKYC_E2E_KAFKA_PASSWORD", "write_prefixes": [],
                        "read_topics": ["ekyc.audit-recorded.v1"], "groups": ["e2e"]}],
+            "checks": [{"name": "the policy was registered",
+                        "sql": "select exists (select 1 from policy_version)"}],
+        },
+    },
+    "risk": {
+        "image": "RISK_IMAGE",
+        "secrets": {name: "password" for name in (
+            "RISK_DB_PASSWORD", "RISK_DB_RUNTIME_PASSWORD", "RISK_DB_RELAY_PASSWORD",
+            "RISK_KAFKA_PASSWORD", "RISK_CLIENT_SECRET")},
+        "settings": {},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "health": "https://127.0.0.1:18209/actuator/health/readiness",
+        "smoke": ["https://127.0.0.1:18209/actuator/health/liveness"],
+        "database": {"container": "risk-db", "name": "risk", "owner": "risk",
+                     "ownerSecret": "RISK_DB_PASSWORD", "runtime": "risk_app",
+                     "runtimeSecret": "RISK_DB_RUNTIME_PASSWORD", "relay": "risk_relay",
+                     "roles": {"risk_relay": {"secret": "RISK_DB_RELAY_PASSWORD", "replication": True}},
+                     "backups": "risk-db-backups", "network": "risk-data"},
+        # An onboarding service: a backup never outlives this (PRD-003 FR-025, DEC-019 Q6).
+        "expireAfterDays": 35,
+        "platform": {
+            "kafka": {"user": "risk", "secret": "RISK_KAFKA_PASSWORD",
+                      "write_prefixes": ["risk."],
+                      "read_topics": RISK_CONSUMED + RISK_DEAD_LETTERS, "groups": ["risk"],
+                      "topics": [(name, 3) for name in [
+                          "risk.decision-made.v1",
+                          "risk.audit-recorded.v1", "risk.audit-checkpointed.v1",
+                          "risk.heartbeat.risk", *RISK_DEAD_LETTERS]]},
+            # Its calls to ekyc, screening and identity: one token for each of them.
+            "keycloak": {"realm": "kbi", "client": "risk", "secret": "RISK_CLIENT_SECRET",
+                         "audiences": ["ekyc", "screening", "identity"]},
+            "connector": True,
+        },
+        "test": {
+            "port": "28209",
+            "scheme": "https",
+            # The callers carry the client names that the operations allow.
+            "identity": {"container": "keycloak", "realm": "kbi", "audience": "risk",
+                         "clients": {"review": [], "e2e-operator": ["operator"]},
+                         "fuzzers": ["review", "e2e-operator"]},
+            # A second identity of the test stack only: it reads what the outbox relay publishes.
+            "kafka": [{"user": "e2e", "secret": "RISK_E2E_KAFKA_PASSWORD", "write_prefixes": [],
+                       "read_topics": ["risk.audit-recorded.v1"], "groups": ["e2e"]}],
             "checks": [{"name": "the policy was registered",
                         "sql": "select exists (select 1 from policy_version)"}],
         },

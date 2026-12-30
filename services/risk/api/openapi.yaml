@@ -1,0 +1,235 @@
+openapi: 3.1.0
+info:
+  title: risk API
+  version: 1.0.0
+  description: The decisions of the risk rules (PRD-001 FR-029 to FR-031, FR-040). Each operation takes a
+    token of one caller.
+  contact:
+    name: Repository owner
+  license:
+    name: Proprietary
+    url: https://example.invalid/proprietary
+servers:
+- url: https://risk.kbi.internal:8080
+  description: The local stack.
+tags:
+- name: decisions
+  description: What the rules decided, and from what.
+- name: dead-letters
+  description: Events that could not be processed.
+security:
+- keycloak: []
+paths:
+  /v1/decisions/{decisionId}:
+    parameters:
+    - $ref: '#/components/parameters/DecisionId'
+    get:
+      tags:
+      - decisions
+      operationId: getDecision
+      summary: The details of a decision
+      description: review only.
+      responses:
+        '200':
+          description: The decision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Decision'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/dead-letter-replays:
+    post:
+      tags:
+      - dead-letters
+      operationId: replayDeadLetters
+      summary: Process the dead letters again
+      description: Operator role. The replay runs in the background and stops when nothing is left.
+      x-idempotency: repeatable
+      x-idempotency-reason: An event already processed is ignored.
+      responses:
+        '202':
+          description: The replay has started.
+        '401':
+          description: No valid token.
+        '403':
+          description: The role does not allow it.
+components:
+  securitySchemes:
+    keycloak:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access tokens of Keycloak.
+  parameters:
+    DecisionId:
+      name: decisionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Problem:
+      description: A problem detail (RFC 9457).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Decision:
+      type: object
+      additionalProperties: false
+      description: Codes and scores of one decision, never data of a person.
+      required:
+      - decisionId
+      - applicationId
+      - outcome
+      - score
+      - reasonCodes
+      - decidedAt
+      - policyVersion
+      - inputs
+      properties:
+        decisionId:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - APPROVE
+          - REVIEW
+          - REJECT
+        score:
+          type: integer
+          minimum: 0
+        reasonCodes:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+        decidedAt:
+          type: string
+          format: date-time
+        policyVersion:
+          type: string
+        inputs:
+          $ref: '#/components/schemas/Inputs'
+    Inputs:
+      type: object
+      additionalProperties: false
+      required:
+      - ekyc
+      - screening
+      - simOwner
+      properties:
+        ekyc:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/Ekyc'
+        screening:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/Screening'
+        simOwner:
+          type: string
+          enum:
+          - MATCH
+          - MISMATCH
+          - UNAVAILABLE
+    Ekyc:
+      type: object
+      additionalProperties: false
+      required:
+      - checkId
+      - passed
+      - scores
+      properties:
+        checkId:
+          type: string
+          format: uuid
+        passed:
+          type: boolean
+        scores:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/Scores'
+    Scores:
+      type: object
+      additionalProperties: false
+      required:
+      - adult
+      - citizen
+      - faceScore
+      - attackScore
+      - textConfidence
+      properties:
+        adult:
+          type: boolean
+        citizen:
+          type: boolean
+        faceScore:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 1
+        attackScore:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 1
+        textConfidence:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 1
+    Screening:
+      type: object
+      additionalProperties: false
+      required:
+      - checkId
+      - hit
+      - reasonCodes
+      properties:
+        checkId:
+          type: string
+          format: uuid
+        hit:
+          type: boolean
+        reasonCodes:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        reason:
+          type: string
+          pattern: ^[A-Z_]{1,40}$

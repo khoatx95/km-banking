@@ -184,6 +184,8 @@ services:
       CONNECT_SCREENING_KAFKA_PASSWORD: ${SCREENING_KAFKA_PASSWORD:-}
       CONNECT_EKYC_RELAY_PASSWORD: ${EKYC_DB_RELAY_PASSWORD:-}
       CONNECT_EKYC_KAFKA_PASSWORD: ${EKYC_KAFKA_PASSWORD:-}
+      CONNECT_RISK_RELAY_PASSWORD: ${RISK_DB_RELAY_PASSWORD:-}
+      CONNECT_RISK_KAFKA_PASSWORD: ${RISK_KAFKA_PASSWORD:-}
       CONNECT_DOCUMENT_RELAY_PASSWORD: ${DOCUMENT_DB_RELAY_PASSWORD:-}
       CONNECT_DOCUMENT_KAFKA_PASSWORD: ${DOCUMENT_KAFKA_PASSWORD:-}
       CONNECT_INTEGRATION_RELAY_PASSWORD: ${INTEGRATION_DB_RELAY_PASSWORD:-}
@@ -222,6 +224,7 @@ services:
       - screening-data
       - document-data
       - ekyc-data
+      - risk-data
 
   # Issuer of staff and service tokens (DEC-019 Q2), over TLS with the local certificate authority.
   # The image is built from deploy/local/keycloak; the realm is imported from a volume.
@@ -1041,6 +1044,114 @@ services:
     networks:
       - ekyc-data
 
+  # The risk decision about each application (PRD-001, SAD-001). Its API on 127.0.0.1:18209
+  # serves TLS. Delivery pins the image by digest.
+  risk:
+    image: ${RISK_IMAGE:-scratch}
+    environment:
+      RISK_DB_URL: jdbc:postgresql://risk-db:5432/risk?sslmode=verify-full&sslrootcert=/certs/ca.pem
+      RISK_DB_USERNAME: risk
+      RISK_DB_PASSWORD: ${RISK_DB_PASSWORD:-}
+      RISK_DB_RUNTIME_PASSWORD: ${RISK_DB_RUNTIME_PASSWORD:-}
+      RISK_KAFKA_SERVERS: kafka:9092
+      RISK_KAFKA_PASSWORD: ${RISK_KAFKA_PASSWORD:-}
+      RISK_CLIENT_SECRET: ${RISK_CLIENT_SECRET:-}
+      # The issuer is the address the browser uses; the keys are read on the services network.
+      RISK_TOKEN_ISSUER: https://localhost:${KEYCLOAK_PORT:-18443}/realms/kbi
+      RISK_TOKEN_KEYS_URI: https://keycloak:8443/realms/kbi/protocol/openid-connect/certs
+      RISK_TOKEN_URL: https://keycloak:8443/realms/kbi/protocol/openid-connect/token
+      RISK_EKYC_URL: https://ekyc:8080
+      RISK_SCREENING_URL: https://screening:8080
+      RISK_IDENTITY_URL: https://identity:8080
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      # TLS for the API and for every connection: certificates of the local authority, and the
+      # service's own Kafka identity. $$ leaves the variable for Spring to fill in.
+      SPRING_APPLICATION_JSON: >-
+        {"server.ssl.bundle": "server",
+         "spring.ssl.bundle.pem.server.keystore.certificate": "file:/certs/tls.crt",
+         "spring.ssl.bundle.pem.server.keystore.private-key": "file:/certs/tls.key",
+         "spring.ssl.bundle.pem.platform.truststore.certificate": "file:/certs/ca.pem",
+         "spring.kafka.security.protocol": "SASL_SSL",
+         "spring.kafka.ssl.bundle": "platform",
+         "spring.kafka.properties.sasl.mechanism": "SCRAM-SHA-512",
+         "spring.kafka.properties.sasl.jaas.config": "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"risk\" password=\"$${RISK_KAFKA_PASSWORD}\";",
+         "risk.security.ssl-bundle": "platform",
+         "risk.services.ssl-bundle": "platform"}
+    ports:
+      - "127.0.0.1:${RISK_PORT:-18209}:8080"
+    volumes:
+      - risk-certs:/certs:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test:
+        - CMD
+        - /opt/java/bin/java
+        - -cp
+        - /probe
+        - HealthProbe
+        - https://127.0.0.1:8080/actuator/health/readiness
+        - /certs/ca.pem
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+      - events
+      - risk-data
+
+  # The database of risk alone (DEC-013 K9): TLS only, and logical replication for the outbox relay.
+  # The kept change log is limited, so that a stopped connector cannot fill the disk (SAD-003 Relay).
+  risk-db:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/certs/server.crt", "-c", "ssl_key_file=/certs/server.key", "-c", "hba_file=/certs/pg_hba.conf", "-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=2GB"]
+    environment:
+      POSTGRES_USER: risk
+      POSTGRES_DB: risk
+      POSTGRES_PASSWORD: ${RISK_DB_PASSWORD:-}
+    volumes:
+      - risk-db-data:/var/lib/postgresql/data
+      - risk-db-certs:/certs:ro
+      # pg_dump files of scripts/deliver-local.py and scripts/backup.py.
+      - risk-db-backups:/backups:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql:uid=70,gid=70,mode=2775
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "risk", "-d", "risk"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+    user: postgres
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - risk-data
+
   # Files of applications, one-time read grants and the signing of the terms (PRD-001, SAD-001). Its API
   # on 127.0.0.1:18207 serves TLS. Delivery pins the image by digest.
   document:
@@ -1411,6 +1522,10 @@ volumes:
   ekyc-db-data:
   ekyc-db-certs:
   ekyc-db-backups:
+  risk-certs:
+  risk-db-data:
+  risk-db-certs:
+  risk-db-backups:
   document-certs:
   document-db-data:
   document-db-certs:
@@ -1457,6 +1572,8 @@ networks:
   screening-data:
     internal: true
   ekyc-data:
+    internal: true
+  risk-data:
     internal: true
   document-data:
     internal: true

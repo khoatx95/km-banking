@@ -1,0 +1,17 @@
+# The risk rules and score (PRD-001 FR-029, FR-031, FR-040). Hard rules and missing inputs are in
+# the code of this version; the values below set the score. A change needs a new version and a new
+# approval. The values are set for the local stack with test data; the bank has approved none
+# (DEC-031).
+version: "2026-12-1"
+approver: "DEC-031 local stack"
+approvedAt: "2026-12-29T00:00:00Z"
+rules:
+  faceComfort: "0.9"
+  attackComfort: "0.15"
+  textComfort: "0.9"
+  facePoints: "20"
+  attackPoints: "20"
+  textPoints: "20"
+  reviewScore: "40"
+  # Above the sum of all points: no score rejects until the bank sets a limit.
+  rejectScore: "100"
