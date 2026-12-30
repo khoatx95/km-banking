@@ -1,0 +1,98 @@
+# Sends push, SMS and email messages about applications (PRD-001 FR-038 and FR-039, SAD-001).
+# Secrets and addresses come from the environment.
+spring:
+  application:
+    name: notification
+  # No operation takes a file. A multipart request is then not parsed at all.
+  servlet:
+    multipart:
+      enabled: false
+  threads:
+    virtual:
+      enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  jackson:
+    deserialization:
+      # A value that the service does not know is refused, not silently dropped.
+      fail-on-unknown-properties: true
+  datasource:
+    url: ${NOTIFICATION_DB_URL:jdbc:postgresql://localhost:5432/notification}
+    username: ${NOTIFICATION_DB_RUNTIME_USERNAME:notification_app}
+    password: ${NOTIFICATION_DB_RUNTIME_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+      # No statement of the service waits for ever: not for a lock, and not in total.
+      connection-init-sql: set lock_timeout = '5s'; set statement_timeout = '10s'
+  flyway:
+    url: ${spring.datasource.url}
+    user: ${NOTIFICATION_DB_USERNAME:notification}
+    password: ${NOTIFICATION_DB_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${NOTIFICATION_KAFKA_SERVERS:localhost:9092}
+    consumer:
+      group-id: notification
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
+    producer:
+      acks: all
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  shutdown: graceful
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  tracing:
+    sampling:
+      probability: 1.0
+  # Names and buckets the SLO rules read (slo.yaml).
+  opentelemetry:
+    resource-attributes:
+      service.namespace: kbi
+  otlp:
+    metrics:
+      export:
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 500ms
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+notification:
+  security:
+    keycloak:
+      issuer: ${NOTIFICATION_TOKEN_ISSUER:https://localhost:18443/realms/kbi}
+      jwk-set-uri: ${NOTIFICATION_TOKEN_KEYS_URI:https://localhost:18443/realms/kbi/protocol/openid-connect/certs}
+    # The identity service issues the step tokens of the customer (PRD-001 FR-012).
+    step:
+      issuer: ${NOTIFICATION_STEP_TOKEN_ISSUER:identity}
+      jwk-set-uri: ${NOTIFICATION_STEP_TOKEN_KEYS_URI:https://localhost:18205/v1/keys}
+  services:
+    token-uri: ${NOTIFICATION_TOKEN_URL:https://localhost:18443/realms/kbi/protocol/openid-connect/token}
+    client-id: notification
+    client-secret: ${NOTIFICATION_CLIENT_SECRET:}
+    identity: ${NOTIFICATION_IDENTITY_URL:https://localhost:18205}
+    application: ${NOTIFICATION_APPLICATION_URL:https://localhost:18202}
+    integration: ${NOTIFICATION_INTEGRATION_URL:https://localhost:18203}

@@ -13,6 +13,7 @@ Each application, with its responsibility:
 | [risk](risk/README.md) | The approve, review or reject decision about each application (PRD-001) |
 | [review](review/README.md) | Case review by two people (PRD-001) |
 | [provisioning](provisioning/README.md) | The customer record and account of each approved application (PRD-001) |
+| [notification](notification/README.md) | Push, SMS and email messages about applications (PRD-001) |
 | [document](document/README.md) | Encrypted files, one-time read grants and signing of the terms (PRD-001) |
 | [integration](integration/README.md) | Every outside system behind an adapter (PRD-002) |
 

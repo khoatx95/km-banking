@@ -155,6 +155,10 @@ PROVISIONING_CONSUMED = ["onboarding.provisioning-requested.v1", "onboarding.clo
                          "onboarding.status-changed.v1", "risk.decision-made.v1", "review.case-decided.v1",
                          "document.terms-signed.v1", "document.terms-voided.v1", "audit.legal-hold-changed.v1"]
 PROVISIONING_DEAD_LETTERS = ["provisioning." + topic.replace(".", "-", 1) + ".dlt" for topic in PROVISIONING_CONSUMED]
+# The events notification consumes (SAD-001 Contracts): the statuses of onboarding and the lifecycle.
+NOTIFICATION_CONSUMED = ["onboarding.status-changed.v1", "provisioning.account-closed.v1",
+                         "audit.legal-hold-changed.v1"]
+NOTIFICATION_DEAD_LETTERS = ["notification." + topic.replace(".", "-", 1) + ".dlt" for topic in NOTIFICATION_CONSUMED]
 # The events document consumes (SAD-001 Contracts) and its dead letters.
 DOCUMENT_CONSUMED = ["onboarding.signing-requested.v1", "onboarding.terms-void-requested.v1",
                      "integration.e-signature-completed.v1", "onboarding.status-changed.v1",
@@ -478,6 +482,49 @@ SERVICES = {
             # A second identity of the test stack only: it reads what the outbox relay publishes.
             "kafka": [{"user": "e2e", "secret": "PROVISIONING_E2E_KAFKA_PASSWORD", "write_prefixes": [],
                        "read_topics": ["provisioning.audit-recorded.v1"], "groups": ["e2e"]}],
+            "checks": [{"name": "the schema was migrated",
+                        "sql": "select exists (select 1 from flyway_schema_history where success)"}],
+        },
+    },
+    "notification": {
+        "image": "NOTIFICATION_IMAGE",
+        "secrets": {name: "password" for name in (
+            "NOTIFICATION_DB_PASSWORD", "NOTIFICATION_DB_RUNTIME_PASSWORD", "NOTIFICATION_DB_RELAY_PASSWORD",
+            "NOTIFICATION_KAFKA_PASSWORD", "NOTIFICATION_CLIENT_SECRET")},
+        "settings": {},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "health": "https://127.0.0.1:18212/actuator/health/readiness",
+        "smoke": ["https://127.0.0.1:18212/actuator/health/liveness"],
+        "database": {"container": "notification-db", "name": "notification", "owner": "notification",
+                     "ownerSecret": "NOTIFICATION_DB_PASSWORD", "runtime": "notification_app",
+                     "runtimeSecret": "NOTIFICATION_DB_RUNTIME_PASSWORD", "relay": "notification_relay",
+                     "roles": {"notification_relay": {"secret": "NOTIFICATION_DB_RELAY_PASSWORD", "replication": True}},
+                     "backups": "notification-db-backups", "network": "notification-data"},
+        # An onboarding service: a backup never outlives this (PRD-003 FR-025, DEC-019 Q6).
+        "expireAfterDays": 35,
+        "platform": {
+            "kafka": {"user": "notification", "secret": "NOTIFICATION_KAFKA_PASSWORD",
+                      "write_prefixes": ["notification."],
+                      "read_topics": NOTIFICATION_CONSUMED + NOTIFICATION_DEAD_LETTERS, "groups": ["notification"],
+                      "topics": [(name, 3) for name in [
+                          "notification.message-sent.v1",
+                          "notification.audit-recorded.v1", "notification.audit-checkpointed.v1",
+                          "notification.heartbeat.notification", *NOTIFICATION_DEAD_LETTERS]]},
+            # Its calls to identity, application and integration: one token for each of them.
+            "keycloak": {"realm": "kbi", "client": "notification", "secret": "NOTIFICATION_CLIENT_SECRET",
+                         "audiences": ["identity", "application", "integration"]},
+            "connector": True,
+        },
+        "test": {
+            "port": "28212",
+            "scheme": "https",
+            # The callers carry the roles that the operations allow.
+            "identity": {"container": "keycloak", "realm": "kbi", "audience": "notification",
+                         "clients": {"e2e-compliance": ["compliance"], "e2e-operator": ["operator"]},
+                         "fuzzers": ["e2e-operator"]},
+            # A second identity of the test stack only: it reads what the outbox relay publishes.
+            "kafka": [{"user": "e2e", "secret": "NOTIFICATION_E2E_KAFKA_PASSWORD", "write_prefixes": [],
+                       "read_topics": ["notification.audit-recorded.v1"], "groups": ["e2e"]}],
             "checks": [{"name": "the schema was migrated",
                         "sql": "select exists (select 1 from flyway_schema_history where success)"}],
         },
