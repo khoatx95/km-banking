@@ -182,6 +182,10 @@ outside the stack trusts the local authority, whose certificate is in the Keycha
   A service's topics are declared when it is delivered, never automatically
   ([SAD-003](../../docs/architecture/SAD-003-data-platform.md) Contracts). Backups do not cover
   the broker: an event not yet consumed when its volume is lost is lost too.
+- **Readers outside the platform** (PRD-003 FR-010): `crm`, `fraud` and `reporting` each have a Kafka
+  identity that reads `onboarding.status-changed.v1` and writes nothing, with consumer groups named
+  `<name>.<group>` and the password `kbi-local/<NAME>_KAFKA_PASSWORD` in the Keychain. From this
+  machine they connect to `127.0.0.1:19094`; the broker is not published to other machines.
 
 ## Testing a deployed service
 

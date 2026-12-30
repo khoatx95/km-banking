@@ -40,7 +40,8 @@ PORTS = {"KAFKA_PORT": "39094", "KEYCLOAK_PORT": "38443", "JAEGER_PORT": "36686"
 # Two sample identities that stand for a publisher and a reader.
 SAMPLE_KAFKA = [
     {"user": "onboarding", "secret": "SAMPLE_ONBOARDING_PASSWORD", "write_prefixes": ["onboarding."],
-     "topics": [("onboarding.audit-recorded.v1", 3), ("risk.audit-recorded.v1", 1)]},
+     "topics": [("onboarding.audit-recorded.v1", 3), ("risk.audit-recorded.v1", 1),
+                ("onboarding.status-changed.v1", 1)]},
     {"user": "audit", "secret": "SAMPLE_AUDIT_PASSWORD", "write_prefixes": ["audit."],
      "read_topics": ["onboarding.audit-recorded.v1"], "groups": ["audit"]},
 ]
@@ -127,6 +128,18 @@ def kafka_checks(sh, env):
     check("a reader cannot read an unlisted topic", refused(out), out)
     _, out = produce(sh, env, "onboarding.audit-recorded.v1", audit)
     check("a reader cannot write what it reads", refused(out), out)
+    # A system outside the platform reads the listed events only and writes nothing (PRD-003 AC-007).
+    reporting = client_properties("reporting", env["REPORTING_KAFKA_PASSWORD"])
+    produce(sh, env, "onboarding.status-changed.v1", onboarding)
+    status, out = consume(sh, env, "onboarding.status-changed.v1", reporting, "reporting.check")
+    check("the reporting system reads status changes", status == 0 and "x" in out and not refused(out), out)
+    # Without idempotence the producer reaches the topic's own rule; with it the broker refuses earlier.
+    plain = reporting + "enable.idempotence=false\n"
+    for topic in ("onboarding.status-changed.v1", "onboarding.audit-recorded.v1"):
+        _, out = produce(sh, env, topic, plain)
+        check(f"the reporting system cannot write {topic}", refused(out), out)
+    _, out = consume(sh, env, "onboarding.audit-recorded.v1", reporting, "reporting.check")
+    check("the reporting system cannot read another topic", refused(out), out)
     status, out = produce(sh, env, "onboarding.audit-recorded.v1", client_properties("onboarding", "wrong-password"))
     check("a wrong password is refused", "Authentication failed" in out or "SaslAuthenticationException" in out, out)
     status, out = kafka(sh, env, "kafka-topics.sh --bootstrap-server kafka:9092 --list 2>&1", "")

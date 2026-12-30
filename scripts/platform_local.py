@@ -33,6 +33,11 @@ SECRETS = {
     "SIMULATOR_CREDENTIAL": "password",
     "SIMULATOR_CALLBACK_KEY": "password",
 }
+# Systems outside the platform that only read the listed domain events, each with an identity of its own
+# (PRD-003 FR-010, SAD-003 Contracts). Their consumer groups start with their name and a dot.
+READERS = ("crm", "fraud", "reporting")
+READER_TOPICS = ["onboarding.status-changed.v1"]
+SECRETS |= {f"{name.upper()}_KAFKA_PASSWORD": "password" for name in READERS}
 CA_NAMES = ("LOCAL_CA_KEY", "LOCAL_CA_CERT")
 SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 # Images built from deploy/local/<directory>/Dockerfile and the Compose variable that names each.
@@ -236,6 +241,11 @@ def connect_access():
     return {"user": "connect", "topics": CONNECT_TOPICS, "internal_prefix": ["connect."], "groups": ["connect-cluster"]}
 
 
+def reader_access():
+    return [{"user": name, "secret": f"{name.upper()}_KAFKA_PASSWORD", "read_topics": READER_TOPICS,
+             "groups": [f"{name}."]} for name in READERS]
+
+
 def kafka_user(sh, env, compose, user, secret, project=None):
     """Create or update a SCRAM user; the password travels on standard input. The broker repeats a
     rejected setting, password included, so its message is not passed on."""
@@ -252,7 +262,7 @@ def kafka_user(sh, env, compose, user, secret, project=None):
 def provision_kafka(sh, env, compose, specs, project=None):
     """Users, topics and access rules of every Kafka identity; `specs` also have "secret"."""
     lines = ["set -e"]
-    for spec in [{**connect_access(), "secret": "CONNECT_KAFKA_PASSWORD"}, *specs]:
+    for spec in [{**connect_access(), "secret": "CONNECT_KAFKA_PASSWORD"}, *reader_access(), *specs]:
         kafka_user(sh, env, compose, spec["user"], spec["secret"], project=project)
         lines += kafka_access(spec)
     compose(sh, env, "exec", "-T", "kafka", "sh", "-s", input="\n".join(lines) + "\n", project=project)
