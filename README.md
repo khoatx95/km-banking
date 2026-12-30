@@ -30,6 +30,7 @@ runs from end to end.
 | [deploy/local/](deploy/local/README.md) | Local Docker Compose stack and delivery |
 | [docs/prd/](docs/prd/README.md) | Product Requirements Documents and their [template](docs/prd/TEMPLATE.md) |
 | [docs/architecture/](docs/architecture/README.md) | Architecture documents of the PRDs, locked after approval like the PRDs |
+| [docs/diagrams/](docs/diagrams/README.md) | Diagrams of the architecture, the data and the use case flows, as PNG images |
 
 Agents must follow the [coding workflow](AGENTS.md) and the
 [application instructions](services/AGENTS.md) when writing code.
