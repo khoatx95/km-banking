@@ -41,7 +41,7 @@ for 7 days. `docker start kbi-local-application-1` resumes where it stopped.
   `security find-generic-password -a "$USER" -s kbi-local/LOCAL_CA_CERT -w | base64 -d > ca.pem`.
 - Logs: `docker logs kbi-local-application-1`, one ECS JSON object per line. No line holds a value of
   customer data.
-- Metrics and SLOs: Prometheus on `http://127.0.0.1:19090`, job `kbi/application`
+- Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/application`
   ([slo.yaml](slo.yaml)). Traces: Jaeger on `http://127.0.0.1:16686`.
 
 ## Common failures

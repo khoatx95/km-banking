@@ -43,7 +43,7 @@ after the start.
   `security find-generic-password -a "$USER" -s kbi-local/LOCAL_CA_CERT -w | base64 -d > ca.pem`.
 - Logs: `docker logs kbi-local-onboarding-1`, one ECS JSON object per line. No line holds a phone
   number or customer data.
-- Metrics and SLOs: Prometheus on `http://127.0.0.1:19090`, job `kbi/onboarding`
+- Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/onboarding`
   ([slo.yaml](slo.yaml)). Traces: Jaeger on `http://127.0.0.1:16686`.
 - Workflow metrics: `kbi.onboarding.applications.started` and `.finished`, `.steps.duration`,
   `.steps.timeouts`, `.recovery.waiting`, `.compensation.stuck`, `.dead.letters`, `.erasures`.

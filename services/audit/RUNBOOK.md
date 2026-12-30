@@ -44,7 +44,7 @@ stopped. After a restart of the `bao` container, OpenBao unseals itself from its
   certificate is the Keychain item `kbi-local/LOCAL_CA_CERT`, Base64-encoded:
   `security find-generic-password -a "$USER" -s kbi-local/LOCAL_CA_CERT -w | base64 -d > ca.pem`.
 - Logs: `docker logs kbi-local-audit-1`, one ECS JSON object per line.
-- Metrics and SLOs: Prometheus on `http://127.0.0.1:19090`, job `kbi/audit`
+- Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/audit`
   ([slo.yaml](slo.yaml)). Traces: Jaeger on `http://127.0.0.1:16686`.
 - The evidence checks are entries of the log itself: `chain-verified` with outcome `PASSED` or
   `FAILED` once a day. Nobody is notified of an alert: read the log and Prometheus.

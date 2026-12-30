@@ -783,11 +783,13 @@ class Shell:
         except OSError as error:
             return 0, str(error)
 
-    def post(self, url, body):
-        """HTTP status of a POST of JSON to a port of this machine, or 0 when nothing answers."""
+    def post(self, url, body, ca=None):
+        """HTTP status of a POST of JSON to a port of this machine, or 0 when nothing answers; `ca` is
+        the certificate of the only authority an https address may be signed by."""
         request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(request, timeout=10) as response:
+            context = ssl.create_default_context(cadata=ca) if ca else None
+            with urllib.request.urlopen(request, timeout=10, context=context) as response:
                 return response.status
         except urllib.error.HTTPError as error:
             return error.code

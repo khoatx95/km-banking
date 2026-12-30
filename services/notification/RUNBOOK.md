@@ -41,7 +41,7 @@ seconds, and unread events stay in Kafka for 7 days.
   `security find-generic-password -a "$USER" -s kbi-local/LOCAL_CA_CERT -w | base64 -d > ca.pem`.
 - Logs: `docker logs kbi-local-notification-1`, one ECS JSON object per line. No line holds a number, an
   address, a device token or other customer data.
-- Metrics and SLOs: Prometheus on `http://127.0.0.1:19090`, job `kbi/notification`
+- Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/notification`
   ([slo.yaml](slo.yaml)). Traces: Jaeger on `http://127.0.0.1:16686`.
 - notification metrics: `kbi.notification.tries` by `channel` and `result`, `.dead.letters`,
   `.erasures`.

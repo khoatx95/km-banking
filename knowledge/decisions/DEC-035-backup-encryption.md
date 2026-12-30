@@ -65,7 +65,7 @@ suggestion and to record the decisions. The table holds what Claude chose.
 | Other machine | Backups stay in Docker volumes of the machine that runs the databases; losing the machine loses both |
 | Keycloak | Its database is not backed up, as before |
 | Existing schedule | A service delivered before this change has no backup key: its scheduled backup fails, and `BackupMissing` follows, until it is delivered again |
-| Telemetry in transit | NFR-006 also covers traces and metrics, which still travel without TLS |
+| Telemetry in transit | NFR-006 also covers traces and metrics; [DEC-037](DEC-037-telemetry-over-tls.md) closes this |
 | Database and object volumes | NFR-006: the live volumes are still not encrypted by the stack; only the disk encryption of the machine covers them |
 
 ### User decision

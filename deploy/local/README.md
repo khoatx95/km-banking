@@ -85,8 +85,8 @@ written to a file or put on a command line.
 | Keycloak | `https://localhost:18443` | Issues staff and service tokens, realm `kbi`, TLS only, database `keycloak-db` (DEC-019 Q2); the throwaway test stack publishes it on `28180` |
 | OpenBao | none | Software key service, Transit engine; keys never leave it ([DEC-020](../../knowledge/decisions/DEC-020-onboarding-key-service.md)) |
 | Registry | `http://localhost:5005` | Volume `kbi-local_registry-data`; port 5000 is taken by macOS AirPlay |
-| Jaeger | `http://127.0.0.1:16686` | Traces of every request, kept in memory until Jaeger restarts |
-| Prometheus | `http://127.0.0.1:19090` | The services' metrics over OTLP, kept 30 days in `kbi-local_prometheus-data`; SLIs, error budgets and SLO alerts ([DEC-013](../../knowledge/decisions/DEC-013-factory-rules.md#rules) K38) |
+| Jaeger | `http://127.0.0.1:16686` | Traces of every request, kept in memory until Jaeger restarts; the services send them over TLS |
+| Prometheus | `https://127.0.0.1:19090` | The services' metrics over OTLP, kept 30 days in `kbi-local_prometheus-data`; SLIs, error budgets and SLO alerts ([DEC-013](../../knowledge/decisions/DEC-013-factory-rules.md#rules) K38) |
 
 Every container runs with a read-only root file system, no extra privileges, all capabilities
 dropped, memory and CPU limits, a health check and at least 30 seconds to stop, and publishes
@@ -212,6 +212,12 @@ one role reaches. A service that uses the platform gets it in the throwaway stac
 certificate authority.
 
 ## Metrics and SLOs
+
+Traces and metrics travel over TLS with certificates of the local authority (PRD-003 NFR-006), so a
+browser warns about `https://127.0.0.1:19090` unless it trusts that authority. A service that was
+delivered before this change still sends over plain HTTP, which Jaeger and Prometheus now refuse: its
+traces and metrics are lost until it is delivered again. The Jaeger page stays on plain HTTP, on this
+machine only.
 
 The services push their metrics over OTLP to Prometheus, which keeps them 30 days and evaluates the
 rules that Sloth generates from each service's `slo.yaml`

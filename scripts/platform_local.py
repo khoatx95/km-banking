@@ -52,6 +52,11 @@ KAFKA_UID, KEYCLOAK_UID, BAO_UID, BAO_GID, POSTGRES_UID = 1000, 1000, 100, 1000,
 # The non-root user of the distroless service images.
 SERVICE_UID = 65532
 STORE_UID = 1000  # the user "seaweed" of the object store's image
+JAEGER_UID, PROMETHEUS_UID = 10001, 65534
+# Prometheus serves and answers its own probe over TLS only, so no metric travels in the clear
+# (PRD-003 NFR-006); the file names are relative to this directory of the certificate volume.
+PROMETHEUS_WEB = b"tls_server_config:\n  cert_file: tls.crt\n  key_file: tls.key\n  min_version: TLS12\n"
+PROMETHEUS_PROBE = b"tls_config:\n  ca_file: ca.pem\n"
 
 
 class PlatformError(Exception):
@@ -170,6 +175,20 @@ def platform_volumes(env):
                             KAFKA_UID, KAFKA_UID),
                            ("ca.pem", ca, 0o444, KAFKA_UID, KAFKA_UID)],
     }
+
+
+def telemetry_volumes(env):
+    """The certificate volumes of the trace store and the metrics server, which the services send to."""
+    ca_key, ca_cert = authority(env)
+    volumes = {}
+    for name, uid in (("jaeger", JAEGER_UID), ("prometheus", PROMETHEUS_UID)):
+        key, cert = issue(ca_key, ca_cert, name, [name, "localhost", "127.0.0.1"])
+        volumes[f"{name}-certs"] = [("tls.crt", cert.encode(), 0o444, uid, uid),
+                                    ("tls.key", key.encode(), 0o400, uid, uid),
+                                    ("ca.pem", ca_cert.encode(), 0o444, uid, uid)]
+    volumes["prometheus-certs"] += [("web.yml", PROMETHEUS_WEB, 0o444, PROMETHEUS_UID, PROMETHEUS_UID),
+                                    ("client.yml", PROMETHEUS_PROBE, 0o444, PROMETHEUS_UID, PROMETHEUS_UID)]
+    return volumes
 
 
 def service_volumes(env, name):
@@ -393,7 +412,7 @@ def provision(sh, env, compose, kafka=(), bao=(), services=(), clients=(), proje
     and provision_bao), `services` names those that need certificates of their own, and `stores`
     the object stores that serve TLS."""
     named = project or "kbi-local"
-    volumes = platform_volumes(env)
+    volumes = platform_volumes(env) | telemetry_volumes(env)
     for name in services:
         volumes.update(service_volumes(env, name))
     for name in stores:
@@ -414,7 +433,7 @@ def volume_user(volume):
     """The container that mounts a volume; creating it first creates the volume with Compose's labels."""
     platform = {"kafka-certs": "kafka", "keycloak-certs": "keycloak", "keycloak-import": "keycloak",
                 "keycloak-db-certs": "keycloak-db", "bao-config": "bao", "connect-config": "connect",
-                "simulator-certs": "simulator"}
+                "simulator-certs": "simulator", "jaeger-certs": "jaeger", "prometheus-certs": "prometheus"}
     if volume in platform:
         return platform[volume]
     # A service's certificates, or its database's.

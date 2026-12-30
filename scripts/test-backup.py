@@ -14,6 +14,7 @@ launchd and the Keychain replaced by a fake.
   object another manifest names; a run that makes no backup still expires and reports the newest
   dump; the alert rule fires, by promtool, after 26 hours without one or without any.
 """
+import base64
 from datetime import datetime, timezone
 import importlib.util
 import json
@@ -89,6 +90,8 @@ SECRETS = {name: f"value-of-{index}"
 ID = "0b0e2c6e-1111-4222-8333-944445555666"
 KEY = f"projects/{ID}/artifacts/{ID}"
 DIGEST = "a" * 64
+# The local authority's certificate, as the Keychain holds it: Base64 of the PEM text.
+SECRETS["LOCAL_CA_CERT"] = base64.b64encode(b"the local authority").decode()
 DUMP = "20261222T120000Z-manual.dump.gpg"
 
 
@@ -97,7 +100,7 @@ class FakeShell:
         self.commands, self.envs, self.inputs = [], [], []
         self.listing, self.present, self.objects_status = listing, present, objects_status
         self.output, self.modified = output, modified
-        self.posts = []
+        self.posts, self.authorities = [], []
 
     def run(self, command, env=None, input=None, check=True):
         self.commands.append(list(command))
@@ -119,8 +122,9 @@ class FakeShell:
     def keychain_get(self, name):
         return SECRETS.get(name)
 
-    def post(self, url, body):
+    def post(self, url, body, ca=None):
         self.posts.append((url, json.loads(body)))
+        self.authorities.append(ca)
         return 200
 
     def state(self, service):
@@ -319,11 +323,13 @@ with patch.dict(backup.deliver.SERVICES, {"demo": EXPIRING}):
     url, body = sh.posts[0]
     resource = body["resourceMetrics"][0]
     point = resource["scopeMetrics"][0]["metrics"][0]
-    expect(url == "http://127.0.0.1:19090/api/v1/otlp/v1/metrics" and point["name"] == "kbi.backup.newest"
+    expect(sh.authorities == ["the local authority"], f"only the local authority is trusted: {sh.authorities}")
+    expect(url == "https://127.0.0.1:19090/api/v1/otlp/v1/metrics" and point["name"] == "kbi.backup.newest"
            and point["gauge"]["dataPoints"][0]["asInt"] == str(taken)
            and {a["key"]: a["value"]["stringValue"] for a in resource["resource"]["attributes"]}
            == {"service.name": "demo", "service.namespace": "kbi"}, f"the newest dump's time is sent: {url} {body}")
-    with patch.object(FakeShell, "keychain_get", lambda self, name: None):
+    only_authority = {"LOCAL_CA_CERT": SECRETS["LOCAL_CA_CERT"]}
+    with patch.object(FakeShell, "keychain_get", lambda self, name: only_authority.get(name)):
         sh = FakeShell(modified=str(taken - 90000))
         refused(lambda: backup.back_up("demo", 23, sh=sh, say=lambda _: None, now=lambda: now), backup.BackupError,
                 "a failed backup is reported")

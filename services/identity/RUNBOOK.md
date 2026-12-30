@@ -42,7 +42,7 @@ while it is still valid (3 minutes).
   `security find-generic-password -a "$USER" -s kbi-local/LOCAL_CA_CERT -w | base64 -d > ca.pem`.
 - Logs: `docker logs kbi-local-identity-1`, one ECS JSON object per line. No line holds a phone
   number, a code or customer data.
-- Metrics and SLOs: Prometheus on `http://127.0.0.1:19090`, job `kbi/identity`
+- Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/identity`
   ([slo.yaml](slo.yaml)). Traces: Jaeger on `http://127.0.0.1:16686`.
 - Identity metrics: `kbi.identity.codes.requested`, `.codes.limited`, `.step.tokens`,
   `.proofs.refused`, `.erasures`.

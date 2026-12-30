@@ -41,7 +41,7 @@ calls in hand have 20 seconds to finish. An operation that a killed process left
   `curl --cacert ca.pem https://127.0.0.1:18203/actuator/health/readiness`.
 - Logs: `docker logs kbi-local-integration-1`, one ECS JSON object per line. No line holds a request
   or response of a provider; one line per provider answer names the operation and status.
-- Metrics and SLOs: Prometheus on `http://127.0.0.1:19090`, job `kbi/integration`
+- Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/integration`
   ([slo.yaml](slo.yaml)): `kbi_integration_calls_total` and `_duration_seconds` by adapter,
   operation and outcome, `kbi_integration_breaker_state` (0 closed, 1 open, 2 half open),
   `kbi_integration_permits_used`, `kbi_integration_outcomes_unknown_total`,

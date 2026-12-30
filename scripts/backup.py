@@ -25,6 +25,7 @@ time of the last passed one, for the alert after 40 days (PRD-003 NFR-008, DEC-0
 Delivery schedules it for a service whose backups expire. It logs to ~/Library/Logs/kbi-backup-<service>.log. --unschedule removes it.
 """
 import argparse
+import base64
 from datetime import datetime, timezone
 import importlib.util
 import json
@@ -101,8 +102,10 @@ def report_newest(sh, service, database, say, now):
 
 
 def send(sh, service, body, say):
-    url = f"http://127.0.0.1:{os.environ.get('PROMETHEUS_PORT', '19090')}/api/v1/otlp/v1/metrics"
-    status = sh.post(url, body)
+    url = f"https://127.0.0.1:{os.environ.get('PROMETHEUS_PORT', '19090')}/api/v1/otlp/v1/metrics"
+    # The local authority that signed the certificate of Prometheus; without it nothing is sent.
+    ca = os.environ.get("LOCAL_CA_CERT") or sh.keychain_get("LOCAL_CA_CERT")
+    status = sh.post(url, body, base64.b64decode(ca).decode()) if ca else 0
     if status != 200:
         say(f"WARNING: {service}: Prometheus did not take the backup metric (status {status})")
 

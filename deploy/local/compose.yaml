@@ -38,6 +38,14 @@ services:
   # Traces of the services over OTLP; UI on 127.0.0.1:16686, traces kept in memory (DEC-013 K26 Q3).
   jaeger:
     image: jaegertracing/jaeger:2.23.0@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
+    # The services send their traces over TLS only (PRD-003 NFR-006).
+    command:
+      - --set=receivers.otlp.protocols.http.tls.cert_file=/certs/tls.crt
+      - --set=receivers.otlp.protocols.http.tls.key_file=/certs/tls.key
+      - --set=receivers.otlp.protocols.grpc.tls.cert_file=/certs/tls.crt
+      - --set=receivers.otlp.protocols.grpc.tls.key_file=/certs/tls.key
+    volumes:
+      - jaeger-certs:/certs:ro
     ports:
       - "127.0.0.1:${JAEGER_PORT:-16686}:16686"
     read_only: true
@@ -73,6 +81,7 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=30d
       - --web.enable-otlp-receiver
+      - --web.config.file=/certs/web.yml
     ports:
       - "127.0.0.1:${PROMETHEUS_PORT:-19090}:9090"
     volumes:
@@ -80,6 +89,7 @@ services:
       # deploy/local/prometheus.yml and services/<name>/slo-rules.yaml, which delivery copies in
       # on stdin (scripts/deliver-local.py provision_prometheus): no host file is mounted.
       - prometheus-config:/etc/prometheus:ro
+      - prometheus-certs:/certs:ro
     read_only: true
     tmpfs:
       - /tmp
@@ -88,7 +98,7 @@ services:
     cap_drop:
       - ALL
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      test: ["CMD", "promtool", "check", "ready", "--http.config.file=/certs/client.yml", "--url=https://localhost:9090"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -411,8 +421,12 @@ services:
       AUDIT_FEATURES_SEARCH_ENABLED: ${AUDIT_FEATURES_SEARCH_ENABLED:-false}
       AUDIT_JOBS_SIGN_CRON: ${AUDIT_JOBS_SIGN_CRON:-0 40 23 * * *}
       AUDIT_JOBS_VERIFY_CRON: ${AUDIT_JOBS_VERIFY_CRON:-0 10 1 * * *}
-      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
+      # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).
+      SPRING_SSL_BUNDLE_PEM_TELEMETRY_TRUSTSTORE_CERTIFICATE: file:/certs/ca.pem
+      MANAGEMENT_OTLP_METRICS_EXPORT_SSL_BUNDLE: telemetry
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_SSL_BUNDLE: telemetry
       # TLS for the API and for every connection: certificates of the local authority, and the
       # service's own Kafka identity. $$ leaves the variable for Spring to fill in.
       SPRING_APPLICATION_JSON: >-
@@ -519,8 +533,12 @@ services:
       # The issuer is the address the browser uses; the keys are read on the services network.
       APPLICATION_TOKEN_ISSUER: https://localhost:${KEYCLOAK_PORT:-18443}/realms/kbi
       APPLICATION_TOKEN_KEYS_URI: https://keycloak:8443/realms/kbi/protocol/openid-connect/certs
-      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
+      # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).
+      SPRING_SSL_BUNDLE_PEM_TELEMETRY_TRUSTSTORE_CERTIFICATE: file:/certs/ca.pem
+      MANAGEMENT_OTLP_METRICS_EXPORT_SSL_BUNDLE: telemetry
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_SSL_BUNDLE: telemetry
       # TLS for the API and for every connection: certificates of the local authority, and the
       # service's own Kafka identity. $$ leaves the variable for Spring to fill in.
       SPRING_APPLICATION_JSON: >-
@@ -631,8 +649,12 @@ services:
       ONBOARDING_TERMS_VERSION: ${ONBOARDING_TERMS_VERSION:-local-1}
       ONBOARDING_TERMS_DIGEST: ${ONBOARDING_TERMS_DIGEST:-93cc6847e8460e3a8dc84813cbc932342d448e2d3dfc81961cff546805a615b3}
       ONBOARDING_NEW_APPLICATIONS: ${ONBOARDING_NEW_APPLICATIONS:-false}
-      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
+      # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).
+      SPRING_SSL_BUNDLE_PEM_TELEMETRY_TRUSTSTORE_CERTIFICATE: file:/certs/ca.pem
+      MANAGEMENT_OTLP_METRICS_EXPORT_SSL_BUNDLE: telemetry
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_SSL_BUNDLE: telemetry
       # TLS for the API and for every connection: certificates of the local authority, and the
       # service's own Kafka identity. $$ leaves the variable for Spring to fill in.
       SPRING_APPLICATION_JSON: >-
@@ -747,8 +769,12 @@ services:
       # The domain of the passkeys and the origins of the app; no app exists yet.
       IDENTITY_PASSKEY_RP_ID: ${IDENTITY_PASSKEY_RP_ID:-localhost}
       IDENTITY_PASSKEY_ORIGINS: ${IDENTITY_PASSKEY_ORIGINS:-https://localhost}
-      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
+      # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).
+      SPRING_SSL_BUNDLE_PEM_TELEMETRY_TRUSTSTORE_CERTIFICATE: file:/certs/ca.pem
+      MANAGEMENT_OTLP_METRICS_EXPORT_SSL_BUNDLE: telemetry
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_SSL_BUNDLE: telemetry
       # TLS for the API and for every connection: certificates of the local authority, and the
       # service's own Kafka identity. $$ leaves the variable for Spring to fill in.
       SPRING_APPLICATION_JSON: >-
@@ -856,8 +882,12 @@ services:
       SCREENING_INTEGRATION_URL: https://integration:8080
       # Kept for as long as any backup of the database: no listed or duplicate number is found without it.
       SCREENING_HASH_KEY: ${SCREENING_HASH_KEY:-}
-      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
+      # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).
+      SPRING_SSL_BUNDLE_PEM_TELEMETRY_TRUSTSTORE_CERTIFICATE: file:/certs/ca.pem
+      MANAGEMENT_OTLP_METRICS_EXPORT_SSL_BUNDLE: telemetry
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_SSL_BUNDLE: telemetry
       # TLS for the API and for every connection: certificates of the local authority, and the
       # service's own Kafka identity. $$ leaves the variable for Spring to fill in.
       SPRING_APPLICATION_JSON: >-
@@ -964,8 +994,12 @@ services:
       EKYC_APPLICATION_URL: https://application:8080
       EKYC_DOCUMENT_URL: https://document:8080
       EKYC_INTEGRATION_URL: https://integration:8080
-      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
+      # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).
+      SPRING_SSL_BUNDLE_PEM_TELEMETRY_TRUSTSTORE_CERTIFICATE: file:/certs/ca.pem
+      MANAGEMENT_OTLP_METRICS_EXPORT_SSL_BUNDLE: telemetry
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_SSL_BUNDLE: telemetry
       # TLS for the API and for every connection: certificates of the local authority, and the
       # service's own Kafka identity. $$ leaves the variable for Spring to fill in.
       SPRING_APPLICATION_JSON: >-
@@ -1072,8 +1106,12 @@ services:
       RISK_EKYC_URL: https://ekyc:8080
       RISK_SCREENING_URL: https://screening:8080
       RISK_IDENTITY_URL: https://identity:8080
-      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
+      # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).
+      SPRING_SSL_BUNDLE_PEM_TELEMETRY_TRUSTSTORE_CERTIFICATE: file:/certs/ca.pem
+      MANAGEMENT_OTLP_METRICS_EXPORT_SSL_BUNDLE: telemetry
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_SSL_BUNDLE: telemetry
       # TLS for the API and for every connection: certificates of the local authority, and the
       # service's own Kafka identity. $$ leaves the variable for Spring to fill in.
       SPRING_APPLICATION_JSON: >-
@@ -1180,8 +1218,12 @@ services:
       REVIEW_EKYC_URL: https://ekyc:8080
       REVIEW_SCREENING_URL: https://screening:8080
       REVIEW_DOCUMENT_URL: https://document:8080
-      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
+      # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).
+      SPRING_SSL_BUNDLE_PEM_TELEMETRY_TRUSTSTORE_CERTIFICATE: file:/certs/ca.pem
+      MANAGEMENT_OTLP_METRICS_EXPORT_SSL_BUNDLE: telemetry
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_SSL_BUNDLE: telemetry
       # TLS for the API and for every connection: certificates of the local authority, and the
       # service's own Kafka identity. $$ leaves the variable for Spring to fill in.
       SPRING_APPLICATION_JSON: >-
@@ -1286,8 +1328,12 @@ services:
       PROVISIONING_TOKEN_URL: https://keycloak:8443/realms/kbi/protocol/openid-connect/token
       PROVISIONING_APPLICATION_URL: https://application:8080
       PROVISIONING_INTEGRATION_URL: https://integration:8080
-      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
+      # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).
+      SPRING_SSL_BUNDLE_PEM_TELEMETRY_TRUSTSTORE_CERTIFICATE: file:/certs/ca.pem
+      MANAGEMENT_OTLP_METRICS_EXPORT_SSL_BUNDLE: telemetry
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_SSL_BUNDLE: telemetry
       # TLS for the API and for every connection: certificates of the local authority, and the
       # service's own Kafka identity. $$ leaves the variable for Spring to fill in.
       SPRING_APPLICATION_JSON: >-
@@ -1395,8 +1441,12 @@ services:
       NOTIFICATION_IDENTITY_URL: https://identity:8080
       NOTIFICATION_APPLICATION_URL: https://application:8080
       NOTIFICATION_INTEGRATION_URL: https://integration:8080
-      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
+      # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).
+      SPRING_SSL_BUNDLE_PEM_TELEMETRY_TRUSTSTORE_CERTIFICATE: file:/certs/ca.pem
+      MANAGEMENT_OTLP_METRICS_EXPORT_SSL_BUNDLE: telemetry
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_SSL_BUNDLE: telemetry
       # TLS for the API and for every connection: certificates of the local authority, and the
       # service's own Kafka identity. $$ leaves the variable for Spring to fill in.
       SPRING_APPLICATION_JSON: >-
@@ -1509,8 +1559,12 @@ services:
       DOCUMENT_STORE_URL: https://document-objects:8333
       DOCUMENT_STORE_ACCESS_KEY: ${DOCUMENT_STORE_ACCESS_KEY:-}
       DOCUMENT_STORE_SECRET_KEY: ${DOCUMENT_STORE_SECRET_KEY:-}
-      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
+      # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).
+      SPRING_SSL_BUNDLE_PEM_TELEMETRY_TRUSTSTORE_CERTIFICATE: file:/certs/ca.pem
+      MANAGEMENT_OTLP_METRICS_EXPORT_SSL_BUNDLE: telemetry
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_SSL_BUNDLE: telemetry
       # TLS for the API and for every connection: certificates of the local authority, and the
       # service's own Kafka identity. $$ leaves the variable for Spring to fill in.
       SPRING_APPLICATION_JSON: >-
@@ -1706,8 +1760,12 @@ services:
       INTEGRATION_TOKEN_URL: https://keycloak:8443/realms/kbi/protocol/openid-connect/token
       INTEGRATION_DOCUMENT_URL: https://document:8080
       INTEGRATION_CLIENT_SECRET: ${INTEGRATION_CLIENT_SECRET:-}
-      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
+      # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).
+      SPRING_SSL_BUNDLE_PEM_TELEMETRY_TRUSTSTORE_CERTIFICATE: file:/certs/ca.pem
+      MANAGEMENT_OTLP_METRICS_EXPORT_SSL_BUNDLE: telemetry
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_SSL_BUNDLE: telemetry
       # TLS for the API and for every connection but the local mail server: certificates of the
       # local authority, and the service's own Kafka identity. $$ leaves the variable for Spring.
       SPRING_APPLICATION_JSON: >-
@@ -1890,6 +1948,8 @@ volumes:
   kafka-config:
   kafka-certs:
   prometheus-config:
+  prometheus-certs:
+  jaeger-certs:
   connect-config:
   keycloak-certs:
   keycloak-import:
