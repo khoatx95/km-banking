@@ -20,8 +20,10 @@ rate_limit:
 related_decisions:
   - DEC-016
   - DEC-019
+  - DEC-022
   - DEC-025
   - DEC-027
+  - DEC-028
   - DEC-032
 tags:
   - onboarding
@@ -47,7 +49,7 @@ flowchart LR
   GW --> BFF["bff"]
   GW --> CON["console"]
   BFF --> CORE["onboarding, identity, document, notification"]
-  CON --> STAFFAPI["review, onboarding"]
+  CON --> STAFFAPI["review, onboarding, audit, screening"]
 ```
 
 ## Problem Statement
@@ -60,17 +62,22 @@ The customer also never accepts the terms. `onboarding` asks for the signature a
 application is approved, and no operation shows the customer the text. PRD-001 FR-022 requires the
 signature of the terms that the customer saw.
 
+Auditors and compliance staff also send requests by hand. `audit` shows a legal hold request only to a
+person who has its ID, and `screening` cannot show a proposed blocklist, so the second person cannot
+find what waits for them.
+
 ## Goals
 
 - Run one application from the first screen to the open account through public entry points only.
 - Let a customer read the terms and accept them before they are signed.
 - Let staff decide review cases and recover stopped applications in a browser.
+- Let auditors search the audit log, and compliance staff manage legal holds and the blocklist, in a browser.
 - Keep every service of the core unreachable from outside the internal network.
 
 ## Non-Goals
 
 - Mobile screens, the eKYC SDK and device integrity checks in an app.
-- Console screens for the audit search, legal holds and the blocklist.
+- Export of audit search results.
 - Staff account management, which stays in the identity provider.
 - A hosted environment, a public domain name and a web application firewall.
 - A second language and the wording of the bank's legal texts.
@@ -111,6 +118,15 @@ signature of the terms that the customer saw.
 
 - **FR-019**: A test client MUST play the app through the gateway: it holds a device key, signs challenges, registers a passkey with a software authenticator, uploads synthetic captures, accepts the terms and confirms push receipts. It MUST refuse to run against anything but the local stack.
 
+### Audit log, legal holds and blocklist
+
+- **FR-020**: An auditor MUST be able to search the audit log by application, actor, action and time in `console`, page by page.
+- **FR-021**: A compliance person MUST be able to ask in `console` to place or lift a legal hold with a reason code and a case reference, and another compliance person to confirm it.
+- **FR-022**: `audit` MUST list the legal hold requests by status, page by page, to the auditor and compliance roles, and `console` MUST show the list. An auditor MUST NOT be able to ask for or confirm a hold.
+- **FR-023**: A compliance person MUST be able to propose a whole blocklist in `console` from a file of at most 50,000 identity numbers, and another compliance person to approve it.
+- **FR-024**: `screening` MUST list the imports that wait for approval to the compliance role, each with its proposer, time, number of entries, and the counts of entries added and removed against the list in force. It MUST NOT return an identity number.
+- **FR-025**: `console` MUST pass a blocklist file to `screening` without storing it, and MUST NOT show its numbers again.
+
 ## Non-Functional Requirements
 
 - **NFR-001**: Step requests MUST respond through the gateway within 500 ms at p95 with 50 requests per second, excluding file uploads, and the gateway and `bff` together MUST add at most 50 ms of that.
@@ -119,6 +135,7 @@ signature of the terms that the customer saw.
 - **NFR-004**: Logs, traces and metrics of the three parts MUST contain 0 identity numbers, names, images, one-time passwords or tokens.
 - **NFR-005**: The gateway and `bff` MUST keep 0 customer records and files at rest, and a staff browser MUST keep 0 identity numbers or images after the session ends.
 - **NFR-006**: 100% of connections into and between the three parts and the services MUST use TLS 1.2 or later.
+- **NFR-007**: The first page of an audit search for one application and each waiting list of FR-022 and FR-024 MUST show within 2 seconds at p95.
 
 ## Acceptance Criteria
 
@@ -139,6 +156,10 @@ signature of the terms that the customer saw.
 - **AC-015** (Refs: FR-018): An operator finds a stopped application in the list and abandons it after a confirmation. The list holds no name, number or contact.
 - **AC-016** (Refs: NFR-001, NFR-002, NFR-003): A load test with 1,000 applications in one hour and 1,000 waiting cases meets the response and error targets.
 - **AC-017** (Refs: NFR-004): After the journeys of AC-001 and AC-002, a search of logs, traces and metrics finds none of the test identity data, codes or tokens.
+- **AC-018** (Refs: FR-020, NFR-007): An auditor finds the entries of one application in the console within the target, and the search has its own audit entry. A reviewer sees no search screen, and a search with the reviewer's token gets HTTP 403.
+- **AC-019** (Refs: FR-021, FR-022): A second compliance person finds a hold request in the waiting list and confirms it, and confirming the own request gets HTTP 403. An auditor sees the request, and a confirmation with the auditor's token gets HTTP 403.
+- **AC-020** (Refs: FR-023, FR-024): A second compliance person sees the counts of a proposed list of 50,000 numbers and approves it, and approving the own proposal gets HTTP 403.
+- **AC-021** (Refs: FR-025, NFR-004, NFR-005): After an upload of a blocklist, its numbers are in no file or log of the console and not in the browser storage or cache.
 
 ```gherkin
 Feature: Onboarding through the public entry points
@@ -166,6 +187,9 @@ server error rate exceeds 0.5% for 5 minutes. Applications already started keep 
 The acceptance step arrives as a new workflow version of `onboarding`, so open applications finish as
 they started.
 
+The audit search of the console needs the search flag of [PRD-003](PRD-003-data-platform.md), which
+release 0.2.0 turns on in the local stack.
+
 Track these metrics without personal data in labels:
 
 - `kbi.bff.requests`, by operation and status class;
@@ -174,9 +198,4 @@ Track these metrics without personal data in labels:
 
 ## Open Questions
 
-1. Does the acceptance of the terms (FR-010 to FR-012) belong in this release? Recommended: yes. It
-   changes `onboarding`, but without it the bank signs terms that the customer never saw.
-2. Which staff tasks does the console cover first? Recommended: review and operator recovery, as written.
-   The alternative adds the audit search, legal holds and the blocklist, which have APIs already.
-3. Is a test client enough in place of the mobile app? Recommended: yes. A real app needs screens, an
-   eKYC SDK and phones with a chip reader.
+None.
