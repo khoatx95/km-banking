@@ -20,6 +20,17 @@ public class JdbcCases implements Cases {
           + " a.case_id = c.case_id and a.released_at is null left join case_proposal p on"
           + " p.case_id = c.case_id and (p.answered_at is null or p.agreed)";
 
+  private static final String FIRST_OF_QUEUE =
+      COLUMNS
+          + " where c.status in ('OPEN', 'PROPOSED')"
+          + " order by c.priority, c.opened_at, c.case_id limit :limit";
+
+  private static final String REST_OF_QUEUE =
+      COLUMNS
+          + " where c.status in ('OPEN', 'PROPOSED') and (c.priority, c.opened_at, c.case_id) >"
+          + " (select priority, opened_at, case_id from review_case where case_id = :after)"
+          + " order by c.priority, c.opened_at, c.case_id limit :limit";
+
   private final JdbcClient jdbc;
 
   /** Creates the repository. */
@@ -91,22 +102,9 @@ public class JdbcCases implements Cases {
 
   @Override
   public List<ReviewCase> queue(@Nullable UUID after, int limit) {
-    String from =
-        after == null
-            ? ""
-            : " and (c.priority, c.opened_at, c.case_id) > (select priority, opened_at, case_id"
-                + " from review_case where case_id = :after)";
     var statement =
-        jdbc.sql(
-                COLUMNS
-                    + " where c.status in ('OPEN', 'PROPOSED')"
-                    + from
-                    + " order by c.priority, c.opened_at, c.case_id limit :limit")
-            .param("limit", limit);
-    if (after != null) {
-      statement = statement.param("after", after);
-    }
-    return statement.query((row, number) -> CaseRows.reviewCase(row)).list();
+        after == null ? jdbc.sql(FIRST_OF_QUEUE) : jdbc.sql(REST_OF_QUEUE).param("after", after);
+    return statement.param("limit", limit).query((row, number) -> CaseRows.reviewCase(row)).list();
   }
 
   @Override
