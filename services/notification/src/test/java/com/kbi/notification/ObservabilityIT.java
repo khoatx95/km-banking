@@ -39,6 +39,10 @@ class ObservabilityIT extends Stack {
   @Tag("OBS-002")
   @Tag("OBS-003")
   void requestsErrorsAndResultsAreMeasured() {
+    // A try that an earlier test left planned can come due here, and would be counted as well.
+    owner()
+        .sql("update delivery_attempt set due_at = now() + interval '1 day' where state = 'DUE'")
+        .update();
     final double tries = counted("kbi.notification.tries");
     final long served = requests("SUCCESS");
     final long rejected = requests("CLIENT_ERROR");
