@@ -2,10 +2,13 @@
 id: PRD-004
 title: Onboarding Channels
 service: bff
-status: draft
+status: approved
 owner: Repository owner
 reviewers:
   - Repository owner (security review)
+approvers:
+  - Repository owner
+approved_at: 2026-12-30
 target_release: 0.2.0
 security_impact: true
 data_classification: restricted

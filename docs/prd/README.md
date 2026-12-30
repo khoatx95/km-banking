@@ -11,7 +11,7 @@ or `services/<name>/prd/PRD-NNN-short-slug.md`.
 | [PRD-001](PRD-001-onboarding-core.md) Onboarding Core | The orchestrator and the nine services it directs | approved |
 | [PRD-002](PRD-002-integration-adapters.md) Integration Adapters | National ID, eKYC vendor, watchlists, telco, core banking, e-signature, push and email | approved |
 | [PRD-003](PRD-003-data-platform.md) Onboarding Data Platform | PostgreSQL, Kafka, encrypted object store and the audit log | approved |
-| [PRD-004](PRD-004-onboarding-channels.md) Onboarding Channels | Gateway, mobile app backend, staff console and acceptance of the terms | draft |
+| [PRD-004](PRD-004-onboarding-channels.md) Onboarding Channels | Gateway, mobile app backend, staff console and acceptance of the terms | approved |
 
 The architecture that meets each approved PRD is in [docs/architecture](../architecture/README.md).
 
