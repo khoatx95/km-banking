@@ -6,8 +6,8 @@ Usage: python3 scripts/backup.py <service> [--if-older-than HOURS]
        python3 scripts/backup.py <service> --restore-objects <file>.manifest
        python3 scripts/backup.py <service> --schedule | --unschedule
 
-A backup is a pg_dump of the database, encrypted with the service's backup key, and, for a service with object storage, a copy of every object
-the database names, both in volumes of the deployment. The database and the object store must be
+A backup is a pg_dump of the database, encrypted with the service's backup key, and, for a service
+with object storage, a copy of every object the database names, both in volumes of the deployment. The database and the object store must be
 running. With --if-older-than, no backup is made while the newest dump is younger.
 
 The last 5 are kept (DEC-013 K26 Q2). A service with "expireAfterDays" (PRD-003 FR-025, DEC-019 Q6)
@@ -20,7 +20,9 @@ first; restore the database of the same name beforehand (services/<service>/RUNB
 
 --schedule installs a macOS LaunchAgent for this user that looks every hour and backs up when the
 newest dump is older than 23 hours, so backups are at most 24 hours apart while the machine is on and
-Docker runs. Delivery schedules it for a service whose backups expire. It logs to ~/Library/Logs/kbi-backup-<service>.log. --unschedule removes it.
+Docker runs. A scheduled run also starts the restore drill when none passed for 30 days and sends the
+time of the last passed one, for the alert after 40 days (PRD-003 NFR-008, DEC-036).
+Delivery schedules it for a service whose backups expire. It logs to ~/Library/Logs/kbi-backup-<service>.log. --unschedule removes it.
 """
 import argparse
 from datetime import datetime, timezone
@@ -45,6 +47,8 @@ AGENTS = Path.home() / "Library/LaunchAgents"
 LOGS = Path.home() / "Library/Logs"
 EVERY_SECONDS = 3600
 DUE_AFTER_HOURS = 23
+DRILL_EVERY_DAYS = 30
+DRILL_REPORTS = REPO / "build/reports/restore-drill"
 
 
 class BackupError(Exception):
@@ -78,25 +82,55 @@ def newest_age_hours(sh, database, now):
     return None if taken is None else (now.timestamp() - taken) / 3600
 
 
-def metric(service, taken, now):
-    """The OTLP JSON body of the time of the newest dump; Prometheus names it kbi_backup_newest_seconds."""
+def metric(service, taken, now, name="kbi.backup.newest"):
+    """The OTLP JSON body of a Unix time, by default of the newest dump; Prometheus adds the unit to the
+    name, as in kbi_backup_newest_seconds."""
     attributes = [{"key": key, "value": {"stringValue": value}}
                   for key, value in (("service.name", service), ("service.namespace", "kbi"))]
     point = {"timeUnixNano": str(int(now.timestamp() * 1_000_000_000)), "asInt": str(taken)}
     return json.dumps({"resourceMetrics": [{"resource": {"attributes": attributes}, "scopeMetrics": [{
         "scope": {"name": "kbi.backup"},
-        "metrics": [{"name": "kbi.backup.newest", "unit": "s", "gauge": {"dataPoints": [point]}}]}]}]}).encode()
+        "metrics": [{"name": name, "unit": "s", "gauge": {"dataPoints": [point]}}]}]}]}).encode()
 
 
 def report_newest(sh, service, database, say, now):
     """Sends the newest dump's time for the alert; a Prometheus that does not answer stops nothing."""
     taken = newest_taken(sh, database)
-    if taken is None:
-        return
+    if taken is not None:
+        send(sh, service, metric(service, taken, now()), say)
+
+
+def send(sh, service, body, say):
     url = f"http://127.0.0.1:{os.environ.get('PROMETHEUS_PORT', '19090')}/api/v1/otlp/v1/metrics"
-    status = sh.post(url, metric(service, taken, now()))
+    status = sh.post(url, body)
     if status != 200:
         say(f"WARNING: {service}: Prometheus did not take the backup metric (status {status})")
+
+
+def last_passed_drill(service):
+    """When the last restore drill passed, in Unix seconds, from its report; None without one."""
+    try:
+        report = json.loads((DRILL_REPORTS / f"{service}.json").read_text(encoding="utf-8"))
+        if report["result"] != "passed":
+            return None
+        return int(datetime.fromisoformat(report["checkedAt"]).timestamp())
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def drill_if_due(service, sh=None, say=print, now=lambda: datetime.now(timezone.utc)):
+    """Runs the restore drill when none passed for DRILL_EVERY_DAYS, so that a database is also drilled
+    without a delivery (PRD-003 NFR-008), and sends the time of the last passed one for the alert."""
+    sh = sh or deliver.Shell()
+    passed = last_passed_drill(service)
+    if passed is None or now().timestamp() - passed > DRILL_EVERY_DAYS * 86400:
+        result = sh.run([sys.executable, str(REPO / "scripts/restore-drill.py"), service], check=False)
+        say(result.stdout.strip())
+        if result.returncode != 0:
+            raise BackupError(f"the restore drill of {service} failed")
+        passed = last_passed_drill(service)
+    if passed is not None:
+        send(sh, service, metric(service, passed, now(), "kbi.restore.drill.passed"), say)
 
 
 def back_up(service, older_than=None, sh=None, say=print, now=lambda: datetime.now(timezone.utc)):
@@ -193,6 +227,8 @@ def main(argv):
             restore_objects(args.service, args.restore_objects)
         else:
             back_up(args.service, args.if_older_than)
+            if args.if_older_than is not None:
+                drill_if_due(args.service)
     except (BackupError, deliver.DeliveryError, object_storage.ObjectStorageError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1

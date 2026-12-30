@@ -69,6 +69,9 @@ calls in hand have 20 seconds to finish. An operation that a killed process left
   [local delivery](../../deploy/local/README.md#data).
 - After a restore, operations between the backup and the failure are unknown to the service; repeat
   an operation that cannot be repeated only after looking it up at the provider.
+- Alert `RestoreDrillOverdue` (Prometheus): no passed restore drill for 40 days. Run
+  `python3 scripts/restore-drill.py integration` and repair what it reports before 90 days pass
+  (PRD-003 NFR-008).
 - Alert `BackupMissing` (Prometheus): no successful backup for 26 hours. Run
   `python3 scripts/backup.py integration`.
 

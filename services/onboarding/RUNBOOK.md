@@ -70,6 +70,9 @@ after the start.
   [local delivery](../../deploy/local/README.md#data).
 - A restored database is behind the other services: results that arrived after the backup are read
   again from Kafka only within its retention of 7 days.
+- Alert `RestoreDrillOverdue` (Prometheus): no passed restore drill for 40 days. Run
+  `python3 scripts/restore-drill.py onboarding` and repair what it reports before 90 days pass
+  (PRD-003 NFR-008).
 - Alert `BackupMissing` (Prometheus): no successful backup for 26 hours. Read the log, check that
   Docker and `kbi-local-onboarding-db-1` run, then run `python3 scripts/backup.py onboarding`.
 

@@ -68,6 +68,9 @@ seconds, and unread events stay in Kafka for 7 days.
   Restoring is described in [local delivery](../../deploy/local/README.md#data).
 - The objects and the data keys in the database are both encrypted. Neither can be read without the
   wrapping key in OpenBao: keep OpenBao's own backup as long as any backup of this service.
+- Alert `RestoreDrillOverdue` (Prometheus): no passed restore drill for 40 days. Run
+  `python3 scripts/restore-drill.py document` and repair what it reports before 90 days pass
+  (PRD-003 NFR-008).
 - Alert `BackupMissing` (Prometheus): no successful backup for 26 hours. Read the log, check that
   Docker, `kbi-local-document-db-1` and `kbi-local-document-objects-1` run, then run
   `python3 scripts/backup.py document`.

@@ -126,7 +126,9 @@ outside the stack trusts the local authority, whose certificate is in the Keycha
   an onboarding service (`expireAfterDays` in `SERVICES`, now `audit`, `application`, `onboarding`, `identity`, `screening`, `ekyc`, `risk`, `review`, `provisioning`, `notification`, `document` and `integration`) keeps every backup until it is
   35 days old, and of its delivery backups at most the last 5. Delivery and every run of
   `scripts/backup.py` remove what is due, so it happens while the machine is on and Docker runs.
-  Delivery schedules these services' daily backup. Each run of `scripts/backup.py` sends the time of
+  Delivery schedules these services' daily backup. The scheduled run also starts the restore drill
+  when none passed for 30 days, and Prometheus raises `RestoreDrillOverdue` after 40 (PRD-003 NFR-008,
+  [DEC-036](../../knowledge/decisions/DEC-036-scheduled-restore-drill.md)). Each run of `scripts/backup.py` sends the time of
   the newest dump to Prometheus, which raises `BackupMissing` after 26 hours without a successful
   backup. The signature copies do not expire: they hold hashes only.
   Then a restore drill (`python3 scripts/restore-drill.py <name> [--backup <file>]`) restores

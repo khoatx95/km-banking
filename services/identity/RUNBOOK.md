@@ -68,6 +68,9 @@ while it is still valid (3 minutes).
   [local delivery](../../deploy/local/README.md#data).
 - A restored database cannot read its numbers without the same `IDENTITY_COLUMN_KEY`, and finds no
   customer by number without the same `IDENTITY_HASH_KEY`: keep both as long as any backup.
+- Alert `RestoreDrillOverdue` (Prometheus): no passed restore drill for 40 days. Run
+  `python3 scripts/restore-drill.py identity` and repair what it reports before 90 days pass
+  (PRD-003 NFR-008).
 - Alert `BackupMissing` (Prometheus): no successful backup for 26 hours. Read the log, check that
   Docker and `kbi-local-identity-db-1` run, then run `python3 scripts/backup.py identity`.
 

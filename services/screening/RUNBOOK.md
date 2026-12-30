@@ -74,6 +74,9 @@ seconds, and unread events stay in Kafka for 7 days.
   [local delivery](../../deploy/local/README.md#data).
 - A restored database matches no listed or duplicate number without the same `SCREENING_HASH_KEY`:
   keep the key as long as any backup.
+- Alert `RestoreDrillOverdue` (Prometheus): no passed restore drill for 40 days. Run
+  `python3 scripts/restore-drill.py screening` and repair what it reports before 90 days pass
+  (PRD-003 NFR-008).
 - Alert `BackupMissing` (Prometheus): no successful backup for 26 hours. Read the log, check that
   Docker and `kbi-local-screening-db-1` run, then run `python3 scripts/backup.py screening`.
 

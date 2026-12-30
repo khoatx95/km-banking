@@ -64,6 +64,9 @@ seconds, and unread events stay in Kafka for 7 days.
   `~/Library/Logs/kbi-backup-ekyc.log`). A backup is deleted after 35 days. The restore drill is
   `python3 scripts/restore-drill.py ekyc`. Restoring is described in
   [local delivery](../../deploy/local/README.md#data).
+- Alert `RestoreDrillOverdue` (Prometheus): no passed restore drill for 40 days. Run
+  `python3 scripts/restore-drill.py ekyc` and repair what it reports before 90 days pass
+  (PRD-003 NFR-008).
 - Alert `BackupMissing` (Prometheus): no successful backup for 26 hours. Read the log, check that
   Docker and `kbi-local-ekyc-db-1` run, then run `python3 scripts/backup.py ekyc`.
 

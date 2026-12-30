@@ -332,13 +332,56 @@ sh = FakeShell(modified=str(taken))
 backup.back_up("demo", 23, sh=sh, say=lambda _: None, now=lambda: now)
 expect(not sh.posts and len(sh.commands) == 1, "a service without an age limit sends nothing")
 
-# The alert, by promtool.
+# The scheduled run drills when no drill passed for 30 days (PRD-003 NFR-008).
+reports = Path(tempfile.mkdtemp(prefix="kbi-drills-"))
+
+
+def drilled_report(result, days_ago):
+    (reports / "demo.json").write_text(json.dumps(
+        {"result": result, "checkedAt": datetime.fromtimestamp(now.timestamp() - days_ago * 86400,
+                                                               timezone.utc).isoformat()}))
+
+
+def drills(sh):
+    return [c for c in sh.commands if any(str(a).endswith("restore-drill.py") for a in c)]
+
+
+try:
+    with patch.object(backup, "DRILL_REPORTS", reports):
+        for result, days_ago, due in (("passed", 29, False), ("passed", 31, True), ("failed", 1, True)):
+            drilled_report(result, days_ago)
+            sh = FakeShell()
+            backup.drill_if_due("demo", sh=sh, say=lambda _: None, now=lambda: now)
+            expect(bool(drills(sh)) == due and (not due or drills(sh)[0][-1] == "demo"),
+                   f"a drill that {result} {days_ago} days ago: {sh.commands}")
+        drilled_report("passed", 29)
+        sh = FakeShell()
+        backup.drill_if_due("demo", sh=sh, say=lambda _: None, now=lambda: now)
+        point = sh.posts[0][1]["resourceMetrics"][0]["scopeMetrics"][0]["metrics"][0]
+        expect(point["name"] == "kbi.restore.drill.passed"
+               and point["gauge"]["dataPoints"][0]["asInt"] == str(int(now.timestamp()) - 29 * 86400),
+               f"the last passed drill's time is sent: {point}")
+        (reports / "demo.json").unlink()
+        sh = FakeShell(objects_status=0)
+        backup.drill_if_due("demo", sh=sh, say=lambda _: None, now=lambda: now)
+        expect(drills(sh) and not sh.posts, "without a report there is a drill and nothing to send")
+finally:
+    shutil.rmtree(reports, ignore_errors=True)
+
+# The alerts, by promtool.
 directory = Path(tempfile.mkdtemp(prefix="kbi-rules-"))
 try:
     (directory / "backups.yaml").write_bytes(deliver.backup_rules(["demo"]))
     alert = {"exp_labels": {"severity": "critical", "service": "demo", "job": "kbi/demo"},
              "exp_annotations": {"summary": "demo has had no successful backup for 26 hours"}}
+    drill_alert = {"exp_labels": {"severity": "critical", "service": "demo", "job": "kbi/demo"},
+                   "exp_annotations": {"summary": "demo has had no passed restore drill for 40 days"}}
     cases = [
+        # A drill that passed at the start: quiet after 39 days, firing after 41.
+        {"interval": "1d", "input_series": [{"series": 'kbi_restore_drill_passed_seconds{job="kbi/demo"}',
+                                             "values": "0x45"}],
+         "alert_rule_test": [{"eval_time": "39d", "alertname": "RestoreDrillOverdue", "exp_alerts": []},
+                             {"eval_time": "41d", "alertname": "RestoreDrillOverdue", "exp_alerts": [drill_alert]}]},
         # A backup an hour old at the start, and no newer one: quiet at 25 hours, firing at 27.
         {"interval": "1h", "input_series": [{"series": 'kbi_backup_newest_seconds{job="kbi/demo"}',
                                              "values": "0x30"}],
@@ -362,4 +405,5 @@ expect(valid, "the key layout of the service")
 print("Backup checks passed: valid sh with credentials only in the environment and only well-formed names; the "
       "database is dumped before its objects are copied; the drill restores into an empty store without a network "
       "and fails on a missing or altered object; scheduled runs keep backups under 24 hours apart; expiring "
-      "services lose every backup after 35 days and raise an alert after 26 hours without one.")
+      "services lose every backup after 35 days and raise an alert after 26 hours without one; scheduled runs "
+      "drill after 30 days without a passed drill, with an alert after 40.")

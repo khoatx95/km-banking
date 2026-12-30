@@ -26,7 +26,9 @@ with which tool, key or place of the key.
 
 ## When
 
-Every backup taken from now on. Revisit before a deployment outside one developer machine, which
+Every backup taken from now on. It closes the backup part of the NFR-006 gap that
+[DEC-022](DEC-022-audit-implementation-choices.md) and
+[DEC-023](DEC-023-application-service-choices.md) record. Revisit before a deployment outside one developer machine, which
 needs a key service, rotation and a second place for the copies.
 
 ## How
@@ -64,6 +66,7 @@ suggestion and to record the decisions. The table holds what Claude chose.
 | Keycloak | Its database is not backed up, as before |
 | Existing schedule | A service delivered before this change has no backup key: its scheduled backup fails, and `BackupMissing` follows, until it is delivered again |
 | Telemetry in transit | NFR-006 also covers traces and metrics, which still travel without TLS |
+| Database and object volumes | NFR-006: the live volumes are still not encrypted by the stack; only the disk encryption of the machine covers them |
 
 ### User decision
 

@@ -63,6 +63,9 @@ for 7 days. `docker start kbi-local-application-1` resumes where it stopped.
   [local delivery](../../deploy/local/README.md#data).
 - A restored database needs the keys that wrote its rows. Losing `APPLICATION_DATA_KEY` makes the
   stored values unreadable for good.
+- Alert `RestoreDrillOverdue` (Prometheus): no passed restore drill for 40 days. Run
+  `python3 scripts/restore-drill.py application` and repair what it reports before 90 days pass
+  (PRD-003 NFR-008).
 - Alert `BackupMissing` (Prometheus): no successful backup for 26 hours. Read the log, check that
   Docker and `kbi-local-application-db-1` run, then run `python3 scripts/backup.py application`.
 

@@ -742,6 +742,8 @@ DUMPS = "*.dump *.dump.gpg"
 BACKUPS_KEPT = 5
 # A service whose backups expire raises an alert when it had no successful backup for this long.
 BACKUP_ALERT_HOURS = 26
+# scripts/backup.py drills every 30 days; PRD-003 NFR-008 allows 90 between two passed drills.
+DRILL_ALERT_DAYS = 40
 COMMAND_TIMEOUT = 1800  # seconds; a Docker that stopped answering must not hang a run for hours
 
 for _name, _config in SERVICES.items():
@@ -855,8 +857,9 @@ def socket_group(sh):
 
 
 def backup_rules(names):
-    """One alert for each service whose backups expire: no successful backup for 26 hours, after which a
-    service would in time have none left (SAD-003 Backups). scripts/backup.py sends the metric."""
+    """Two alerts for each service whose backups expire: no successful backup for 26 hours, after which a
+    service would in time have none left (SAD-003 Backups), and no passed restore drill for 40 days (PRD-003
+    NFR-008). scripts/backup.py sends both metrics."""
     rules = ["groups:", "  - name: backups", "    rules:"]
     for name in names:
         series = f'kbi_backup_newest_seconds{{job="kbi/{name}"}}[30d]'
@@ -870,6 +873,17 @@ def backup_rules(names):
                   f"          service: {name}",
                   "        annotations:",
                   f"          summary: {name} has had no successful backup for {BACKUP_ALERT_HOURS} hours"]
+        series = f'kbi_restore_drill_passed_seconds{{job="kbi/{name}"}}[30d]'
+        rules += ["      - alert: RestoreDrillOverdue",
+                  "        expr: |",
+                  f"          time() - last_over_time({series}) > {DRILL_ALERT_DAYS * 86400}",
+                  f"          or absent_over_time({series})",
+                  "        for: 2h",
+                  "        labels:",
+                  "          severity: critical",
+                  f"          service: {name}",
+                  "        annotations:",
+                  f"          summary: {name} has had no passed restore drill for {DRILL_ALERT_DAYS} days"]
     return ("\n".join(rules) + "\n").encode()
 
 
