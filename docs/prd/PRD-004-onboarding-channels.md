@@ -25,6 +25,7 @@ related_decisions:
   - DEC-027
   - DEC-028
   - DEC-032
+  - DEC-038
 tags:
   - onboarding
   - channels
@@ -123,9 +124,10 @@ find what waits for them.
 - **FR-020**: An auditor MUST be able to search the audit log by application, actor, action and time in `console`, page by page.
 - **FR-021**: A compliance person MUST be able to ask in `console` to place or lift a legal hold with a reason code and a case reference, and another compliance person to confirm it.
 - **FR-022**: `audit` MUST list the legal hold requests by status, page by page, to the auditor and compliance roles, and `console` MUST show the list. An auditor MUST NOT be able to ask for or confirm a hold.
-- **FR-023**: A compliance person MUST be able to propose a whole blocklist in `console` from a file of at most 50,000 identity numbers, and another compliance person to approve it.
+- **FR-023**: A compliance person MUST be able to propose a whole blocklist in `console` from a file of at most 50,000 identity numbers, and another compliance person to approve it by uploading their own copy of the list.
 - **FR-024**: `screening` MUST list the imports that wait for approval to the compliance role, each with its proposer, time, number of entries, and the counts of entries added and removed against the list in force. It MUST NOT return an identity number.
-- **FR-025**: `console` MUST pass a blocklist file to `screening` without storing it, and MUST NOT show its numbers again.
+- **FR-025**: `console` MUST pass the blocklist file of the proposer and of the approver to `screening` without storing it, and MUST NOT show its numbers again.
+- **FR-026**: `screening` MUST put a proposed blocklist in force only when the approver's copy holds the same identity numbers, in any order. Otherwise it MUST answer HTTP 409 without naming a number, and MUST keep the list in force and the proposal unchanged. It MUST compare keyed hashes and MUST NOT store the copy.
 
 ## Non-Functional Requirements
 
@@ -158,8 +160,9 @@ find what waits for them.
 - **AC-017** (Refs: NFR-004): After the journeys of AC-001 and AC-002, a search of logs, traces and metrics finds none of the test identity data, codes or tokens.
 - **AC-018** (Refs: FR-020, NFR-007): An auditor finds the entries of one application in the console within the target, and the search has its own audit entry. A reviewer sees no search screen, and a search with the reviewer's token gets HTTP 403.
 - **AC-019** (Refs: FR-021, FR-022): A second compliance person finds a hold request in the waiting list and confirms it, and confirming the own request gets HTTP 403. An auditor sees the request, and a confirmation with the auditor's token gets HTTP 403.
-- **AC-020** (Refs: FR-023, FR-024): A second compliance person sees the counts of a proposed list of 50,000 numbers and approves it, and approving the own proposal gets HTTP 403.
-- **AC-021** (Refs: FR-025, NFR-004, NFR-005): After an upload of a blocklist, its numbers are in no file or log of the console and not in the browser storage or cache.
+- **AC-020** (Refs: FR-023, FR-024): A second compliance person sees the counts of a proposed list of 50,000 numbers and approves it with their own copy, and approving the own proposal gets HTTP 403.
+- **AC-021** (Refs: FR-025, NFR-004, NFR-005): After the uploads of the proposer and the approver, the numbers are in no file or log of the console and not in the browser storage or cache.
+- **AC-022** (Refs: FR-026): A copy with the same count but one other number gets HTTP 409, the answer holds no number, and the earlier list stays in force. The proposal can still be approved with a copy that matches.
 
 ```gherkin
 Feature: Onboarding through the public entry points

@@ -69,6 +69,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-035](DEC-035-backup-encryption.md) Encryption of database backups | none | GnuPG with AES-256, one key for each database, decrypt before restore, and what stays unmet | decided |
 | [DEC-036](DEC-036-scheduled-restore-drill.md) Restore drills without a delivery | none | The scheduled backup job drills after 30 days without a passed drill, alert after 40, and what stays unmet | decided |
 | [DEC-037](DEC-037-telemetry-over-tls.md) Traces and metrics over TLS | none | Certificates for Jaeger and Prometheus, TLS-only receivers, senders that trust the local authority alone | decided |
+| [DEC-038](DEC-038-staff-console-choices.md) Waiting lists, blocklist check, export and speed of the staff console | none | `console`, legal hold operations of `audit`, blocklist operations of `screening` (PRD-004) | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no
