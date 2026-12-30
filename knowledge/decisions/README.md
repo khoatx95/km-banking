@@ -70,6 +70,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-036](DEC-036-scheduled-restore-drill.md) Restore drills without a delivery | none | The scheduled backup job drills after 30 days without a passed drill, alert after 40, and what stays unmet | decided |
 | [DEC-037](DEC-037-telemetry-over-tls.md) Traces and metrics over TLS | none | Certificates for Jaeger and Prometheus, TLS-only receivers, senders that trust the local authority alone | decided |
 | [DEC-038](DEC-038-staff-console-choices.md) Waiting lists, blocklist check, export and speed of the staff console | none | `console`, legal hold operations of `audit`, blocklist operations of `screening` (PRD-004) | decided |
+| [DEC-039](DEC-039-channel-platform-choices.md) Platform choices of the onboarding channels | PC-011, PC-064, PAT-049, STC-017, STC-047 | `gateway`, `bff` and `console`: gateway product, pages, staff sessions, sign-in address, session length (PRD-004) | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

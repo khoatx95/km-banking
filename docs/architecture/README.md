@@ -11,8 +11,10 @@ its requirements. Rules for all services are in
 | [SAD-001](SAD-001-onboarding-core.md) Onboarding Core Architecture | [PRD-001](../prd/PRD-001-onboarding-core.md) | Orchestrator, nine capability services, commands, timers and compensation | approved |
 | [SAD-002](SAD-002-integration-adapters.md) Integration Adapters Architecture | [PRD-002](../prd/PRD-002-integration-adapters.md) | Adapter isolation, outcomes, callbacks and provider change | approved |
 | [SAD-003](SAD-003-data-platform.md) Onboarding Data Platform Architecture | [PRD-003](../prd/PRD-003-data-platform.md) | Outbox, inbox, encryption, audit chain, retention and erasure | approved |
+| [SAD-004](SAD-004-onboarding-channels.md) Onboarding Channels Architecture | [PRD-004](../prd/PRD-004-onboarding-channels.md) | Gateway, app backend, staff console, acceptance of the terms and waiting lists | in-review |
 
-The documents apply [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md).
+The documents apply [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md), and SAD-004 also
+[DEC-039](../../knowledge/decisions/DEC-039-channel-platform-choices.md).
 
 ## Lifecycle
 
