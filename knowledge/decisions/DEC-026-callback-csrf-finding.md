@@ -5,11 +5,11 @@
 SonarQube reports the CSRF setting of `integration` as disabled protection (rule `java:S4502`,
 vulnerability), which fails the Quality Gate. Whether to accept the finding, and how.
 
-- Status: pending
+- Status: decided
 - Conflict / relationship IDs: none
 - Opened: 2026-12-29
-- Decided: not yet
-- Decision maker: the repository owner
+- Decided: 2026-12-30
+- Decision maker: the repository owner (user)
 - Supersedes / superseded by: none
 
 ## Why
@@ -46,7 +46,23 @@ Question: how should the finding be accepted?
 
 ### User decision
 
-None yet.
+On 2026-12-30 the user answered "Go ahead with A for dec 026".
+
+- Scope: the one finding of `java:S4502` on the CSRF setting of `integration`, issue
+  `AaLCsf1dDQhkU8K4t5Vp` on `dev`. No other finding, rule or file.
+- Condition: a change of the callback or of its authentication reopens the question.
+- Not yet done: on 2026-12-30 the issue is still open in SonarQube Cloud. The session had no token,
+  so the owner marks it.
+
+### Step for the owner
+
+1. Sign in and open the
+   [issue](https://sonarcloud.io/project/issues?id=khoatx95_km-banking&branch=dev&open=AaLCsf1dDQhkU8K4t5Vp).
+2. Change its status from "Open" to "Accept", with this comment:
+
+   > Accepted under DEC-026: the CSRF check is skipped only for a request under /v1/callbacks/ that
+   > carries X-Provider-Signature and no cookie. The signature over the body is verified before
+   > anything happens.
 
 ## Trade-offs
 
@@ -63,4 +79,6 @@ None yet.
 ## Verification
 
 - `./mvnw --batch-mode verify` in `services/integration`.
-- The `sonarqube` job of the next push: no other new issue, and this one accepted.
+- SonarQube Cloud shows the issue as accepted, with the comment.
+- The `sonarqube` job of the next push of `dev`: the Quality Gate passes and reports no other new
+  issue.
