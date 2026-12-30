@@ -5,7 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-/** Checks the ID card, face and liveness of applicants. */
+/** Decides about each application from the results of the checks. */
 @SpringBootApplication(scanBasePackages = "com.kbi.risk")
 @ConfigurationPropertiesScan
 @EnableScheduling

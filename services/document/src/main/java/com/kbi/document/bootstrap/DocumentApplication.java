@@ -5,7 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-/** Screens applicants against watchlists, the blocklist and the existing customers. */
+/** Keeps the files of applications, grants one-time reads and signs the terms. */
 @SpringBootApplication(scanBasePackages = "com.kbi.document")
 @ConfigurationPropertiesScan
 @EnableScheduling
