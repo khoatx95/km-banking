@@ -24,7 +24,7 @@ import java.util.UUID;
  */
 public class ClosureService implements ClosureUseCase {
   private static final String SERVICE = "provisioning";
-  private static final ZoneId BANK = ZoneId.of("Asia/Ho_Chi_Minh");
+  private static final ZoneId BANK_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
   private final Stores stores;
   private final CoreBank bank;
@@ -78,7 +78,7 @@ public class ClosureService implements ClosureUseCase {
     if (request.state() == RequestState.CLOSED) {
       var answered = request.announced();
       stores.requests().save(answered);
-      stores.events().accountClosed(answered, LocalDate.ofInstant(now, BANK));
+      stores.events().accountClosed(answered, LocalDate.ofInstant(now, BANK_ZONE));
       return Optional.empty();
     }
     var closing = request.in(RequestState.CLOSING);
@@ -104,7 +104,7 @@ public class ClosureService implements ClosureUseCase {
 
   private boolean closed(ProvisioningRequest held, BankRecords found) {
     var now = clock.instant();
-    LocalDate today = LocalDate.ofInstant(now, BANK);
+    LocalDate today = LocalDate.ofInstant(now, BANK_ZONE);
     var next =
         stores
             .requests()

@@ -38,7 +38,7 @@ public class Opening {
       return new Tried(why, BankRecords.NONE, false);
     }
 
-    boolean created() {
+    boolean opened() {
       return outcome.equals(CREATED);
     }
   }

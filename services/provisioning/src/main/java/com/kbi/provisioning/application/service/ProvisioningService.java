@@ -85,7 +85,7 @@ public class ProvisioningService implements ProvisionUseCase {
     ProvisioningRequest next = current.released(tried.found(), tried.unanswered(), now);
     stores.requests().finished(held, tried.outcome(), now);
     // A closure that arrived meanwhile wins: the records are then closed, not announced.
-    if (next.state() == RequestState.OPEN && tried.created()) {
+    if (next.state() == RequestState.OPEN && tried.opened()) {
       next = next.in(RequestState.COMPLETED).announced();
       stores.events().accountCreated(next);
     } else if (next.state() == RequestState.OPEN && next.spent()) {
@@ -100,7 +100,7 @@ public class ProvisioningService implements ProvisionUseCase {
             new AuditFact(
                 SERVICE,
                 "account-opening-tried",
-                tried.created() ? "COMPLETED" : "FAILED",
+                tried.opened() ? "COMPLETED" : "FAILED",
                 List.of(tried.outcome(), "try." + next.progress().tries()),
                 next.command().commandId().toString()),
             next.applicationId());
