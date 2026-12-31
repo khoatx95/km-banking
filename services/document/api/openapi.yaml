@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Document API
-  version: 1.0.0
-  description: Files of an application and the grants that let them be read once (PRD-001 FR-020, FR-021). The upload
-    takes the step token of the customer; every other operation takes a token of one caller.
+  version: 1.1.0
+  description: Files of an application, the grants that let them be read once (PRD-001 FR-020, FR-021) and the text
+    of the terms (PRD-004 FR-008). The upload and the terms take the step token of the customer; every other
+    operation takes a token of one caller.
   contact:
     name: Repository owner
   license:
@@ -17,6 +18,8 @@ tags:
   description: Files of an application.
 - name: grants
   description: Reading a file once.
+- name: terms
+  description: The terms that the customer reads and signs.
 - name: dead-letters
   description: Events that could not be processed.
 security:
@@ -113,6 +116,44 @@ paths:
           description: No valid token.
         '403':
           description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/terms/{version}:
+    parameters:
+    - $ref: '#/components/parameters/ApplicationId'
+    - name: version
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9_.-]{1,40}$
+    get:
+      tags:
+      - terms
+      operationId: readTerms
+      summary: The text of one approved version of the terms
+      description: Step token of the applicant. The body holds the exact bytes that are signed, so its SHA-256
+        is the digest that a signing names.
+      security:
+      - applicantStep: []
+      responses:
+        '200':
+          description: The text.
+          content:
+            text/plain:
+              schema:
+                type: string
+                maxLength: 100000
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
         '413':
           description: The request is larger than any request of this API.
         '503':

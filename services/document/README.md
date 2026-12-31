@@ -64,6 +64,11 @@ approver and its approval time. The service registers each with the SHA-256 of i
 refuses a known version with other words. `onboarding` shows the applicant the same digest, and the
 service signs only a version and digest that it holds. `DOCUMENT_TERMS` names another file.
 
+The applicant reads the text of a version with their step token at
+`GET /v1/applications/{applicationId}/terms/{version}`
+([PRD-004](../../docs/prd/PRD-004-onboarding-channels.md) FR-008). The answer holds the exact bytes
+that are signed, so the caller can check the digest.
+
 ## Standards that shape it
 
 - [Coding](../../knowledge/standards/01-coding-standards.md) and

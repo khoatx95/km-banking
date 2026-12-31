@@ -11,7 +11,7 @@ object store. It serves applicants, `ekyc`, `integration` and `review` on `https
 | Containers | `kbi-local-document-1`, `kbi-local-document-db-1`, `kbi-local-document-objects-1` (SeaweedFS); `application`, `integration`, `identity`, and the shared Kafka, Kafka Connect, Keycloak and OpenBao ([platform](../../deploy/local/README.md#platform)) |
 | Volumes | `kbi-local_document-db-data`, `kbi-local_document-db-backups`, `kbi-local_document-objects-data`, `kbi-local_document-objects-backups`, and the certificate volumes |
 | Outbox relay | Connector `document` in Kafka Connect, publishing `document.*` |
-| Callers | Step tokens of `identity` (upload); the clients `ekyc`, `integration` and `review`; staff with the role `operator` (dead letters) |
+| Callers | Step tokens of `identity` (upload and terms text); the clients `ekyc`, `integration` and `review`; staff with the role `operator` (dead letters) |
 
 | Job | When (UTC) |
 | --- | --- |

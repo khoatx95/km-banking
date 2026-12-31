@@ -144,7 +144,7 @@ class SecurityIT extends Stack {
             .filter(info -> info.getPatternValues().stream().anyMatch(p -> p.startsWith("/v1/")))
             .toList();
 
-    assertThat(operations).hasSize(5);
+    assertThat(operations).hasSize(6);
     for (var operation : operations) {
       String path =
           operation
@@ -153,10 +153,12 @@ class SecurityIT extends Stack {
               .next()
               .replace("{applicationId}", UUID.randomUUID().toString())
               .replace("{fileId}", UUID.randomUUID().toString())
-              .replace("{grant}", "a".repeat(43));
+              .replace("{grant}", "a".repeat(43))
+              .replace("{version}", TERMS);
       String method = operation.getMethodsCondition().getMethods().iterator().next().name();
-      // The upload takes another kind of token, so a service token does not authenticate at all.
-      int unknown = "PUT".equals(method) ? 401 : 403;
+      // What takes the step token does not authenticate a service token at all.
+      boolean applicant = "PUT".equals(method) || path.contains("/terms/");
+      int unknown = applicant ? 401 : 403;
       assertThat(api().send(method, path, stranger, null, "application/json").status())
           .as(method + " " + path)
           .isEqualTo(unknown);

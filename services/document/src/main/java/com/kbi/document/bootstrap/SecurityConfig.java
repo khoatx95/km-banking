@@ -22,20 +22,23 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 
 /**
- * Two kinds of token: the step token of the customer for the upload, and Keycloak tokens of
- * services and staff with an allow-list for each operation (SAD-001).
+ * Two kinds of token: the step token of the customer for the upload and the terms, and Keycloak
+ * tokens of services and staff with an allow-list for each operation (SAD-001).
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
   @Bean
   @Order(1)
-  SecurityFilterChain uploads(HttpSecurity http, ServiceProperties properties, SslBundles all) {
+  SecurityFilterChain applicant(HttpSecurity http, ServiceProperties properties, SslBundles all) {
+    var paths = PathPatternRequestMatcher.withDefaults();
     return stateless(
             http.securityMatcher(
-                PathPatternRequestMatcher.withDefaults()
-                    .matcher(HttpMethod.PUT, "/v1/applications/*/files/*")))
+                new OrRequestMatcher(
+                    paths.matcher(HttpMethod.PUT, "/v1/applications/*/files/*"),
+                    paths.matcher(HttpMethod.GET, "/v1/applications/*/terms/*"))))
         .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
         .oauth2ResourceServer(server ->
             server
