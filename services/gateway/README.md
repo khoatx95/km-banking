@@ -7,7 +7,7 @@ to `bff` as `/v1/**` and `/console/**` to `console`, and nothing else. It checks
 `console` do. It is built on the servlet variant of Spring Cloud Gateway
 ([DEC-039](../../knowledge/decisions/DEC-039-channel-platform-choices.md)).
 
-What it does not have yet: `bff` and `console` are not built, so both routes answer 503.
+What it does not have yet: `console` is not built, so its route answers 503.
 
 - Base package: `com.kbi.gateway`
 - Java 21, Spring Boot, Spring Cloud Gateway; no database, no broker, no token
