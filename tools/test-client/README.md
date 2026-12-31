@@ -32,7 +32,8 @@ python3 scripts/test-journey.py
 python3 scripts/test-journey.py --terms   # with terms acceptance on
 ```
 
-Its own tests run when the image is built:
+Every platform setup builds its image, as `kbi-local/test-client`, because Compose needs one for each
+container that mounts a platform volume. Its own tests run in that build:
 
 ```bash
 docker build -t kbi-check/test-client:latest tools/test-client

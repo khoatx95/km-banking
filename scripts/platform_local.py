@@ -41,7 +41,11 @@ SECRETS |= {f"{name.upper()}_KAFKA_PASSWORD": "password" for name in READERS}
 CA_NAMES = ("LOCAL_CA_KEY", "LOCAL_CA_CERT")
 SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 # Images built from deploy/local/<directory>/Dockerfile and the Compose variable that names each.
-IMAGES = {"KEYCLOAK_IMAGE": "keycloak", "CONNECT_IMAGE": "connect", "SIMULATOR_IMAGE": "simulator"}
+IMAGES = {"KEYCLOAK_IMAGE": "keycloak", "CONNECT_IMAGE": "connect", "SIMULATOR_IMAGE": "simulator",
+          "TEST_CLIENT_IMAGE": "test-client"}
+# Images whose Dockerfile is elsewhere. Every container of the Compose file that mounts a platform
+# volume needs an image, also the test client, which runs on demand only (SAD-004).
+SOURCES = {"test-client": REPO / "tools/test-client"}
 # Containers of the platform, in start order; "connect" starts after its Kafka users exist.
 SERVERS = ["kafka", "keycloak-db", "keycloak", "bao", "simulator"]
 CONNECT_TOPICS = [("connect.configs", 1), ("connect.offsets", 3), ("connect.status", 3)]
@@ -228,7 +232,7 @@ def build_images(sh, tag="latest"):
         shutil.copytree(plugin, context / "debezium-connector-postgres")
         for variable, directory in IMAGES.items():
             images[variable] = f"kbi-local/{directory}:{tag}"
-            source = str(context) if directory == "connect" else str(LOCAL / directory)
+            source = str(context if directory == "connect" else SOURCES.get(directory, LOCAL / directory))
             sh.run(["docker", "build", "--quiet", "-t", images[variable], source])
     return images
 
@@ -444,7 +448,8 @@ def volume_user(volume):
     """The container that mounts a volume; creating it first creates the volume with Compose's labels."""
     platform = {"kafka-certs": "kafka", "keycloak-certs": "keycloak", "keycloak-import": "keycloak",
                 "keycloak-db-certs": "keycloak-db", "bao-config": "bao", "connect-config": "connect",
-                "simulator-certs": "simulator", "jaeger-certs": "jaeger", "prometheus-certs": "prometheus"}
+                "simulator-certs": "simulator", "test-client-certs": "test-client",
+                "jaeger-certs": "jaeger", "prometheus-certs": "prometheus"}
     if volume in platform:
         return platform[volume]
     # A service's certificates, or its database's.

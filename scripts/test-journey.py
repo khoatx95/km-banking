@@ -26,11 +26,11 @@ spec.loader.exec_module(deployed)
 deliver, platform_local, resource_guard = deployed.deliver, deployed.platform_local, deployed.resource_guard
 
 PROJECT = "kbi-journey"
-CLIENT = "kbi-check/test-client:latest"
 
 
-def build(tag, *arguments):
-    subprocess.run(["docker", "build", "--quiet", "-t", tag, *arguments], cwd=REPO, check=True)
+def build(tag, service):
+    subprocess.run(["docker", "build", "--quiet", "-t", tag, "-f", f"services/{service}/Dockerfile", "."],
+                   cwd=REPO, check=True)
 
 
 def journey(sh, images, terms, keep):
@@ -46,7 +46,6 @@ def journey(sh, images, terms, keep):
                     env.pop(variable, None)
             env["ONBOARDING_NEW_APPLICATIONS"] = "true"
             env["ONBOARDING_TERMS_ACCEPTANCE"] = "true" if terms else "false"
-            env["TEST_CLIENT_IMAGE"] = CLIENT
             deployed.start_stack(sh, env, images, PROJECT, identities)
             print(f"journey: stack {PROJECT} is up; the test client starts", flush=True)
             command = ["docker", "compose", "-f", str(deliver.COMPOSE), "--profile", "simulators", "-p", PROJECT,
@@ -84,8 +83,7 @@ def main(argv):
     for name in services:
         images[name] = given.get(name, f"kbi-check/{name}:latest")
         if name not in given:
-            build(images[name], "-f", f"services/{name}/Dockerfile", ".")
-    build(CLIENT, "tools/test-client")
+            build(images[name], name)
     return journey(deliver.Shell(), images, args.terms, args.keep)
 
 
