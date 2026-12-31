@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Screening API
-  version: 1.0.0
+  version: 1.1.0
   description: Results of screenings and the two-person import of the blocklist (PRD-001 FR-026 to FR-028). Each
     operation takes a token of one caller.
   contact:
@@ -50,6 +50,49 @@ paths:
           description: The request is larger than any request of this API.
         '503':
           $ref: '#/components/responses/Problem'
+  /v1/blocklist-imports:
+    get:
+      tags:
+      - blocklist
+      operationId: listBlocklistImports
+      summary: The imports that wait for approval, the oldest first
+      description: Compliance role. An import older than the list in force can no longer be approved and is left
+        out. The answer holds no identity number.
+      parameters:
+      - name: status
+        in: query
+        required: true
+        schema:
+          type: string
+          enum: [PENDING]
+      - name: cursor
+        in: query
+        description: The nextCursor of the page before.
+        schema:
+          type: string
+          pattern: ^[0-9]{1,18}$
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: One page of waiting imports.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingImports'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '503':
+          $ref: '#/components/responses/Problem'
   /v1/blocklist-imports/{importId}:
     parameters:
     - $ref: '#/components/parameters/ImportId'
@@ -95,9 +138,17 @@ paths:
       - blocklist
       operationId: approveBlocklist
       summary: Put a proposed blocklist in force
-      description: Compliance role, and not the person who proposed it.
+      description: Compliance role, and not the person who proposed it. The approver sends their own copy of the
+        list; it takes effect only if the copy holds the same numbers, in any order. The copy is compared as
+        keyed hashes and not stored.
       x-idempotency: repeatable
       x-idempotency-reason: A second approval is refused and changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Blocklist'
       responses:
         '200':
           description: In force.
@@ -117,6 +168,8 @@ paths:
           $ref: '#/components/responses/Problem'
         '413':
           description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
         '503':
           $ref: '#/components/responses/Problem'
   /v1/dead-letter-replays:
@@ -177,6 +230,48 @@ components:
           items:
             type: string
             pattern: ^[0-9]{12}$
+    PendingImports:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/PendingImport'
+        nextCursor:
+          type: [string, 'null']
+          pattern: ^[0-9]{1,18}$
+    PendingImport:
+      type: object
+      additionalProperties: false
+      required:
+      - importId
+      - proposedBy
+      - proposedAt
+      - entries
+      - additions
+      - removals
+      properties:
+        importId:
+          type: string
+          format: uuid
+        proposedBy:
+          type: string
+        proposedAt:
+          type: string
+          format: date-time
+        entries:
+          type: integer
+          minimum: 0
+        additions:
+          type: integer
+          minimum: 0
+        removals:
+          type: integer
+          minimum: 0
     Import:
       type: object
       additionalProperties: false

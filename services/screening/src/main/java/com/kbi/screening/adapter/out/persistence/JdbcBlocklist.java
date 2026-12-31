@@ -1,7 +1,9 @@
 package com.kbi.screening.adapter.out.persistence;
 
+import com.kbi.screening.application.model.PendingImport;
 import com.kbi.screening.application.port.out.Blocklist;
 import com.kbi.screening.domain.BlocklistImport;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,6 +13,24 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 public class JdbcBlocklist implements Blocklist {
   private static final String COLUMNS =
       "select import_id, list_version, proposed_by, approved_by from blocklist_import";
+
+  /**
+   * The waiting imports with their numbers of entries. An import older than the list in force can
+   * no longer be approved, so it does not wait.
+   */
+  private static final String PENDING =
+      "with in_force as (select import_id, list_version from blocklist_import where approved_by is"
+          + " not null order by list_version desc limit 1) select i.import_id, i.list_version,"
+          + " i.proposed_by, i.created_at, (select count(*) from blocklist_entry e where"
+          + " e.import_id = i.import_id) as entries, (select count(*) from blocklist_entry e where"
+          + " e.import_id = i.import_id and not exists (select 1 from blocklist_entry f join"
+          + " in_force using (import_id) where f.number_hash = e.number_hash)) as additions,"
+          + " (select count(*) from blocklist_entry f join in_force using (import_id) where not"
+          + " exists (select 1 from blocklist_entry e where e.import_id = i.import_id and"
+          + " e.number_hash = f.number_hash)) as removals from blocklist_import i where"
+          + " i.approved_by is null and i.list_version > :after and i.list_version >"
+          + " coalesce((select list_version from in_force), 0) order by i.list_version limit"
+          + " :limit";
 
   private final JdbcClient jdbc;
 
@@ -58,6 +78,23 @@ public class JdbcBlocklist implements Blocklist {
   public Optional<BlocklistImport> inForce() {
     return read(
         jdbc.sql(COLUMNS + " where approved_by is not null order by list_version desc limit 1"));
+  }
+
+  @Override
+  public List<PendingImport> pending(long afterVersion, int limit) {
+    return jdbc.sql(PENDING)
+        .param("after", afterVersion)
+        .param("limit", limit)
+        .query((row, number) ->
+            new PendingImport(
+                row.getObject("import_id", UUID.class),
+                row.getLong("list_version"),
+                row.getString("proposed_by"),
+                row.getObject("created_at", OffsetDateTime.class).toInstant(),
+                row.getLong("entries"),
+                row.getLong("additions"),
+                row.getLong("removals")))
+        .list();
   }
 
   @Override

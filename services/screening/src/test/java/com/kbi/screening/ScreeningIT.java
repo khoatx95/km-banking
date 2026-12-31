@@ -84,7 +84,7 @@ class ScreeningIT extends Stack {
     UUID importId = proposed("alice", applicant.number());
     assertThat(reasons(screen(applicant.application()))).doesNotContain("blocklist-match");
 
-    assertThat(approve(compliance("bob"), importId).status()).isEqualTo(200);
+    assertThat(approve(compliance("bob"), importId, applicant.number()).status()).isEqualTo(200);
     JsonNode result = screen(applicant.application());
 
     assertThat(reasons(result)).containsExactly("blocklist-match");

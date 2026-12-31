@@ -59,6 +59,24 @@ On 2026-12-30 the user wrote that these are their choices and not Claude's, and 
 They then answered: "Add both lists", "Upload the file again", "No export" and "2 seconds". They gave
 no further reasons.
 
+### Approved breaking change
+
+The approver's copy makes the body of `POST /v1/blocklist-imports/{importId}/approval` required, which
+breaks the contract of `screening`. [SAD-004](../../docs/architecture/SAD-004-onboarding-channels.md),
+approved by the user, keeps the contract at version 1, because `console` is its only caller, and enters
+the change in the [list of approved breaking changes](../../config/spectral/breaking-changes.json)
+([DEC-002](DEC-002-vulnerability-and-api-compatibility-gates.md)). The entry covers only these two
+revisions of the document:
+
+```api-breaking-change
+{
+  "document": "screening/api/openapi.yaml",
+  "baseSha256": "00201e7b5fa29bc5f017a412d6ee0df54faa7e16a2e436aa2725b2f94a6c53d6",
+  "sha256": "4725b52f204716bacfd2a4aad8273134d56612a93b4f91d95a3ac1a88f770222",
+  "decision": "knowledge/decisions/DEC-038-staff-console-choices.md"
+}
+```
+
 ## Trade-offs
 
 | Option | Benefits | Costs and risks | Requirements satisfied or unmet |

@@ -10,6 +10,8 @@ public enum Refusal {
   NOT_PENDING,
   /** The ID names an import of another person or with other numbers. */
   OTHER_CONTENT,
+  /** The approver's copy of a blocklist holds other numbers than the proposal. */
+  COPY_DIFFERS,
   /** Another service or the database cannot be used now. */
   UNAVAILABLE
 }

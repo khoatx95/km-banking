@@ -1,5 +1,6 @@
 package com.kbi.screening.application.port.out;
 
+import com.kbi.screening.application.model.PendingImport;
 import com.kbi.screening.domain.BlocklistImport;
 import java.util.List;
 import java.util.Optional;
@@ -18,6 +19,12 @@ public interface Blocklist {
 
   /** The approved import with the highest version, which is in force. */
   Optional<BlocklistImport> inForce();
+
+  /**
+   * At most {@code limit} unapproved imports after the version that are newer than the list in
+   * force, the oldest first.
+   */
+  List<PendingImport> pending(long afterVersion, int limit);
 
   /** Whether the list of the import holds the hash. */
   boolean holds(UUID importId, String numberHash);

@@ -22,6 +22,10 @@ final class RefusalAnswers {
               Refusal.OTHER_CONTENT,
               new Answer(HttpStatus.CONFLICT, "The ID names another import.")),
           Map.entry(
+              Refusal.COPY_DIFFERS,
+              new Answer(
+                  HttpStatus.CONFLICT, "The copy holds other numbers than the proposed list.")),
+          Map.entry(
               Refusal.UNAVAILABLE,
               new Answer(
                   HttpStatus.SERVICE_UNAVAILABLE,

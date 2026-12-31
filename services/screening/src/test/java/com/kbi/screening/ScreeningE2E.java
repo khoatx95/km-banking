@@ -61,8 +61,16 @@ class ScreeningE2E {
         .then()
         .statusCode(200)
         .body("approved", equalTo(false));
-    as(first).post("/v1/blocklist-imports/{id}/approval", importId).then().statusCode(403);
+    as(first)
+        .contentType("application/json")
+        .body(Map.of("identityNumbers", List.of(number)))
+        .post("/v1/blocklist-imports/{id}/approval", importId)
+        .then()
+        .statusCode(403);
+    as(second).queryParam("status", "PENDING").get("/v1/blocklist-imports").then().statusCode(200);
     as(second)
+        .contentType("application/json")
+        .body(Map.of("identityNumbers", List.of(number)))
         .post("/v1/blocklist-imports/{id}/approval", importId)
         .then()
         .statusCode(200)

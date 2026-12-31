@@ -113,7 +113,7 @@ class ApiIT extends Stack {
             .post(
                 IMPORTS + "/" + UUID.randomUUID() + "/approval",
                 compliance("alice"),
-                "1".repeat(20_000));
+                "1".repeat(1_100_000));
 
     assertThat(wrong.status()).isIn(400, 415);
     assertThat(large.status()).isEqualTo(413);

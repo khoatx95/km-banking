@@ -34,6 +34,8 @@ class SecurityConfig {
                 .permitAll()
                 .requestMatchers(HttpMethod.GET, "/v1/checks/*")
                 .access(client(callers.checks()))
+                .requestMatchers(HttpMethod.GET, "/v1/blocklist-imports")
+                .hasRole("compliance")
                 .requestMatchers(HttpMethod.PUT, "/v1/blocklist-imports/*")
                 .hasRole("compliance")
                 .requestMatchers(HttpMethod.POST, "/v1/blocklist-imports/*/approval")

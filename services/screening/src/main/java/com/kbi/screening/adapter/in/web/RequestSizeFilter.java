@@ -21,8 +21,9 @@ class RequestSizeFilter extends OncePerRequestFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
+    // A proposal and the approver's copy each carry the whole list.
     boolean list =
-        "PUT".equals(request.getMethod())
+        ("PUT".equals(request.getMethod()) || "POST".equals(request.getMethod()))
             && request.getRequestURI().startsWith("/v1/blocklist-imports/");
     long limit = list ? BLOCKLIST_LIMIT : LIMIT;
     if (request.getContentLengthLong() > limit || request.getHeader("Transfer-Encoding") != null) {

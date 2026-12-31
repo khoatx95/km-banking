@@ -22,10 +22,13 @@ PostgreSQL database. It serves `risk`, `review` and compliance staff on `https:/
 ## Blocklist
 
 A compliance person sends the whole list with `PUT /v1/blocklist-imports/{importId}` and an ID of
-their own choice; another compliance person puts it in force with
-`POST /v1/blocklist-imports/{importId}/approval`. The body is
-`{"identityNumbers": ["<12 digits>", ...]}`, at most 50,000 numbers. An approved list replaces the one
-before it. To remove an entry, import the list without it. The service keeps only keyed hashes, so no
+their own choice. Another compliance person finds it in `GET /v1/blocklist-imports?status=PENDING`, which
+shows the numbers of entries, additions and removals against the list in force, and puts it in force with
+`POST /v1/blocklist-imports/{importId}/approval`. Both bodies are
+`{"identityNumbers": ["<12 digits>", ...]}`, at most 50,000 numbers. The approver sends their own copy,
+taken from the original source and not from the proposer: `screening` approves only if it holds the same
+numbers, in any order, and otherwise answers 409 `COPY_DIFFERS` and changes nothing. An approved list
+replaces the one before it. To remove an entry, import the list without it. The service keeps only keyed hashes, so no
 operation reads the list back: keep the source file under the bank's own rules.
 
 ## Start and stop

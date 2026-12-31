@@ -1,5 +1,7 @@
 package com.kbi.screening.application.service;
 
+import com.kbi.screening.application.model.PendingImport;
+import com.kbi.screening.application.model.PendingPage;
 import com.kbi.screening.application.port.in.BlocklistUseCase;
 import com.kbi.screening.application.port.out.AuditTrail;
 import com.kbi.screening.application.port.out.Blocklist;
@@ -43,7 +45,8 @@ public class BlocklistService implements BlocklistUseCase {
   }
 
   @Override
-  public BlocklistImport approve(String person, UUID importId) {
+  public BlocklistImport approve(String person, UUID importId, List<String> copy) {
+    List<String> hashes = copy.stream().map(hashing::hash).distinct().toList();
     return unitOfWork.execute(() -> {
       BlocklistImport proposed =
           blocklist.lock(importId).orElseThrow(() -> new RefusedException(Refusal.UNKNOWN));
@@ -52,9 +55,24 @@ public class BlocklistService implements BlocklistUseCase {
       if (blocklist.inForce().map(list -> list.version() > proposed.version()).orElse(false)) {
         throw new RefusedException(Refusal.NOT_PENDING);
       }
+      if (!blocklist.holdsExactly(importId, hashes)) {
+        throw new RefusedException(Refusal.COPY_DIFFERS);
+      }
       blocklist.approve(importId, person);
       record(person, "blocklist-approved", importId);
       return new BlocklistImport(importId, proposed.version(), proposed.proposedBy(), person);
+    });
+  }
+
+  @Override
+  public PendingPage pending(long afterVersion, int limit) {
+    return unitOfWork.execute(() -> {
+      // One more than asked tells whether another page follows.
+      List<PendingImport> found = blocklist.pending(afterVersion, limit + 1);
+      if (found.size() <= limit) {
+        return new PendingPage(found, null);
+      }
+      return new PendingPage(found.subList(0, limit), found.get(limit - 1).version());
     });
   }
 

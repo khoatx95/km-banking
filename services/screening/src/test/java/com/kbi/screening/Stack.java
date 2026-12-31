@@ -223,7 +223,12 @@ abstract class Stack {
             "application/json");
   }
 
-  Api.Answer approve(String token, UUID importId) {
-    return api().post("/v1/blocklist-imports/" + importId + "/approval", token, "");
+  /** Approves with the approver's own copy of the numbers. */
+  Api.Answer approve(String token, UUID importId, String... copy) {
+    return api()
+        .post(
+            "/v1/blocklist-imports/" + importId + "/approval",
+            token,
+            Events.JSON.writeValueAsString(Map.of("identityNumbers", List.of(copy))));
   }
 }

@@ -13,7 +13,8 @@ What it does not have yet:
 - The blocklist holds identity numbers only; a person cannot be listed by name
   ([DEC-028](../../knowledge/decisions/DEC-028-screening-choices.md)).
 - The thresholds in the shipped policy file are for test data: the bank has approved none.
-- No console: the blocklist is changed through the API.
+- No console: the blocklist is changed through the API, where the approver sends their own copy of the
+  list ([DEC-038](../../knowledge/decisions/DEC-038-staff-console-choices.md)).
 
 - Base package: `com.kbi.screening`
 - Java 21, Spring Boot, PostgreSQL, Kafka, Keycloak (service and staff tokens)

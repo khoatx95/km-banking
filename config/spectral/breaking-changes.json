@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "document": "screening/api/openapi.yaml",
+    "baseSha256": "00201e7b5fa29bc5f017a412d6ee0df54faa7e16a2e436aa2725b2f94a6c53d6",
+    "sha256": "4725b52f204716bacfd2a4aad8273134d56612a93b4f91d95a3ac1a88f770222",
+    "decision": "knowledge/decisions/DEC-038-staff-console-choices.md"
+  }
+]

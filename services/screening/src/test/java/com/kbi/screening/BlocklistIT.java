@@ -36,9 +36,10 @@ class BlocklistIT extends Stack {
   @Tag("FLOW-002")
   @Tag("TX-008")
   void theProposerCannotApproveAndNothingChanges() {
-    UUID importId = proposed("alice", newNumber());
+    String number = newNumber();
+    UUID importId = proposed("alice", number);
 
-    var own = approve(compliance("alice"), importId);
+    var own = approve(compliance("alice"), importId, number);
 
     assertThat(own.status()).isEqualTo(403);
     assertThat(own.json().get("reason").asString()).isEqualTo("SAME_PERSON");
@@ -51,10 +52,11 @@ class BlocklistIT extends Stack {
   @Tag("IDEM-001")
   @Tag("IDEM-005")
   void importIsApprovedOnce() {
-    UUID importId = proposed("alice", newNumber());
+    String number = newNumber();
+    UUID importId = proposed("alice", number);
 
-    var first = approve(compliance("bob"), importId);
-    var again = approve(compliance("carol"), importId);
+    var first = approve(compliance("bob"), importId, number);
+    var again = approve(compliance("carol"), importId, number);
 
     assertThat(first.status()).isEqualTo(200);
     assertThat(first.json().get("approved").asBoolean()).isTrue();
@@ -68,10 +70,14 @@ class BlocklistIT extends Stack {
   @Tag("CON-005")
   @Tag("API-004")
   void approvalsAtTheSameTimeTakeEffectOnce() {
-    UUID importId = proposed("alice", newNumber());
+    String number = newNumber();
+    UUID importId = proposed("alice", number);
 
-    var one = CompletableFuture.supplyAsync(() -> approve(compliance("bob"), importId).status());
-    var two = CompletableFuture.supplyAsync(() -> approve(compliance("carol"), importId).status());
+    var one =
+        CompletableFuture.supplyAsync(() -> approve(compliance("bob"), importId, number).status());
+    var two =
+        CompletableFuture.supplyAsync(
+            () -> approve(compliance("carol"), importId, number).status());
 
     assertThat(List.of(one.join(), two.join())).containsExactlyInAnyOrder(200, 409);
     assertThat(actors(importId)).hasSize(2);
@@ -100,11 +106,13 @@ class BlocklistIT extends Stack {
 
   @Test
   void anOlderProposalCannotReplaceTheListInForce() {
-    UUID older = proposed("alice", newNumber());
-    UUID newer = proposed("alice", newNumber());
-    assertThat(approve(compliance("bob"), newer).status()).isEqualTo(200);
+    String first = newNumber();
+    String second = newNumber();
+    UUID older = proposed("alice", first);
+    UUID newer = proposed("alice", second);
+    assertThat(approve(compliance("bob"), newer, second).status()).isEqualTo(200);
 
-    var late = approve(compliance("bob"), older);
+    var late = approve(compliance("bob"), older, first);
 
     assertThat(late.status()).isEqualTo(409);
     assertThat(approved(older)).isFalse();
@@ -134,7 +142,7 @@ class BlocklistIT extends Stack {
   void theStoreSaysWhoChangedTheListAndHoldsNoNumberInClear() {
     String number = newNumber();
     UUID importId = proposed("alice", number);
-    approve(compliance("bob"), importId);
+    approve(compliance("bob"), importId, number);
 
     assertThat(
             owner()
