@@ -1,18 +1,22 @@
 package com.kbi.audit.adapter.out.persistence;
 
+import com.kbi.audit.application.model.HoldPosition;
 import com.kbi.audit.application.port.out.LegalHoldRepository;
 import com.kbi.audit.domain.HoldChange;
 import com.kbi.audit.domain.HoldReason;
+import com.kbi.audit.domain.HoldStatus;
 import com.kbi.audit.domain.HoldTerms;
 import com.kbi.audit.domain.LegalHoldRequest;
 import com.kbi.audit.domain.Signoff;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -21,6 +25,28 @@ public class JdbcLegalHolds implements LegalHoldRepository {
   private static final String SELECT =
       "select request_id, application_id, hold_change, reason_code, case_reference, requested_by,"
           + " requested_at, confirmed_by, confirmed_at from legal_hold_request";
+
+  private static final String WAITING =
+      "select request_id, application_id, hold_change, reason_code, case_reference, requested_by,"
+          + " requested_at, confirmed_by, confirmed_at from legal_hold_request"
+          + " where confirmed_at is null and (requested_at, request_id) > (:at, :id)"
+          + " order by requested_at, request_id limit :limit";
+
+  private static final String APPLYING =
+      "select request_id, application_id, hold_change, reason_code, case_reference, requested_by,"
+          + " requested_at, confirmed_by, confirmed_at from legal_hold_request r"
+          + " where confirmed_at is not null and (requested_at, request_id) > (:at, :id)"
+          + " and (select count(*) from legal_hold_service s where s.request_id = r.request_id"
+          + " and s.service in (:holders)) < :all"
+          + " order by requested_at, request_id limit :limit";
+
+  private static final String IN_EFFECT =
+      "select request_id, application_id, hold_change, reason_code, case_reference, requested_by,"
+          + " requested_at, confirmed_by, confirmed_at from legal_hold_request r"
+          + " where confirmed_at is not null and (requested_at, request_id) > (:at, :id)"
+          + " and (select count(*) from legal_hold_service s where s.request_id = r.request_id"
+          + " and s.service in (:holders)) >= :all"
+          + " order by requested_at, request_id limit :limit";
 
   private final JdbcClient jdbc;
 
@@ -47,6 +73,28 @@ public class JdbcLegalHolds implements LegalHoldRepository {
         .param("change", change.name())
         .query((row, number) -> request(row))
         .optional();
+  }
+
+  @Override
+  public List<LegalHoldRequest> list(
+      HoldStatus status, Set<String> holders, @Nullable HoldPosition after, int limit) {
+    // A position before every request starts the first page.
+    Instant since = after == null ? Instant.EPOCH : after.requestedAt();
+    UUID previous = after == null ? new UUID(0, 0) : after.requestId();
+    String listed =
+        switch (status) {
+          case PENDING_CONFIRMATION -> WAITING;
+          case PENDING_SERVICES -> APPLYING;
+          case IN_EFFECT -> IN_EFFECT;
+        };
+    return jdbc.sql(listed)
+        .param("at", Columns.timestamp(since))
+        .param("id", previous)
+        .param("holders", holders)
+        .param("all", holders.size())
+        .param("limit", limit)
+        .query((row, number) -> request(row))
+        .list();
   }
 
   @Override

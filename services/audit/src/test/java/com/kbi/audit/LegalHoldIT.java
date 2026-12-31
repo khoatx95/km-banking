@@ -256,6 +256,8 @@ class LegalHoldIT extends Stack {
         .update();
 
     var answer = api().get("/v1/legal-holds/" + id, auditor());
+    // The other tests of this database list the requests, which a row like this would fail.
+    owner().sql("delete from legal_hold_request where request_id = :id").param("id", id).update();
 
     assertThat(answer.status()).isEqualTo(500);
     assertThat(Contracts.problems("openapi.yaml", "Problem", answer.json())).isEmpty();

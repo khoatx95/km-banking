@@ -5,6 +5,8 @@ Keeps the audit log of the platform ([SAD-003](../../docs/architecture/SAD-003-d
 one hash chain, signs the last hash of each day, verifies hashes and signatures each day, finds lost
 events, serves the auditor's search and the two-person legal hold, reports erasures that were not
 confirmed, and removes months whose records have all ended.
+Auditors and compliance people list the requests for legal holds by status, the oldest first, at
+`GET /v1/legal-holds?status=` ([PRD-004](../../docs/prd/PRD-004-onboarding-channels.md) FR-022).
 
 - Base package: `com.kbi.audit`
 - Java 21, Spring Boot, PostgreSQL, Kafka, OpenBao (signing key), Keycloak (staff tokens)

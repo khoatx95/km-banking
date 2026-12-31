@@ -1,5 +1,6 @@
 package com.kbi.audit.application.model;
 
+import com.kbi.audit.domain.HoldStatus;
 import com.kbi.audit.domain.LegalHoldRequest;
 import java.util.Set;
 
@@ -14,8 +15,8 @@ public record HoldView(LegalHoldRequest request, Set<String> applied, Set<String
   /** A hold counts as placed or lifted when every service has applied it (SAD-003). */
   public String status() {
     if (request.confirmed() == null) {
-      return "PENDING_CONFIRMATION";
+      return HoldStatus.PENDING_CONFIRMATION.name();
     }
-    return awaited.isEmpty() ? "IN_EFFECT" : "PENDING_SERVICES";
+    return (awaited.isEmpty() ? HoldStatus.IN_EFFECT : HoldStatus.PENDING_SERVICES).name();
   }
 }

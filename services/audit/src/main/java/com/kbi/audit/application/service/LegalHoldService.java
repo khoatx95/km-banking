@@ -1,5 +1,7 @@
 package com.kbi.audit.application.service;
 
+import com.kbi.audit.application.model.HoldPage;
+import com.kbi.audit.application.model.HoldPosition;
 import com.kbi.audit.application.model.HoldView;
 import com.kbi.audit.application.port.in.LegalHoldUseCase;
 import com.kbi.audit.application.port.out.HoldEventPublisher;
@@ -9,6 +11,7 @@ import com.kbi.audit.application.port.out.UnitOfWork;
 import com.kbi.audit.domain.AuditFact;
 import com.kbi.audit.domain.HoldChange;
 import com.kbi.audit.domain.HoldConflictException;
+import com.kbi.audit.domain.HoldStatus;
 import com.kbi.audit.domain.HoldTerms;
 import com.kbi.audit.domain.LegalHoldRequest;
 import com.kbi.audit.domain.SamePersonException;
@@ -20,6 +23,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** One compliance person requests a change and another confirms it (FR-026). */
 public class LegalHoldService implements LegalHoldUseCase {
@@ -77,6 +81,20 @@ public class LegalHoldService implements LegalHoldUseCase {
       });
       throw refused;
     }
+  }
+
+  @Override
+  public HoldPage list(HoldStatus status, @Nullable HoldPosition after, int limit) {
+    return unitOfWork.execute(() -> {
+      // One more than asked tells whether another page follows.
+      List<LegalHoldRequest> found = holds.list(status, holders, after, limit + 1);
+      List<HoldView> views = found.stream().limit(limit).map(this::view).toList();
+      if (found.size() <= limit) {
+        return new HoldPage(views, null);
+      }
+      LegalHoldRequest last = found.get(limit - 1);
+      return new HoldPage(views, new HoldPosition(last.requested().at(), last.id()));
+    });
   }
 
   @Override

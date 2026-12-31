@@ -47,7 +47,7 @@ class SecurityConfig {
                 .permitAll()
                 .requestMatchers(HttpMethod.GET, "/v1/audit-entries")
                 .access(anyOf(AUDITOR))
-                .requestMatchers(HttpMethod.GET, "/v1/legal-holds/*")
+                .requestMatchers(HttpMethod.GET, "/v1/legal-holds", "/v1/legal-holds/*")
                 .access(anyOf(AUDITOR, COMPLIANCE))
                 .requestMatchers(HttpMethod.POST, "/v1/legal-holds", "/v1/legal-holds/*/**")
                 .access(anyOf(COMPLIANCE))
