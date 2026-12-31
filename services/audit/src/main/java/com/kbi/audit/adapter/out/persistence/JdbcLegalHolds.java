@@ -90,7 +90,8 @@ public class JdbcLegalHolds implements LegalHoldRepository {
     return jdbc.sql(listed)
         .param("at", Columns.timestamp(since))
         .param("id", previous)
-        .param("holders", holders)
+        // An empty list makes no SQL: a name no service has stands for "no holders".
+        .param("holders", holders.isEmpty() ? Set.of("") : holders)
         .param("all", holders.size())
         .param("limit", limit)
         .query((row, number) -> request(row))
