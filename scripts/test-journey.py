@@ -33,19 +33,30 @@ def build(tag, service):
                    cwd=REPO, check=True)
 
 
+def environment(sh, images, temporary, terms):
+    """The environment of a throwaway stack in which every service runs, so no neighbour has a stand-in."""
+    env, ca, identities = deployed.stack_environment(sh, images, temporary)
+    # The settings of a single service's test stack replace its neighbours with stand-ins; here every
+    # neighbour runs.
+    for name in images:
+        for variable in deployed.settings(name).get("env", {}):
+            env.pop(variable, None)
+    env["ONBOARDING_NEW_APPLICATIONS"] = "true"
+    env["ONBOARDING_TERMS_ACCEPTANCE"] = "true" if terms else "false"
+    return env, ca, identities
+
+
+def deployable():
+    """The services that have an image to build."""
+    return [name for name in deliver.SERVICES if (REPO / "services" / name / "Dockerfile").is_file()]
+
+
 def journey(sh, images, terms, keep):
     """Returns 0 when the journey ends in an open account, 1 when it does not and 2 when it cannot run."""
     env = None
     with tempfile.TemporaryDirectory(prefix="kbi-journey-") as temporary:
         try:
-            env, _, identities = deployed.stack_environment(sh, images, temporary)
-            # The settings of a single service's test stack replace its neighbours with stand-ins; here
-            # every neighbour runs.
-            for name in images:
-                for variable in deployed.settings(name).get("env", {}):
-                    env.pop(variable, None)
-            env["ONBOARDING_NEW_APPLICATIONS"] = "true"
-            env["ONBOARDING_TERMS_ACCEPTANCE"] = "true" if terms else "false"
+            env, _, identities = environment(sh, images, temporary, terms)
             deployed.start_stack(sh, env, images, PROJECT, identities)
             # The services send their traces there, as in the local stack.
             deliver.compose(sh, env, "up", "-d", "--wait", "jaeger", project=PROJECT)
@@ -76,7 +87,7 @@ def main(argv):
     parser.add_argument("--keep", action="store_true", help="leave the stack running")
     args = parser.parse_args(argv)
     given = dict(entry.split("=", 1) for entry in args.image)
-    services = [name for name in deliver.SERVICES if (REPO / "services" / name / "Dockerfile").is_file()]
+    services = deployable()
     if unknown := [name for name in given if name not in services]:
         parser.error(f"unknown service {', '.join(unknown)}")
     if problem := resource_guard.problem(REPO):

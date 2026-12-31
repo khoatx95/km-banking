@@ -34,6 +34,11 @@ test("captures are synthetic files with the identity number of the chip on the c
   assert.equal(image("x").subarray(0, 4).toString("latin1"), "\x89PNG");
 });
 
+test("no phone number comes twice in one run", () => {
+  // Drawn at random alone, so many numbers would hold some twelve repeated ones.
+  assert.equal(new Set(Array.from({ length: 5000 }, phoneNumber)).size, 5000);
+});
+
 test("numbers avoid the endings for which the simulator refuses", () => {
   for (let run = 0; run < 100; run++) {
     assert.match(phoneNumber(), /^\+8490[0-9]{6}5$/);

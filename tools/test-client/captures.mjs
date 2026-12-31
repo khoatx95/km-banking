@@ -40,7 +40,9 @@ export function person(today = new Date()) {
     // The name and birth date that the simulated population database answers with.
     fullName: "NGUYEN VAN TEST",
     dateOfBirth: "1990-01-01",
-    identityNumber: `001090${digits(5)}1`,
+    // Some ten million numbers: a repeated one is a duplicate, which screening sends to review, and
+    // the load test makes 1,000 persons.
+    identityNumber: `${String(randomInt(1, 97)).padStart(3, "0")}090${digits(5)}1`,
     // Digits only: integration accepts 9 to 12 of them.
     documentNumber: `${digits(8)}1`,
     sex: "M",
@@ -50,8 +52,20 @@ export function person(today = new Date()) {
   };
 }
 
-/** A new phone number of the test range. The simulator gives other answers for the endings 0, 9 and 111. */
-export const phoneNumber = () => `+8490${digits(6)}5`;
+const numbers = new Set();
+
+/**
+ * A new phone number of the test range. The simulator gives other answers for the endings 0, 9 and
+ * 111. No number comes twice in one run: a phone reads the codes sent to its number, so two phones
+ * with one number would read each other's.
+ */
+export function phoneNumber() {
+  let number;
+  do number = `+8490${digits(6)}5`;
+  while (numbers.has(number));
+  numbers.add(number);
+  return number;
+}
 
 /** The five files of a capture, by the kind the service knows them by. */
 export function captures(someone) {

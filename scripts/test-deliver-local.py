@@ -572,6 +572,45 @@ status, (command, sent) = requested("\nHTTP 403\n", "audit", "/v1/audit-entries"
 expect(status == 1 and sent == "", "a refusal fails the command")
 expect(set(service_request.SERVICES) == set(deliver.SERVICES) - {"gateway"}, "every service behind the gateway")
 
+# The load test judges what it measured against the targets of PRD-004 (scripts/test-load.py).
+load_spec = importlib.util.spec_from_file_location("test_load", REPO / "scripts/test-load.py")
+load_test = importlib.util.module_from_spec(load_spec)
+load_spec.loader.exec_module(load_test)
+expect(load_test.percentile(range(1, 101), 0.95) == 95 and load_test.percentile([], 0.5) is None,
+       "a percentile is the value of the nearest rank")
+# The test value of RFC 6238, appendix B, in its last six digits.
+expect(load_test.totp("12345678901234567890", 59) == "287082", "the code of a second factor")
+expect(load_test.client_addresses("172.20.0.0/16", 2) == ["172.20.255.254", "172.20.255.253"],
+       "the load generator's addresses come from the end of the network")
+
+
+def resource(service, trace, milliseconds, kind=2):
+    return {"resource": {"attributes": [{"key": "service.name", "value": {"stringValue": service}}]},
+            "scopeSpans": [{"spans": [{"traceId": trace, "kind": kind, "startTimeUnixNano": "1000000",
+                                       "endTimeUnixNano": str(1000000 + milliseconds * 1000000)}]}]}
+
+
+# Two documents in a row, as a streamed answer is; a client span does not count.
+answer = (json.dumps({"result": {"resourceSpans": [resource("gateway", "a", 30), resource("bff", "a", 20),
+                                                    resource("bff", "a", 15, kind=3)]}}) + "\n"
+          + json.dumps({"result": {"resourceSpans": [resource("onboarding", "a", 10),
+                                                     resource("gateway", "b", 9)]}}) + "\n")
+traces = load_test.server_times(answer)
+expect(traces["a"] == {"gateway": [30.0], "bff": [20.0], "onboarding": [10.0]} and traces["b"] == {"gateway": [9.0]},
+       f"the server spans of each trace: {traces}")
+expect(load_test.added_time(traces["a"]) == 20 and load_test.added_time(traces["b"]) is None,
+       "gateway and bff add what the request at onboarding did not take")
+measured = {"stepsAtRate": {"p95": 400}, "requests": {"sent": 3000, "seconds": 60}, "serverErrors": 1,
+            "total": 1000, "opened": 10, "journeys": 10}
+good = load_test.judge(measured, 50, [20.0] * 100, {"case queue": ([100.0] * 60, 0)})
+expect(all(met for *_, met in good), f"every target met: {good}")
+slow = load_test.judge({**measured, "stepsAtRate": {"p95": 501}, "serverErrors": 6, "opened": 9,
+                        "requests": {"sent": 2000, "seconds": 60}},
+                       50, [], {"case queue": ([2100.0] * 60, 0), "waiting legal holds": ([], 60)}, ["gateway"])
+expect(not any(met for *_, met in slow), f"a missed or missing measure is a target that is not met: {slow}")
+expect(load_test.restarted_since({"gateway": 1, "bff": 0}, {"gateway": 2, "bff": 0, "jaeger": 0}) == ["gateway"],
+       "a container that Docker restarted during the load")
+
 print("Delivery checks passed: release versions from commit types and per-service tags; build once, check, "
       "sign and attest before deploying by digest; secrets only in the Keychain and never on a command line; "
       "the runtime role, a backup and its restore drill before deploying; rollback to the previous digest keeping "

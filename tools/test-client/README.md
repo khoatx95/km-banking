@@ -32,6 +32,26 @@ python3 scripts/test-journey.py
 python3 scripts/test-journey.py --terms   # with terms acceptance on
 ```
 
+## Load test
+
+The load test of PRD-004 AC-016 runs the same app many times inside a throwaway stack of every
+service ([scripts/test-load.py](../../scripts/test-load.py)):
+
+```bash
+python3 scripts/test-load.py                                    # 1,000 applications in one hour
+python3 scripts/test-load.py --journeys 100 --minutes 6 --rate-minutes 3   # a shorter look
+```
+
+- The generator ([load.mjs](load.mjs)) gets 150 addresses of its own on the network `edge`, so that
+  each phone stays below the limits per address; no limit is raised.
+- 100 applications wait and are asked for their status 50 times a second (NFR-001) for the first 10
+  minutes, while the accounts are opened at a steady rate.
+- Then 1,000 waiting cases are put into the review queue, two blocklists of 50,000 numbers and 20
+  hold requests are made, and staff sign in and load the console's pages (NFR-003, NFR-007).
+- It exits 1 when a target is missed, or when Docker restarted a container during the run. The
+  numbers go to `build/reports/load/load.json`, and they hold for the machine that ran it only. It
+  needs about 12 GB of free memory and is not run by CI.
+
 Every platform setup builds its image, as `kbi-local/test-client`, because Compose needs one for each
 container that mounts a platform volume. Its own tests run in that build:
 
