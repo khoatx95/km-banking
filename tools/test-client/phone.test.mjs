@@ -38,5 +38,6 @@ test("numbers avoid the endings for which the simulator refuses", () => {
   for (let run = 0; run < 100; run++) {
     assert.match(phoneNumber(), /^\+8490[0-9]{6}5$/);
     assert.match(person().identityNumber, /^[0-9]{11}1$/);
+    assert.match(person().documentNumber, /^[0-9]{8}1$/);
   }
 });

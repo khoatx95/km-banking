@@ -41,7 +41,8 @@ export function person(today = new Date()) {
     fullName: "NGUYEN VAN TEST",
     dateOfBirth: "1990-01-01",
     identityNumber: `001090${digits(5)}1`,
-    documentNumber: `C${digits(8)}1`,
+    // Digits only: integration accepts 9 to 12 of them.
+    documentNumber: `${digits(8)}1`,
     sex: "M",
     nationality: "VNM",
     permanentAddress: "1 Test Street, Test City",
