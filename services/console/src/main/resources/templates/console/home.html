@@ -7,7 +7,13 @@
   <h1>Console</h1>
   <p th:if="${staff.reviewer()}"><a href="/console/cases">Cases that wait for review</a></p>
   <p th:if="${staff.operator()}"><a href="/console/applications">Applications that stopped</a></p>
-  <p th:if="${!staff.reviewer() and !staff.operator()}">Your role has no page here yet.</p>
+  <p th:if="${staff.auditor()}"><a href="/console/audit">Search of the audit log</a></p>
+  <p th:if="${staff.auditor() or staff.compliance()}"><a href="/console/holds">Legal holds</a></p>
+  <p th:if="${staff.compliance()}"><a href="/console/blocklist">Blocklist</a></p>
+  <p th:if="${!staff.reviewer() and !staff.operator() and !staff.auditor() and !staff.compliance()}">
+    Your roles open no page. A person with both the auditor and the compliance role has the pages of
+    neither.
+  </p>
 </main>
 </body>
 </html>

@@ -15,6 +15,9 @@
     <nav>
       <a th:if="${staff.reviewer()}" href="/console/cases">Cases</a>
       <a th:if="${staff.operator()}" href="/console/applications">Stopped applications</a>
+      <a th:if="${staff.auditor()}" href="/console/audit">Audit log</a>
+      <a th:if="${staff.auditor() or staff.compliance()}" href="/console/holds">Legal holds</a>
+      <a th:if="${staff.compliance()}" href="/console/blocklist">Blocklist</a>
     </nav>
     <form method="post" th:action="@{/console/sign-out}">
       <span th:text="${staff.person().name()}">name</span>

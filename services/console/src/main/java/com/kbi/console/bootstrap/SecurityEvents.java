@@ -7,12 +7,19 @@ import java.io.IOException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 
 /** Logs refused requests, without a cookie, a token or the path's variables. */
 final class SecurityEvents {
   private static final Logger LOG = LoggerFactory.getLogger(SecurityEvents.class);
+
+  private static final String DENIED = "Not allowed. Go back and reload the page.";
+  private static final String DENIED_PAGE =
+      "<!DOCTYPE html><html lang=\"en\"><title>Not allowed</title><p>" + DENIED + "</p></html>";
+  private static final String DENIED_PROBLEM =
+      "{\"title\":\"Forbidden\",\"status\":403,\"detail\":\"" + DENIED + "\"}";
 
   private SecurityEvents() {}
 
@@ -30,8 +37,12 @@ final class SecurityEvents {
       }
       LOG.warn("access denied: {} to subject {}", area(request), signedIn.person().subject());
       response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-      response.setContentType("text/plain;charset=UTF-8");
-      response.getWriter().write("Not allowed. Go back and reload the page.");
+      // A page for a browser and a problem document for another caller, as for every refusal.
+      String accepted = request.getHeader(HttpHeaders.ACCEPT);
+      boolean page = accepted != null && accepted.contains(MediaType.TEXT_HTML_VALUE);
+      response.setContentType(
+          page ? "text/html;charset=UTF-8" : MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+      response.getWriter().write(page ? DENIED_PAGE : DENIED_PROBLEM);
     };
   }
 

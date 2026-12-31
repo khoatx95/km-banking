@@ -8,10 +8,14 @@ spring:
       enabled: true
   lifecycle:
     timeout-per-shutdown-phase: 20s
-  # No page of this step takes a file.
+  # Only the blocklist pages take a file. It stays in memory: nothing is written to the disk below
+  # the size of the largest request.
   servlet:
     multipart:
-      enabled: false
+      enabled: true
+      max-file-size: 1040KB
+      max-request-size: 1040KB
+      file-size-threshold: 1040KB
   mvc:
     formcontent:
       filter:
@@ -90,3 +94,5 @@ console:
   services:
     review: ${CONSOLE_REVIEW_URL:https://localhost:18210}
     onboarding: ${CONSOLE_ONBOARDING_URL:https://localhost:18204}
+    audit: ${CONSOLE_AUDIT_URL:https://localhost:18201}
+    screening: ${CONSOLE_SCREENING_URL:https://localhost:18206}

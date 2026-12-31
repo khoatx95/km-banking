@@ -53,13 +53,16 @@ record ConsoleProperties(
     }
   }
 
-  record Services(@NotNull URI review, @NotNull URI onboarding) {}
+  record Services(
+      @NotNull URI review, @NotNull URI onboarding, @NotNull URI audit, @NotNull URI screening) {}
 
-  // Together they stay below the 20 s of a page (SAD-004 Time limits).
+  // Together they stay below the 20 s of a page, and with a blocklist file below its 60 s (SAD-004
+  // Time limits).
   record Calls(
       @DefaultValue("PT2S") Duration connectTimeout,
       @DefaultValue("PT4S") Duration identityTimeout,
       @DefaultValue("PT10S") Duration serviceTimeout,
+      @DefaultValue("PT50S") Duration fileTimeout,
       @DefaultValue("20") int breakerWindow,
       @DefaultValue("10") int breakerMinimum,
       @DefaultValue("50") float breakerFailureRate,

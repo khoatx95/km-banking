@@ -47,6 +47,11 @@ public class ServiceCalls {
     send(HttpMethod.POST, token, path, body);
   }
 
+  /** Puts; the answer says nothing that the console shows. */
+  void put(String token, String path, Object body) {
+    send(HttpMethod.PUT, token, path, body);
+  }
+
   /** Deletes. */
   void delete(String token, String path) {
     send(HttpMethod.DELETE, token, path, null);

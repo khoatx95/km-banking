@@ -233,7 +233,7 @@ SERVICES = {
         "platform": {
             # Signs staff in and calls in their name: a token for one of these at a time (SAD-004).
             "keycloak": {"realm": "kbi", "client": "console", "secret": "CONSOLE_CLIENT_SECRET",
-                         "audiences": ["review", "onboarding"],
+                         "audiences": ["review", "onboarding", "audit", "screening"],
                          "signIn": {"redirect": "https://127.0.0.1:18300/console/callback",
                                     "variable": "CONSOLE_REDIRECT_URL"}},
             "connector": False,
@@ -243,12 +243,13 @@ SERVICES = {
             "scheme": "https",
             # The local stack publishes no port of it: the gateway does.
             "publish": True,
-            # The reviewer's pages call review with a token that Keycloak exchanged for them.
-            "dependencies": ["review"],
+            # The pages call these with a token that Keycloak exchanged for the person.
+            "dependencies": ["review", "audit", "screening"],
             "env": {"CONSOLE_REDIRECT_URL": "https://127.0.0.1:28302/console/callback"},
             # People of the test stack only, each with a password and a second factor.
             "identity": {"container": "keycloak", "realm": "kbi", "audience": "console", "clients": {},
-                         "staff": {"e2e-reviewer": ["reviewer"], "e2e-auditor": ["auditor"]}},
+                         "staff": {"e2e-reviewer": ["reviewer"], "e2e-auditor": ["auditor"],
+                                   "e2e-compliance": ["compliance"], "e2e-compliance-two": ["compliance"]}},
             "checks": [{"name": "the schema was migrated",
                         "sql": "select exists (select 1 from flyway_schema_history where success)"}],
         },

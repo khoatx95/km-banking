@@ -26,12 +26,22 @@ public record SignedInSession(String id, Session session) {
 
   /** Whether the menu offers the review pages. */
   public boolean reviewer() {
-    return person().roles().contains(Role.REVIEWER);
+    return person().holds(Role.REVIEWER);
   }
 
   /** Whether the menu offers the recovery pages. */
   public boolean operator() {
-    return person().roles().contains(Role.OPERATOR);
+    return person().holds(Role.OPERATOR);
+  }
+
+  /** Whether the menu offers the audit search. */
+  public boolean auditor() {
+    return person().holds(Role.AUDITOR);
+  }
+
+  /** Whether the menu offers the blocklist and the actions on legal holds. */
+  public boolean compliance() {
+    return person().holds(Role.COMPLIANCE);
   }
 
   /** Never prints the cookie. */

@@ -9,6 +9,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -26,8 +27,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * The console with its real database, and Keycloak, review and onboarding as servers over TLS. The
- * clock can be moved, to let sessions end.
+ * The console with its real database, and Keycloak and the services it calls as servers over TLS.
+ * The clock can be moved, to let sessions end.
  */
 @SpringBootTest(
     classes = ConsoleApplication.class,
@@ -44,6 +45,8 @@ abstract class Stack {
   static final FakeKeycloak KEYCLOAK = new FakeKeycloak();
   static final Upstream REVIEW = new Upstream();
   static final Upstream ONBOARDING = new Upstream();
+  static final Upstream AUDIT = new Upstream();
+  static final Upstream SCREENING = new Upstream();
   static final MovingClock CLOCK = new MovingClock();
   static final String KEY =
       Base64.getEncoder()
@@ -79,10 +82,13 @@ abstract class Stack {
     registry.add("console.keycloak.client-secret", () -> FakeKeycloak.SECRET);
     registry.add("console.services.review", REVIEW::url);
     registry.add("console.services.onboarding", ONBOARDING::url);
+    registry.add("console.services.audit", AUDIT::url);
+    registry.add("console.services.screening", SCREENING::url);
     registry.add("console.ssl-bundle", () -> "platform");
     registry.add(
         "spring.ssl.bundle.pem.platform.truststore.certificate",
-        () -> "file:" + Upstream.authorities(KEYCLOAK.server, REVIEW, ONBOARDING));
+        () ->
+            "file:" + Upstream.authorities(KEYCLOAK.server, REVIEW, ONBOARDING, AUDIT, SCREENING));
   }
 
   @BeforeEach
@@ -91,6 +97,8 @@ abstract class Stack {
     KEYCLOAK.reset();
     REVIEW.reset();
     ONBOARDING.reset();
+    AUDIT.reset();
+    SCREENING.reset();
     CLOCK.reset();
     database.sql("delete from staff_session").update();
     database.sql("delete from sign_in_attempt").update();
@@ -108,6 +116,21 @@ abstract class Stack {
           path, "_csrf=" + formToken(get(page).body()) + (fields.isEmpty() ? "" : "&") + fields);
     }
 
+    /** Submits a form of the page that carries one file, as a browser does. */
+    HttpResponse<String> upload(
+        String page, String path, Map<String, String> fields, String fileName, String content) {
+      String token = formToken(get(page).body());
+      return send(
+          stack
+              .request(path)
+              .header("Cookie", cookie)
+              .header("Accept", "text/html")
+              .header("Content-Type", "multipart/form-data; boundary=" + BOUNDARY)
+              .POST(
+                  HttpRequest.BodyPublishers.ofString(
+                      multipart(token, fields, fileName, content))));
+    }
+
     HttpResponse<String> post(String path, String form) {
       return send(
           stack
@@ -117,6 +140,25 @@ abstract class Stack {
               .header("Content-Type", "application/x-www-form-urlencoded")
               .POST(HttpRequest.BodyPublishers.ofString(form)));
     }
+  }
+
+  private static final String BOUNDARY = "form-boundary-of-the-tests";
+
+  static String multipart(
+      String token, Map<String, String> fields, String fileName, String content) {
+    var body = new StringBuilder();
+    var all = new LinkedHashMap<String, String>();
+    all.put("_csrf", token);
+    all.putAll(fields);
+    all.forEach((name, value) ->
+        body.append("--" + BOUNDARY + "\r\n")
+            .append("Content-Disposition: form-data; name=\"" + name + "\"\r\n\r\n")
+            .append(value + "\r\n"));
+    body.append("--" + BOUNDARY + "\r\n")
+        .append("Content-Disposition: form-data; name=\"file\"; filename=\"" + fileName + "\"\r\n")
+        .append("Content-Type: text/plain\r\n\r\n")
+        .append(content + "\r\n--" + BOUNDARY + "--\r\n");
+    return body.toString();
   }
 
   static String formToken(String page) {

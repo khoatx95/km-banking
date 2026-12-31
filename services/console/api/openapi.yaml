@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: console
   version: 1.0.0
-  description: The pages of staff (PRD-004 FR-013 to FR-018, SAD-004). A browser is the only caller; the gateway
+  description: The pages of staff (PRD-004 FR-013 to FR-025, SAD-004). A browser is the only caller; the gateway
     serves these paths as they are. Every change is a POST with the form token of the session. Addresses under /console
     that are not listed are refused.
   contact:
@@ -22,6 +22,12 @@ tags:
   description: Review of cases.
 - name: applications
   description: Applications that stopped.
+- name: audit
+  description: Search of the audit log.
+- name: legal-holds
+  description: Legal holds, asked for and confirmed by two people.
+- name: blocklist
+  description: The blocklist, proposed and approved by two people.
 security:
 - session: []
 paths:
@@ -794,6 +800,395 @@ paths:
           $ref: '#/components/responses/Refused'
         '404':
           $ref: '#/components/responses/Refused'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /console/audit:
+    get:
+      tags:
+      - audit
+      operationId: searchAudit
+      summary: Search the audit log
+      description: Auditors only. Without a query nothing is searched; audit records each search.
+      parameters:
+      - name: applicationId
+        in: query
+        required: false
+        description: The application.
+        schema:
+          type: string
+          maxLength: 200
+      - name: actor
+        in: query
+        required: false
+        description: Who acted.
+        schema:
+          type: string
+          maxLength: 200
+      - name: action
+        in: query
+        required: false
+        description: What was done.
+        schema:
+          type: string
+          maxLength: 200
+      - name: from
+        in: query
+        required: false
+        description: The earliest time, in UTC.
+        schema:
+          type: string
+          maxLength: 200
+      - name: to
+        in: query
+        required: false
+        description: The time before which it happened, in UTC.
+        schema:
+          type: string
+          maxLength: 200
+      - name: cursor
+        in: query
+        required: false
+        description: Where the page starts.
+        schema:
+          type: string
+          maxLength: 200
+      responses:
+        '200':
+          description: The page.
+          content:
+            text/html:
+              schema:
+                type: string
+                maxLength: 16777216
+        '303':
+          $ref: '#/components/responses/SignIn'
+        '400':
+          $ref: '#/components/responses/Refused'
+        '403':
+          $ref: '#/components/responses/Refused'
+        '404':
+          $ref: '#/components/responses/Refused'
+        '414':
+          description: The address is longer than the server reads.
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /console/holds:
+    get:
+      tags:
+      - legal-holds
+      operationId: legalHolds
+      summary: Legal hold requests
+      description: Auditors and compliance; a person with both sees none.
+      parameters:
+      - name: status
+        in: query
+        required: false
+        description: Which requests.
+        schema:
+          type: string
+          enum:
+          - PENDING_CONFIRMATION
+          - PENDING_SERVICES
+          - IN_EFFECT
+      - name: cursor
+        in: query
+        required: false
+        description: Where the page starts.
+        schema:
+          type: string
+          maxLength: 200
+      responses:
+        '200':
+          description: The page.
+          content:
+            text/html:
+              schema:
+                type: string
+                maxLength: 16777216
+        '303':
+          $ref: '#/components/responses/SignIn'
+        '400':
+          $ref: '#/components/responses/Refused'
+        '403':
+          $ref: '#/components/responses/Refused'
+        '404':
+          $ref: '#/components/responses/Refused'
+        '414':
+          description: The address is longer than the server reads.
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      tags:
+      - legal-holds
+      operationId: requestLegalHold
+      summary: Ask to place or lift a hold
+      description: Compliance only. Another person confirms.
+      x-idempotency: natural-key
+      x-idempotency-reason: The owner of the state refuses a step that does not apply any more, so a repeat changes
+        nothing.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+              - _csrf
+              - applicationId
+              - change
+              - reasonCode
+              - caseReference
+              additionalProperties: false
+              properties:
+                _csrf:
+                  type: string
+                  maxLength: 256
+                  description: The form token of the session.
+                applicationId:
+                  type: string
+                  format: uuid
+                change:
+                  type: string
+                  enum:
+                  - PLACE
+                  - LIFT
+                reasonCode:
+                  type: string
+                  enum:
+                  - COURT_ORDER
+                  - REGULATOR_REQUEST
+                  - DISPUTE
+                  - FRAUD_INVESTIGATION
+                  - MATTER_CLOSED
+                caseReference:
+                  type: string
+                  maxLength: 60
+      responses:
+        '303':
+          description: The next address.
+          headers:
+            Location:
+              description: Where the browser goes.
+              schema:
+                type: string
+                maxLength: 2048
+        '400':
+          $ref: '#/components/responses/Refused'
+        '401':
+          $ref: '#/components/responses/Refused'
+        '403':
+          $ref: '#/components/responses/Refused'
+        '404':
+          $ref: '#/components/responses/Refused'
+        '409':
+          $ref: '#/components/responses/Refused'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /console/holds/{requestId}/confirmation:
+    parameters:
+    - name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - legal-holds
+      operationId: confirmLegalHold
+      summary: Confirm a hold request
+      description: Compliance only, and not the person who asked.
+      x-idempotency: natural-key
+      x-idempotency-reason: The owner of the state refuses a step that does not apply any more, so a repeat changes
+        nothing.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+              - _csrf
+              additionalProperties: false
+              properties:
+                _csrf:
+                  type: string
+                  maxLength: 256
+                  description: The form token of the session.
+      responses:
+        '303':
+          description: The next address.
+          headers:
+            Location:
+              description: Where the browser goes.
+              schema:
+                type: string
+                maxLength: 2048
+        '400':
+          $ref: '#/components/responses/Refused'
+        '401':
+          $ref: '#/components/responses/Refused'
+        '403':
+          $ref: '#/components/responses/Refused'
+        '404':
+          $ref: '#/components/responses/Refused'
+        '409':
+          $ref: '#/components/responses/Refused'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /console/blocklist:
+    get:
+      tags:
+      - blocklist
+      operationId: blocklist
+      summary: Waiting proposals and the upload forms
+      description: Compliance only. No number is shown.
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        description: Where the page starts.
+        schema:
+          type: string
+          maxLength: 200
+      responses:
+        '200':
+          description: The page.
+          content:
+            text/html:
+              schema:
+                type: string
+                maxLength: 16777216
+        '303':
+          $ref: '#/components/responses/SignIn'
+        '400':
+          $ref: '#/components/responses/Refused'
+        '403':
+          $ref: '#/components/responses/Refused'
+        '404':
+          $ref: '#/components/responses/Refused'
+        '414':
+          description: The address is longer than the server reads.
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      tags:
+      - blocklist
+      operationId: proposeBlocklist
+      summary: Propose a new list
+      description: Compliance only. The file is passed on and not stored.
+      x-idempotency: natural-key
+      x-idempotency-reason: The owner of the state refuses a step that does not apply any more, so a repeat changes
+        nothing.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - _csrf
+              - importId
+              - file
+              additionalProperties: false
+              properties:
+                _csrf:
+                  type: string
+                  maxLength: 256
+                  description: The form token of the session.
+                importId:
+                  type: string
+                  format: uuid
+                file:
+                  type: string
+                  contentMediaType: text/plain
+                  maxLength: 1048576
+                  description: One identity number of 12 digits a line, at most 50,000 lines.
+      responses:
+        '303':
+          description: The next address.
+          headers:
+            Location:
+              description: Where the browser goes.
+              schema:
+                type: string
+                maxLength: 2048
+        '400':
+          $ref: '#/components/responses/Refused'
+        '401':
+          $ref: '#/components/responses/Refused'
+        '403':
+          $ref: '#/components/responses/Refused'
+        '404':
+          $ref: '#/components/responses/Refused'
+        '409':
+          $ref: '#/components/responses/Refused'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /console/blocklist/{importId}/approval:
+    parameters:
+    - name: importId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - blocklist
+      operationId: approveBlocklist
+      summary: Approve a proposal with an own copy
+      description: Compliance only, and not the person who proposed. The copy is passed on and not stored.
+      x-idempotency: natural-key
+      x-idempotency-reason: The owner of the state refuses a step that does not apply any more, so a repeat changes
+        nothing.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - _csrf
+              - file
+              additionalProperties: false
+              properties:
+                _csrf:
+                  type: string
+                  maxLength: 256
+                  description: The form token of the session.
+                file:
+                  type: string
+                  contentMediaType: text/plain
+                  maxLength: 1048576
+                  description: One identity number of 12 digits a line, at most 50,000 lines.
+      responses:
+        '303':
+          description: The next address.
+          headers:
+            Location:
+              description: Where the browser goes.
+              schema:
+                type: string
+                maxLength: 2048
+        '400':
+          $ref: '#/components/responses/Refused'
+        '401':
+          $ref: '#/components/responses/Refused'
+        '403':
+          $ref: '#/components/responses/Refused'
+        '404':
+          $ref: '#/components/responses/Refused'
+        '409':
+          $ref: '#/components/responses/Refused'
+        '413':
+          $ref: '#/components/responses/TooLarge'
         '503':
           $ref: '#/components/responses/Unavailable'
 components:

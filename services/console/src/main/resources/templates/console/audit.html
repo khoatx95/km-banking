@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{console/layout :: head('Audit log', false)}"></head>
+<body>
+<header th:replace="~{console/layout :: header}"></header>
+<main>
+  <h1>Audit log</h1>
+  <p>Every search is recorded with your name.</p>
+  <form method="get" action="/console/audit" class="fields">
+    <label>Application <input type="text" name="applicationId" maxlength="36" th:value="${form.applicationId()}"></label>
+    <label>Actor <input type="text" name="actor" maxlength="100" th:value="${form.actor()}"></label>
+    <label>Action <input type="text" name="action" maxlength="60" th:value="${form.action()}"></label>
+    <label>From (UTC) <input type="datetime-local" name="from" th:value="${form.from()}"></label>
+    <label>Before (UTC) <input type="datetime-local" name="to" th:value="${form.to()}"></label>
+    <button type="submit">Search</button>
+  </form>
+  <th:block th:if="${page != null}">
+    <p th:if="${page.items().isEmpty()}">No entry matches.</p>
+    <table th:unless="${page.items().isEmpty()}">
+      <thead><tr><th>Time</th><th>Source</th><th>Actor</th><th>Action</th><th>Outcome</th><th>Reasons</th><th>Application</th><th>Reference</th></tr></thead>
+      <tbody>
+      <tr th:each="e : ${page.items()}">
+        <td th:text="${times.at(e.occurredAt())}">time</td>
+        <td th:text="${e.source()}">source</td>
+        <td th:text="${e.actor()}">actor</td>
+        <td th:text="${e.action()}">action</td>
+        <td th:text="${e.outcome()}">outcome</td>
+        <td th:text="${#strings.listJoin(e.reasonCodes(), ', ')}">codes</td>
+        <td th:text="${e.applicationId() ?: '–'}">id</td>
+        <td th:text="${e.reference() ?: '–'}">reference</td>
+      </tr>
+      </tbody>
+    </table>
+    <p th:if="${page.nextCursor() != null}">
+      <a th:href="@{/console/audit(applicationId=${form.applicationId()},actor=${form.actor()},action=${form.action()},from=${form.from()},to=${form.to()},cursor=${page.nextCursor()})}">Next page</a>
+    </p>
+  </th:block>
+</main>
+</body>
+</html>

@@ -202,4 +202,30 @@ class ContractIT extends Stack {
         .startsWith("application/problem+json");
     assertThat(answer.body()).contains("Something went wrong").doesNotContain("Exception", "path");
   }
+
+  @Test
+  void theNewPagesAndUploadsAreAsDocumented() {
+    AUDIT.responder = request -> Upstream.Reply.json(200, "{\"items\":[]}");
+    SCREENING.responder = request -> Upstream.Reply.json(200, "{\"items\":[]}");
+    Browser auditor = signedIn("auditor");
+    Browser compliance = signedIn("compliance");
+
+    assertThat(
+            Contracts.problems(
+                "get", "/console/audit", auditor.get("/console/audit?actor=someone")))
+        .isEmpty();
+    assertThat(Contracts.problems("get", "/console/holds", auditor.get("/console/holds")))
+        .isEmpty();
+    assertThat(
+            Contracts.problems("get", "/console/blocklist", compliance.get("/console/blocklist")))
+        .isEmpty();
+    var broken =
+        send(
+            request("/console/blocklist")
+                .header("Cookie", compliance.cookie())
+                .header("Content-Type", "multipart/form-data; boundary=x")
+                .POST(HttpRequest.BodyPublishers.ofString("not a part")));
+    assertThat(Contracts.problems("post", "/console/blocklist", broken)).isEmpty();
+    assertThat(SCREENING.received).filteredOn(r -> !r.method().equals("GET")).isEmpty();
+  }
 }

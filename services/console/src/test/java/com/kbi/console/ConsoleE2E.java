@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -31,9 +32,9 @@ import javax.net.ssl.TrustManagerFactory;
 import org.junit.jupiter.api.Test;
 
 /**
- * Staff sign in to the deployed console through the realm's own pages, and the reviewer's pages
- * call the real review with a token exchanged for them (PRD-004 FR-013 to FR-015).
- * scripts/test-deployed.py starts the stack and creates the people.
+ * Staff sign in to the deployed console through the realm's own pages, and the pages call the real
+ * review, audit and screening with tokens exchanged for them (PRD-004 FR-013 to FR-015, FR-020 to
+ * FR-024). scripts/test-deployed.py starts the stack and creates the people.
  */
 class ConsoleE2E {
   private static final String BASE = setting("CONSOLE_E2E_BASE_URL");
@@ -57,13 +58,78 @@ class ConsoleE2E {
     assertThat(reviewer.get(BASE + "/console/cases").statusCode()).isEqualTo(303);
   }
 
+  // One sign-in for each person: Keycloak takes a time-based code only once.
   @Test
-  void anAuditorReachesNoReviewPage() {
-    Browser auditor = new Browser();
+  void twoCompliancePeopleHoldAndBlockAndTheAuditorFindsTheHold() {
+    final String application = UUID.randomUUID().toString();
+    Browser first = new Browser();
+    Browser second = new Browser();
+    assertThat(first.signIn("COMPLIANCE", "2").statusCode()).isEqualTo(200);
+    assertThat(second.signIn("COMPLIANCE_TWO", "2").statusCode()).isEqualTo(200);
 
+    var asked =
+        first.submit(
+            BASE + "/console/holds",
+            Map.of(
+                "_csrf",
+                csrf(first.get(BASE + "/console/holds").body()),
+                "applicationId",
+                application,
+                "change",
+                "PLACE",
+                "reasonCode",
+                "COURT_ORDER",
+                "caseReference",
+                "CASE-E2E-1"));
+
+    assertThat(asked.statusCode()).as(asked.body()).isEqualTo(303);
+    var waiting = second.get(BASE + "/console/holds");
+    var confirmed =
+        second.submit(
+            BASE
+                + found(
+                    Pattern.compile("action=\"(/console/holds/[0-9a-f-]{36}/confirmation)\""),
+                    waiting.body()),
+            Map.of("_csrf", csrf(waiting.body())));
+    assertThat(confirmed.statusCode()).as(confirmed.body()).isEqualTo(303);
+
+    blocklistTakesEffect(first, second);
+
+    Browser auditor = new Browser();
     assertThat(auditor.signIn("AUDITOR", "2").statusCode()).isEqualTo(200);
+    var entries = auditor.get(BASE + "/console/audit?applicationId=" + application);
+    assertThat(entries.statusCode()).isEqualTo(200);
+    assertThat(entries.body()).contains(application).doesNotContain("No entry matches.");
     assertThat(auditor.get(BASE + "/console/cases").statusCode()).isEqualTo(403);
-    assertThat(auditor.get(BASE + "/console/applications").statusCode()).isEqualTo(403);
+    assertThat(auditor.get(BASE + "/console/blocklist").statusCode()).isEqualTo(403);
+  }
+
+  private static void blocklistTakesEffect(Browser proposer, Browser approver) {
+    String form = proposer.get(BASE + "/console/blocklist").body();
+    var proposed =
+        proposer.upload(
+            BASE + "/console/blocklist",
+            Map.of(
+                "_csrf",
+                csrf(form),
+                "importId",
+                found(Pattern.compile("name=\"importId\" value=\"([^\"]+)\""), form)),
+            "079000000001\n079000000002\n");
+    assertThat(proposed.statusCode()).as(proposed.body()).isEqualTo(303);
+
+    var waiting = approver.get(BASE + "/console/blocklist");
+    String approval =
+        BASE
+            + found(
+                Pattern.compile("action=\"(/console/blocklist/[0-9a-f-]{36}/approval)\""),
+                waiting.body());
+    var other = approver.upload(approval, Map.of("_csrf", csrf(waiting.body())), "079000000001\n");
+    assertThat(other.statusCode()).isEqualTo(409);
+    var approved =
+        approver.upload(
+            approval, Map.of("_csrf", csrf(waiting.body())), "079000000002\n079000000001\n");
+    assertThat(approved.statusCode()).as(approved.body()).isEqualTo(303);
+    assertThat(approver.get(BASE + "/console/blocklist").body()).contains("No list waits.");
   }
 
   @Test
@@ -92,6 +158,25 @@ class ConsoleE2E {
               .POST(HttpRequest.BodyPublishers.ofString(encoded(form))));
     }
 
+    /** Submits a form that carries one file. */
+    HttpResponse<String> upload(String address, Map<String, String> fields, String content) {
+      String boundary = "form-boundary-of-the-test";
+      var body = new StringBuilder();
+      fields.forEach((name, value) ->
+          body.append("--" + boundary + "\r\n")
+              .append("Content-Disposition: form-data; name=\"" + name + "\"\r\n\r\n")
+              .append(value + "\r\n"));
+      body.append("--" + boundary + "\r\n")
+          .append("Content-Disposition: form-data; name=\"file\"; filename=\"list.txt\"\r\n")
+          .append("Content-Type: text/plain\r\n\r\n")
+          .append(content + "\r\n--" + boundary + "--\r\n");
+      return send(
+          address,
+          HttpRequest.newBuilder(URI.create(address))
+              .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+              .POST(HttpRequest.BodyPublishers.ofString(body.toString())));
+    }
+
     /**
      * Signs in as the person, with the level that the request asks for, and returns the page where
      * the console leaves the browser.
@@ -115,7 +200,7 @@ class ConsoleE2E {
             page.body().contains("name=\"password\"")
                 ? Map.of(
                     "username",
-                    "e2e-" + person.toLowerCase(java.util.Locale.ROOT),
+                    "e2e-" + person.toLowerCase(java.util.Locale.ROOT).replace('_', '-'),
                     "password",
                     setting("CONSOLE_E2E_" + person + "_PASSWORD"))
                 : Map.of("otp", code(setting("CONSOLE_E2E_" + person + "_TOTP")));

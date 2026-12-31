@@ -13,3 +13,6 @@ img { max-width: 100%; height: auto; border: 1px solid #ccc; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #ccc; padding: 1rem; }
 .late { color: #a30000; font-weight: 600; }
 .notice { border-left: 0.3rem solid #a30000; padding-left: 1rem; }
+form.fields { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: end; margin: 0 0 1.5rem; }
+form.fields label { display: grid; gap: 0.2rem; }
+input { font: inherit; padding: 0.25rem 0.5rem; }

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{console/layout :: head('Legal holds', false)}"></head>
+<body>
+<header th:replace="~{console/layout :: header}"></header>
+<main>
+  <h1>Legal holds</h1>
+  <p>
+    <th:block th:each="s : ${statuses}">
+      <strong th:if="${s == status}" th:text="${s.label()}">state</strong>
+      <a th:unless="${s == status}" th:href="@{/console/holds(status=${s})}" th:text="${s.label()}">state</a>
+    </th:block>
+  </p>
+  <p th:if="${page.items().isEmpty()}">No request is in this state.</p>
+  <table th:unless="${page.items().isEmpty()}">
+    <thead><tr><th>Application</th><th>Change</th><th>Reason</th><th>Case</th><th>Asked by</th><th>Asked</th><th>Then</th></tr></thead>
+    <tbody>
+    <tr th:each="h : ${page.items()}">
+      <td th:text="${h.applicationId()}">id</td>
+      <td th:text="${h.change()}">PLACE</td>
+      <td th:text="${h.reasonCode()}">code</td>
+      <td th:text="${h.caseReference()}">reference</td>
+      <td th:text="${h.requestedBy() == staff.person().subject()} ? 'you' : ${h.requestedBy()}">person</td>
+      <td th:text="${times.at(h.requestedAt())}">time</td>
+      <td>
+        <th:block th:if="${status.name() == 'PENDING_CONFIRMATION'}">
+          <th:block th:if="${staff.compliance()}">
+            <form class="step" method="post" th:if="${h.requestedBy() != staff.person().subject()}"
+                  th:action="@{/console/holds/{id}/confirmation(id=${h.requestId()})}">
+              <button type="submit">Confirm</button>
+            </form>
+            <span th:if="${h.requestedBy() == staff.person().subject()}">waits for a second person</span>
+          </th:block>
+        </th:block>
+        <span th:if="${status.name() == 'PENDING_SERVICES'}" th:text="${'waits for ' + #strings.listJoin(h.awaitedServices(), ', ')}">services</span>
+      </td>
+    </tr>
+    </tbody>
+  </table>
+  <p th:if="${page.nextCursor() != null}">
+    <a th:href="@{/console/holds(status=${status},cursor=${page.nextCursor()})}">Next page</a>
+  </p>
+  <th:block th:if="${staff.compliance()}">
+    <h2>Ask for a change</h2>
+    <p>A second compliance person has to confirm it.</p>
+    <form method="post" th:action="@{/console/holds}" class="fields">
+      <label>Application <input type="text" name="applicationId" maxlength="36" required></label>
+      <label>Change
+        <select name="change"><option th:each="c : ${changes}" th:value="${c}" th:text="${c}">PLACE</option></select>
+      </label>
+      <label>Reason
+        <select name="reasonCode"><option th:each="r : ${reasons}" th:value="${r}" th:text="${r}">reason</option></select>
+      </label>
+      <label>Case reference <input type="text" name="caseReference" minlength="3" maxlength="60" required></label>
+      <button type="submit">Ask</button>
+    </form>
+  </th:block>
+</main>
+</body>
+</html>

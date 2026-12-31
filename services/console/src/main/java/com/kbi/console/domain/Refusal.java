@@ -17,5 +17,9 @@ public enum Refusal {
   /** The values of the form are not accepted. */
   INVALID,
   /** Another service cannot be reached or answered without sense. */
-  UNAVAILABLE
+  UNAVAILABLE,
+  /** The step is the second one of two, and the person took the first. */
+  SECOND_PERSON,
+  /** The copy of a blocklist was not accepted, or the proposal does not wait any more. */
+  COPY_REFUSED
 }

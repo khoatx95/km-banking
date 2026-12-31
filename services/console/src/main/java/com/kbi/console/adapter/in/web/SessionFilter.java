@@ -68,6 +68,7 @@ public class SessionFilter extends OncePerRequestFilter {
     request.setAttribute(SignedInSession.ATTRIBUTE, signedIn);
     List<SimpleGrantedAuthority> authorities =
         signedIn.person().roles().stream()
+            .filter(signedIn.person()::holds)
             .map(role -> new SimpleGrantedAuthority("ROLE_" + role.key()))
             .toList();
     Authentication person =
