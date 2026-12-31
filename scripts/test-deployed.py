@@ -34,7 +34,8 @@ Usage: test-deployed.py [service] [--image REF] [--all] [--keep]
 
 Each service's "test" settings in SERVICES of scripts/deliver-local.py, all optional except the port:
 "port" (published on 127.0.0.1, through the <NAME>_PORT variable of the Compose file), "testedBy",
-"checks" (SQL on the service's database that must give true once the stack runs), "scheme" ("https"
+"publish" (true for a service that publishes no port in the local stack: its test stack publishes
+"port"), "checks" (SQL on the service's database that must give true once the stack runs), "scheme" ("https"
 when the service serves TLS), "env" (Compose variables of the test stack only), "kafka" (further Kafka
 identities of the test stack, whose passwords the tests get), "files" (directories in the service's
 container that must not be empty after the tests),
@@ -86,6 +87,14 @@ def settings(service):
 
 def service_url(service):
     return f"{settings(service).get('scheme', 'http')}://127.0.0.1:{settings(service)['port']}"
+
+
+def published_ports(services):
+    """A Compose file that publishes, on 127.0.0.1 only, the services of the stack whose test
+    settings say "publish"; empty when none does. JSON is YAML, so no escaping is needed."""
+    ports = {name: {"ports": [f"127.0.0.1:{settings(name)['port']}:8080"]}
+             for name in services if settings(name).get("publish")}
+    return json.dumps({"services": ports}) if ports else ""
 
 
 def trusting(ca):
@@ -355,6 +364,77 @@ def previous_release(service, project, env, sh, previous, ca=None):
     return []
 
 
+def stack_environment(sh, images, temporary):
+    """The environment of a throwaway stack of the services in `images` (name to image reference):
+    fresh secrets and a fresh local authority. Returns it, the authority's file, if the platform is
+    used, and the Kafka identities of the tests."""
+    env = {**PORTS, **{f"{name.upper().replace('-', '_')}_PORT": settings(name)["port"] for name in deliver.SERVICES},
+           **{k: v for s in deliver.SERVICES.values() for k, v in s["settings"].items()}}
+    for other in deliver.SERVICES.values():
+        for name, kind in other["secrets"].items():
+            env[name] = deliver.generate(kind, sh)
+        env[other["image"]] = "scratch"
+    deliver.derived(env, sh)
+    for name, ref in images.items():
+        env[deliver.SERVICES[name]["image"]] = ref
+    used = [name for name in images if "platform" in deliver.SERVICES[name]]
+    test_identities = [spec for name in used for spec in settings(name).get("kafka", [])]
+    ca = None
+    if used:
+        for name, kind in platform_local.SECRETS.items():
+            env[name] = deliver.generate(kind, sh)
+        for spec in test_identities:
+            env[spec["secret"]] = deliver.generate("password", sh)
+        for name in used:
+            env.update(settings(name).get("env", {}))
+        key, certificate = platform_local.new_ca()
+        env.update(zip(platform_local.CA_NAMES,
+                       (base64.b64encode(pem.encode()).decode() for pem in (key, certificate))))
+        ca = str(Path(temporary) / "ca.pem")
+        Path(ca).write_text(certificate)
+        env.update(platform_local.build_images(sh, tag="test"))
+    if published := published_ports(images):
+        override = Path(temporary) / "ports.yaml"
+        override.write_text(published)
+        env[deliver.OVERRIDE] = str(override)
+    return env, ca, test_identities
+
+
+def start_stack(sh, env, images, project, test_identities):
+    """Start the services of `images` from nothing, with the platform, databases and connectors."""
+    used = [name for name in images if "platform" in deliver.SERVICES[name]]
+    # An interrupted run leaves its stack behind, with volumes that refuse this run's passwords.
+    deliver.compose(sh, env, "down", "-v", project=project)
+    if any(deliver.SERVICES[name].get("socket") for name in images):
+        env["DOCKER_SOCKET_GID"] = deliver.socket_group(sh)
+    if used:
+        platforms = [deliver.SERVICES[name]["platform"] for name in used]
+        platform_local.provision(sh, env, deliver.compose,
+                                 kafka=[needs["kafka"] for needs in platforms if "kafka" in needs]
+                                 + test_identities,
+                                 bao=[needs["bao"] for needs in platforms if "bao" in needs],
+                                 services=[name for name in used if "database" in deliver.SERVICES[name]],
+                                 stateless=[name for name in used if "database" not in deliver.SERVICES[name]],
+                                 clients=[needs["keycloak"] for needs in platforms if "keycloak" in needs],
+                                 project=project,
+                                 stores=[objects["container"] for name in used
+                                         if (objects := deliver.SERVICES[name].get("objects")) and objects.get("tls")])
+    for name in images:
+        if not (database := deliver.SERVICES[name].get("database")):
+            continue
+        deliver.compose(sh, env, "up", "-d", "--wait", database["container"], project=project)
+        deliver.provision_runtime_role(sh, env, database, project=project)
+        if objects := deliver.SERVICES[name].get("objects"):
+            deliver.provision_bucket(sh, env, objects, project=project)
+    deliver.provision_prometheus(sh, env, project=project)
+    for name in images:
+        deliver.compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", name, project=project)
+        if deliver.SERVICES[name].get("platform", {}).get("connector"):
+            platform_local.register_connector(
+                sh, env, deliver.compose, name,
+                platform_local.connector_config(name, deliver.SERVICES[name]["database"]), project=project)
+
+
 def test_service(service, image, everything, keep, previous=None, given=None):
     """Run the suites against one service in its throwaway stack; returns 0, 1 or 2. `given` names the
     images of dependencies that are built already."""
@@ -371,63 +451,11 @@ def test_service(service, image, everything, keep, previous=None, given=None):
                 ["docker", "build", "--quiet", "-f", f"services/{name}/Dockerfile", "-t", images[name], "."]).returncode:
             return 2
     project = f"kbi-test-{service}"
-    env = {**PORTS, **{f"{name.upper().replace('-', '_')}_PORT": settings(name)["port"] for name in deliver.SERVICES},
-           **{k: v for s in deliver.SERVICES.values() for k, v in s["settings"].items()}}
-    for other in deliver.SERVICES.values():
-        for name, kind in other["secrets"].items():
-            env[name] = deliver.generate(kind, sh)
-        env[other["image"]] = "scratch"
-    deliver.derived(env, sh)
-    for name, ref in images.items():
-        env[deliver.SERVICES[name]["image"]] = ref
-    used = [name for name in images if "platform" in deliver.SERVICES[name]]
-    test_identities = [spec for name in used for spec in settings(name).get("kafka", [])]
-    ca, temporary = None, tempfile.TemporaryDirectory(prefix="kbi-deployed-")
-    failed = []
+    env, test_identities, temporary = None, [], tempfile.TemporaryDirectory(prefix="kbi-deployed-")
+    ca, failed = None, []
     try:
-        if used:
-            for name, kind in platform_local.SECRETS.items():
-                env[name] = deliver.generate(kind, sh)
-            for spec in test_identities:
-                env[spec["secret"]] = deliver.generate("password", sh)
-            for name in used:
-                env.update(settings(name).get("env", {}))
-            key, certificate = platform_local.new_ca()
-            env.update(zip(platform_local.CA_NAMES,
-                           (base64.b64encode(pem.encode()).decode() for pem in (key, certificate))))
-            ca = str(Path(temporary.name) / "ca.pem")
-            Path(ca).write_text(certificate)
-            env.update(platform_local.build_images(sh, tag="test"))
-        # An interrupted run leaves its stack behind, with volumes that refuse this run's passwords.
-        deliver.compose(sh, env, "down", "-v", project=project)
-        if any(deliver.SERVICES[name].get("socket") for name in images):
-            env["DOCKER_SOCKET_GID"] = deliver.socket_group(sh)
-        if used:
-            platforms = [deliver.SERVICES[name]["platform"] for name in used]
-            platform_local.provision(sh, env, deliver.compose,
-                                     kafka=[needs["kafka"] for needs in platforms if "kafka" in needs]
-                                     + test_identities,
-                                     bao=[needs["bao"] for needs in platforms if "bao" in needs],
-                                     services=[name for name in used if "database" in deliver.SERVICES[name]],
-                                     stateless=[name for name in used if "database" not in deliver.SERVICES[name]],
-                                     clients=[needs["keycloak"] for needs in platforms if "keycloak" in needs],
-                                     project=project,
-                                     stores=[objects["container"] for name in used
-                                             if (objects := deliver.SERVICES[name].get("objects")) and objects.get("tls")])
-        for name in images:
-            if not (database := deliver.SERVICES[name].get("database")):
-                continue
-            deliver.compose(sh, env, "up", "-d", "--wait", database["container"], project=project)
-            deliver.provision_runtime_role(sh, env, database, project=project)
-            if objects := deliver.SERVICES[name].get("objects"):
-                deliver.provision_bucket(sh, env, objects, project=project)
-        deliver.provision_prometheus(sh, env, project=project)
-        for name in images:
-            deliver.compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", name, project=project)
-            if deliver.SERVICES[name].get("platform", {}).get("connector"):
-                platform_local.register_connector(
-                    sh, env, deliver.compose, name,
-                    platform_local.connector_config(name, deliver.SERVICES[name]["database"]), project=project)
+        env, ca, test_identities = stack_environment(sh, images, temporary.name)
+        start_stack(sh, env, images, project, test_identities)
         print(f"{service}: throwaway stack {project} at {service_url(service)}", flush=True)
         if len(images) > 1:
             failed += data_isolation(project, env, list(images))
@@ -468,7 +496,7 @@ def test_service(service, image, everything, keep, previous=None, given=None):
         print(f"{service}: deployed tests could not run: {error}")
         return 2
     finally:
-        if not keep:
+        if not keep and env:
             try:
                 deliver.compose(sh, env, "down", "-v", project=project)
             except deliver.DeliveryError as error:

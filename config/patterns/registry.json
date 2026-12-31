@@ -2192,10 +2192,16 @@
         "ArchUnit",
         "Pact/OpenAPI tests"
       ],
-      "state": "not-yet-applicable",
-      "verifiers": [],
-      "trigger": "service-interaction",
-      "applicableWhen": "A service uses the pattern. Client-specific boundaries and response contracts are checked with ArchUnit and contract tests."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "bff is the API of the app only (PRD-004 FR-004); the staff browser has the console. Tests assert each operation, its owner and proof, the response contract and the refusals (CONTRACT-001, CONTRACT-002, CONTRACT-007, EXT-001, AUTHZ-005). Whether a new operation belongs to the app's API stays a review question."
     },
     {
       "id": "microservice/service-discovery",

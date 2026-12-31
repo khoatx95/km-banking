@@ -13,10 +13,13 @@ import hashlib
 import hmac
 import json
 import os
+import re
+import socket
 import ssl
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -24,6 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 # A request is never larger than two images of the size the document service stores.
 LARGEST = 25 * 1024 * 1024
 KEPT_REQUESTS = 1000
+KEPT_MESSAGES = 5000
 
 
 class State:
@@ -39,6 +43,7 @@ class State:
         self.callbacks = []  # callbacks sent: {"signingReference", "status"}
         self.verifications = {}  # phone verification ID -> {"subjectId", "confirmed"}
         self.devices = {}  # application ID -> device key
+        self.messages = []  # what a phone would have received: {"to", "text", "reference"}
 
 
 STATE = State()
@@ -80,7 +85,9 @@ def read_identity(request, data):
 
 
 def extract_text(request, data):
-    return ok({"fields": {"fullName": "NGUYEN VAN TEST", "identityNumber": "001090000001"},
+    # A synthetic card may name its number in a marker, so that each test person has their own.
+    number = request.get("cardNumber") or "001090000001"
+    return ok({"fields": {"fullName": "NGUYEN VAN TEST", "identityNumber": number},
                "confidence": 0.98, "modelVersion": "simulator-ocr-1"})
 
 
@@ -105,12 +112,30 @@ def sim_owner(request, data):
     return ok("MISMATCH" if number.endswith("0") else "NOT_AVAILABLE" if number.endswith("9") else "MATCH")
 
 
+def deliver(to, text, reference):
+    """Keep what the phone receives, for the test client (PRD-004): synthetic data only, in memory."""
+    with STATE.lock:
+        STATE.messages.append({"to": to, "text": text, "reference": reference})
+        del STATE.messages[:-KEPT_MESSAGES]
+
+
 def sms(request, data):
-    return declined("undeliverable") if data["phoneNumber"].endswith("111") else ok()
+    if data["phoneNumber"].endswith("111"):
+        return declined("undeliverable")
+    deliver(data["phoneNumber"], data.get("text"), request.get("reference"))
+    return ok()
 
 
 def push(request, data):
-    return declined("unregistered") if data["deviceToken"].startswith("unregistered") else ok()
+    if data["deviceToken"].startswith("unregistered"):
+        return declined("unregistered")
+    deliver(data["deviceToken"], data.get("body"), request.get("reference"))
+    return ok()
+
+
+def received(address):
+    with STATE.lock:
+        return [message for message in STATE.messages if message["to"] == address]
 
 
 def email(request, data):
@@ -272,6 +297,35 @@ def call_back(reference, signed):
             print(f"callback not accepted: {type(failed).__name__}", file=sys.stderr)
 
 
+def card_number(body):
+    """The identity number that a synthetic image of a card names, or None."""
+    marker = re.search(rb"KBI-OCR:([0-9]{12})", body)
+    return marker.group(1).decode() if marker else None
+
+
+class PhoneHandler(BaseHTTPRequestHandler):
+    """The phone's side: the messages sent to one number or device token. Served only on the network
+    that the simulator shares with the test client, so that no service can read a one-time password."""
+
+    protocol_version = "HTTP/1.1"
+    timeout = 30
+
+    def log_message(self, format, *args):
+        # The request line names a phone number: it is not logged.
+        pass
+
+    def do_GET(self):
+        url = urllib.parse.urlsplit(self.path)
+        to = urllib.parse.parse_qs(url.query).get("to")
+        status, document = (200, {"messages": received(to[0])}) if url.path == "/messages" and to else (404, None)
+        body = b"" if document is None else json.dumps(document).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 30
@@ -336,6 +390,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/_control":
             with STATE.lock:
                 STATE.faults.clear()
+                STATE.messages.clear()
                 STATE.requests.clear()
                 STATE.callbacks.clear()
             self.reply(204)
@@ -364,7 +419,8 @@ class Handler(BaseHTTPRequestHandler):
         multipart = self.headers.get("Content-Type", "").startswith("multipart/")
         request = ({"operationId": self.headers.get("X-Operation-Id"),
                     "applicationId": self.headers.get("X-Application-Id"),
-                    "reference": self.headers.get("X-Message-Reference")} if multipart else json.loads(body))
+                    "reference": self.headers.get("X-Message-Reference"),
+                    "cardNumber": card_number(body)} if multipart else json.loads(body))
         with STATE.lock:
             # Names of the headers and fields only for what a test checks; no value of the data.
             headers = {name: self.headers.get(name) for name in
@@ -392,10 +448,19 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     server = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("SIMULATOR_PORT", "8443"))), Handler)
+    servers = [server]
+    if os.environ.get("SIMULATOR_PHONE_HOST"):
+        # The name resolves to the address on the phone's network, so the others cannot reach it.
+        address = socket.gethostbyname(os.environ["SIMULATOR_PHONE_HOST"])
+        servers.append(ThreadingHTTPServer((address, int(os.environ.get("SIMULATOR_PHONE_PORT", "8444"))),
+                                           PhoneHandler))
     if os.environ.get("SIMULATOR_TLS_CERT_FILE"):
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(os.environ["SIMULATOR_TLS_CERT_FILE"], os.environ["SIMULATOR_TLS_KEY_FILE"])
-        server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+        for listening in servers:
+            listening.socket = context.wrap_socket(listening.socket, server_side=True, do_handshake_on_connect=False)
+    for listening in servers[1:]:
+        threading.Thread(target=listening.serve_forever, daemon=True).start()
     server.serve_forever()
 
 

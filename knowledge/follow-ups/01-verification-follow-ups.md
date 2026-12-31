@@ -92,7 +92,7 @@ No service exists yet. Entries whose only verifiers would be a service's own tes
 | [A decision adopts the rule or tool; nothing else blocks it](#decision) | 3 | 0 | 0 | 1 | 0 | 1 |
 | [A service declares the pattern in architecture.json patterns (DEC-005)](#pattern-adoption) | 1 | 1 | 1 | 1 | 0 | 60 |
 | [A service falls back to another behaviour when a dependency fails](#fallback) | 1 | 0 | 0 | 0 | 0 | 0 |
-| [Services interact through contracts and cross-service workflows](#service-interaction) | 1 | 0 | 1 | 0 | 0 | 4 |
+| [Services interact through contracts and cross-service workflows](#service-interaction) | 1 | 0 | 1 | 0 | 0 | 3 |
 | [A service serves several tenants](#multi-tenancy) | 0 | 0 | 0 | 0 | 0 | 1 |
 | [A service adds a cache](#cache) | 1 | 0 | 0 | 0 | 0 | 11 |
 | [A service is an OpenID Connect client, such as a browser login](#identity-federation) | 0 | 0 | 0 | 1 | 0 | 0 |
@@ -100,7 +100,7 @@ No service exists yet. Entries whose only verifiers would be a service's own tes
 | [A service runs in an environment where load, benchmarks, metrics and fault injection can run](#load-environment) | 13 | 0 | 0 | 2 | 0 | 2 |
 | [Services are provisioned from templates, or delivery metrics are collected](#factory-templates) | 4 | 0 | 0 | 0 | 0 | 0 |
 | [A security vulnerability in a service is fixed and needs a regression test](#security-fix) | 0 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | 28 | 1 | 2 | 8 | 1 | 79 |
+| **Total** | 28 | 1 | 2 | 8 | 1 | 78 |
 
 <a id="decision"></a>
 
@@ -201,7 +201,6 @@ No service exists yet. Entries whose only verifiers would be a service's own tes
 |---|---|---|---|---|
 | `distributed-systems/distributed-transaction-management` | not-yet-applicable | Distributed Transaction Management ([05-distributed-systems-principles.md](../../knowledge/principles/05-distributed-systems-principles.md)) | Compensation and state transitions | JUnit; Testcontainers; TLA+ |
 | `ARCH-MS-006` | not-yet-applicable | Microservices ([06-architecture-tests.md](../architecture/06-architecture-tests.md)) | Distributed operations follow approved consistency patterns. | Pact; Spring Cloud Contract; Testcontainers; Maven Enforcer; OPA/Conftest. Services run distributed operations: tests show the selected consistency pattern; services declare their patterns in architecture.json (DEC-005). |
-| `microservice/backend-for-frontend-bff` | not-yet-applicable | Backend for Frontend (BFF) ([09-microservice-patterns.md](../../knowledge/patterns/09-microservice-patterns.md)) | Enforce client-specific interface boundaries and response contracts | ArchUnit; Pact/OpenAPI tests. A service uses the pattern. Client-specific boundaries and response contracts are checked with ArchUnit and contract tests. |
 | `microservice/api-composition` | not-yet-applicable | API Composition ([09-microservice-patterns.md](../../knowledge/patterns/09-microservice-patterns.md)) | Assert aggregation, timeout and partial-failure semantics | JUnit; WireMock; contract tests. A service uses the pattern. Tests assert aggregation, timeout and partial-failure semantics. |
 | `microservice/strangler-fig` | not-yet-applicable | Strangler Fig ([09-microservice-patterns.md](../../knowledge/patterns/09-microservice-patterns.md)) | Assert old/new routing rules and contract compatibility; migration completion is not automatically proven | Open Policy Agent/Conftest; route tests; Pact. A service uses the pattern. Route tests and contract checks assert old and new routing; migration completion needs review. |
 | `microservice/consumer-driven-contract` | not-yet-applicable | Consumer-Driven Contract ([09-microservice-patterns.md](../../knowledge/patterns/09-microservice-patterns.md)) | Verify provider against published consumer expectations; gate deployments on verified versions | Pact or Spring Cloud Contract. A service uses the pattern. Pact or Spring Cloud Contract verifies providers against consumer expectations (not adopted, DEC-005). openapi-diff and @asyncapi/diff already gate breaking changes. |

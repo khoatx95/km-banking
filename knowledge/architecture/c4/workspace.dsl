@@ -13,6 +13,7 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
 
         kbi = softwareSystem "KM Banking services" "The services run locally with Docker Compose (DEC-013 K24). Each service is a container here, with its database and relationships." {
             gateway = container "gateway" "The only way in from outside: two routes and the limits of one address (PRD-004, SAD-004)." "Java 21, Spring Cloud Gateway"
+            bff = container "bff" "The one API of the app: sends each step of an application to the service that owns it and keeps nothing (PRD-004, SAD-004)." "Java 21, Spring Boot"
             audit = container "audit" "Keeps the signed audit log of every service; search and legal holds for staff (PRD-003, SAD-003)." "Java 21, Spring Boot"
             auditDb = container "Audit database" "The hash chain, legal holds, record periods and the outbox of audit." "PostgreSQL 17" "Database"
             application = container "application" "Keeps the consent and the encrypted, versioned customer data of each onboarding application (PRD-001, SAD-001)." "Java 21, Spring Boot"
@@ -59,6 +60,14 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
         staff -> gateway "Uses the console in a browser" "HTTPS"
         gateway -> jaeger "Sends traces" "OTLP over HTTP"
         gateway -> prometheus "Sends metrics" "OTLP over HTTP"
+        gateway -> bff "Passes /api/v1" "HTTPS, JSON and files"
+        bff -> onboarding "Sends the steps of an application" "HTTPS, JSON, service or step token"
+        bff -> identity "Asks for device challenges and step tokens" "HTTPS, JSON, service token"
+        bff -> document "Passes files on and reads the terms" "HTTPS, step token"
+        bff -> notification "Sends push targets and receipts" "HTTPS, JSON, step token"
+        bff -> keycloak "Gets its service token" "OIDC over HTTPS"
+        bff -> jaeger "Sends traces" "OTLP over HTTP"
+        bff -> prometheus "Sends metrics" "OTLP over HTTP"
         audit -> auditDb "Reads and writes; appends to the hash chain" "JDBC, TLS"
         kafka -> audit "Delivers audit events, checkpoints and account events" "Kafka protocol, TLS, SCRAM"
         audit -> kafka "Writes dead letters" "Kafka protocol, TLS, SCRAM"

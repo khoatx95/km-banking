@@ -62,6 +62,7 @@ import verification_mode as verification
 
 REPO = Path(__file__).resolve().parents[1]
 COMPOSE = REPO / "deploy/local/compose.yaml"
+OVERRIDE = "KBI_COMPOSE_OVERRIDE"  # names a Compose file to add; only the test stack sets it
 STATE = REPO / "deploy/local/.state"
 REGISTRY = "localhost:5005"
 KEYCHAIN = "kbi-local/"
@@ -187,7 +188,32 @@ SERVICES = {
             "scheme": "https",
             # The network on which the scan reaches the service.
             "network": "edge",
-            # bff and console are not built yet, so a route answers 503, which the fuzzer would report.
+            # bff and console do not run in this stack, so a route answers 503, which the fuzzer would
+            # report.
+            "excluded": ["--exclude-checks", "not_a_server_error"],
+        },
+    },
+    # The API of the app (SAD-004). It has no database or broker; it publishes no port, so only its
+    # own health check says that it is ready. Its Keycloak client serves the steps before a step token.
+    "bff": {
+        "image": "BFF_IMAGE",
+        "secrets": {"BFF_CLIENT_SECRET": "password"},
+        "settings": {},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "smoke": [],
+        "platform": {
+            "keycloak": {"realm": "kbi", "client": "bff", "secret": "BFF_CLIENT_SECRET",
+                         "audiences": ["onboarding", "identity"]},
+            "connector": False,
+        },
+        "test": {
+            "port": "28301",
+            "scheme": "https",
+            # The local stack publishes no port of it; its throwaway test stack does, so that the
+            # suites reach it (SAD-004 Ports of the core services).
+            "publish": True,
+            # No owner of a step runs in its test stack, so a relayed step answers 503, which the
+            # fuzzer would report.
             "excluded": ["--exclude-checks", "not_a_server_error"],
         },
     },
@@ -991,9 +1017,11 @@ def ensure_signing_key(sh, directory, say):
 def compose(sh, env, *args, input=None, project=None):
     """docker compose on deploy/local/compose.yaml; another project name gives a separate stack."""
     named = ["-p", project] if project else []
+    # A throwaway test stack adds a file that publishes what the local stack keeps inside (SAD-004).
+    added = ["-f", env[OVERRIDE]] if env.get(OVERRIDE) else []
     # The simulators have a Compose profile of their own (SAD-002); the local stack always has them.
-    return sh.run(["docker", "compose", "-f", str(COMPOSE), "--profile", "simulators", *named, *args], env=env,
-                  input=input)
+    return sh.run(["docker", "compose", "-f", str(COMPOSE), *added, "--profile", "simulators", *named, *args],
+                  env=env, input=input)
 
 
 def psql(sh, env, database, sql, project=None):

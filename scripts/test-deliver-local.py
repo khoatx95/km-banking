@@ -516,6 +516,14 @@ with tempfile.TemporaryDirectory(prefix="kbi zap ") as temporary:
     except ValueError:
         pass
 
+# Only a test stack publishes what the local stack keeps inside, and only to this computer.
+with patch.dict(deployed.deliver.SERVICES, {"inside": {"test": {"port": "7", "publish": True}},
+                                            "open": {"test": {"port": "8"}}}):
+    expect(json.loads(deployed.published_ports(["inside", "open"]))
+           == {"services": {"inside": {"ports": ["127.0.0.1:7:8080"]}}},
+           "a test stack publishes the ports of the services that ask, on 127.0.0.1")
+    expect(deployed.published_ports(["open"]) == "", "no file where nothing is published")
+
 # A service without an API of its own is tested in the stack of the service that uses it.
 with patch.dict(deployed.deliver.SERVICES, {"worker": {"test": {"port": "1", "testedBy": "demo"}}}):
     test_service, redirected = deployed.test_service, []

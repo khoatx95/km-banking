@@ -458,6 +458,64 @@ services:
     networks:
       - edge
 
+  # The API of the app (PRD-004, SAD-004), behind the gateway. It decides nothing: it sends each step
+  # to the service that owns it. No published port; it keeps no data.
+  bff:
+    image: ${BFF_IMAGE:-scratch}
+    environment:
+      BFF_ONBOARDING_URL: https://onboarding:8080
+      BFF_IDENTITY_URL: https://identity:8080
+      BFF_DOCUMENT_URL: https://document:8080
+      BFF_NOTIFICATION_URL: https://notification:8080
+      BFF_TOKEN_URL: https://keycloak:8443/realms/kbi/protocol/openid-connect/token
+      BFF_CLIENT_SECRET: ${BFF_CLIENT_SECRET:-}
+      BFF_JOURNEY_ENABLED: ${BFF_JOURNEY_ENABLED:-true}
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
+      # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).
+      SPRING_SSL_BUNDLE_PEM_TELEMETRY_TRUSTSTORE_CERTIFICATE: file:/certs/ca.pem
+      MANAGEMENT_OTLP_METRICS_EXPORT_SSL_BUNDLE: telemetry
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_SSL_BUNDLE: telemetry
+      # TLS for the API and for every call to an owner, with certificates of the local authority.
+      SPRING_APPLICATION_JSON: >-
+        {"server.ssl.bundle": "server",
+         "spring.ssl.bundle.pem.server.keystore.certificate": "file:/certs/tls.crt",
+         "spring.ssl.bundle.pem.server.keystore.private-key": "file:/certs/tls.key",
+         "spring.ssl.bundle.pem.platform.truststore.certificate": "file:/certs/ca.pem",
+         "bff.services.ssl-bundle": "platform"}
+    volumes:
+      - bff-certs:/certs:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test:
+        - CMD
+        - /opt/java/bin/java
+        - -cp
+        - /probe
+        - HealthProbe
+        - https://127.0.0.1:8080/actuator/health/readiness
+        - /certs/ca.pem
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - edge
+      - services
+
   # The audit log (PRD-003, SAD-003): every service's audit events in one signed hash chain. Its API
   # on 127.0.0.1:18201 serves TLS. Delivery pins the image by digest.
   audit:
@@ -1768,6 +1826,8 @@ services:
       SIMULATOR_CALLBACK_URL: https://integration:8080/v1/callbacks/e-signature
       SIMULATOR_CALLBACK_KEY: ${SIMULATOR_CALLBACK_KEY:-}
       SIMULATOR_CALLBACK_CA: /certs/ca.pem
+      # The phone's side of SMS and push, on the network that only the test client shares (SAD-004).
+      SIMULATOR_PHONE_HOST: simulator-phone
     volumes:
       - simulator-certs:/certs:ro
     read_only: true
@@ -1794,7 +1854,43 @@ services:
     stop_grace_period: 30s
     restart: unless-stopped
     networks:
-      - services
+      services:
+      phone:
+        aliases:
+          - simulator-phone
+
+  # Plays the app and its phone (PRD-004 FR-019, SAD-004): run on demand with "docker compose run";
+  # nothing starts it. It reaches the gateway and the phone side of the simulator, and it trusts only
+  # the local authority. Never part of a service image.
+  test-client:
+    image: ${TEST_CLIENT_IMAGE:-scratch}
+    profiles: ["simulators"]
+    volumes:
+      - test-client-certs:/certs:ro
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('node:fs').accessSync('/certs/ca.pem')"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.5"
+    stop_grace_period: 30s
+    restart: "no"
+    networks:
+      - edge
+      - phone
 
   # Every outside system behind an adapter (PRD-002, SAD-002). Its API on 127.0.0.1:18203 serves TLS.
   # Delivery pins the image by digest. Its eKYC vendor operations read images from document.
@@ -1946,6 +2042,7 @@ services:
 
 volumes:
   gateway-certs:
+  bff-certs:
   audit-certs:
   audit-signatures:
   audit-db-data:
@@ -1999,6 +2096,7 @@ volumes:
   integration-db-certs:
   integration-db-backups:
   simulator-certs:
+  test-client-certs:
   registry-data:
   # 30 days of metrics (DEC-013 K38 Q2).
   prometheus-data:
@@ -2020,6 +2118,9 @@ volumes:
 networks:
   # What is reachable from outside and what it sends its telemetry to (SAD-004).
   edge:
+  # The messages a phone receives: the simulator and the test client alone (SAD-004).
+  phone:
+    internal: true
   services:
   events:
   keycloak-data:

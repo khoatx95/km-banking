@@ -155,11 +155,14 @@ def platform_volumes(env):
     kafka_key, kafka_cert = issue(ca_key, ca_cert, "kafka", ["kafka", "localhost", "127.0.0.1"])
     keycloak_key, keycloak_cert = issue(ca_key, ca_cert, "keycloak", ["keycloak", "localhost", "127.0.0.1"])
     bao_key, bao_cert = issue(ca_key, ca_cert, "bao", ["bao", "localhost", "127.0.0.1"])
-    simulator_key, simulator_cert = issue(ca_key, ca_cert, "simulator", ["simulator", "localhost", "127.0.0.1"])
+    simulator_key, simulator_cert = issue(ca_key, ca_cert, "simulator",
+                                          ["simulator", "simulator-phone", "localhost", "127.0.0.1"])
     return {
         "simulator-certs": [("tls.crt", simulator_cert.encode(), 0o444, SERVICE_UID, SERVICE_UID),
                             ("tls.key", simulator_key.encode(), 0o400, SERVICE_UID, SERVICE_UID),
                             ("ca.pem", ca, 0o444, SERVICE_UID, SERVICE_UID)],
+        # The test client trusts this authority and nothing else (PRD-004 FR-019).
+        "test-client-certs": [("ca.pem", ca, 0o444, SERVICE_UID, SERVICE_UID)],
         "kafka-certs": [("keystore.pem", (kafka_key + kafka_cert).encode(), 0o400, KAFKA_UID, KAFKA_UID),
                         ("ca.pem", ca, 0o444, KAFKA_UID, KAFKA_UID)],
         "keycloak-certs": [("tls.crt", keycloak_cert.encode(), 0o444, KEYCLOAK_UID, 0),

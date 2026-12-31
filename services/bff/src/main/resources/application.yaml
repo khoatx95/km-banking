@@ -1,0 +1,75 @@
+# The API for the app (PRD-004 FR-004 to FR-009, SAD-004). Addresses and the client secret come from
+# the environment; the service keeps no data.
+spring:
+  application:
+    name: bff
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  # A file is passed on as it arrives.
+  servlet:
+    multipart:
+      enabled: false
+  web:
+    resources:
+      add-mappings: false
+  mvc:
+    problemdetails:
+      enabled: true
+    formcontent:
+      filter:
+        enabled: false
+
+server:
+  shutdown: graceful
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState
+  tracing:
+    sampling:
+      probability: 1.0
+  # Names and buckets the SLO rules read (slo.yaml).
+  opentelemetry:
+    resource-attributes:
+      service.namespace: kbi
+  otlp:
+    metrics:
+      export:
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 500ms
+        http.client.requests: 500ms
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+bff:
+  services:
+    onboarding: ${BFF_ONBOARDING_URL:https://localhost:18204}
+    identity: ${BFF_IDENTITY_URL:https://localhost:18205}
+    document: ${BFF_DOCUMENT_URL:https://localhost:18207}
+    notification: ${BFF_NOTIFICATION_URL:https://localhost:18211}
+    token-uri: ${BFF_TOKEN_URL:https://localhost:18443/realms/kbi/protocol/openid-connect/token}
+    client-id: bff
+    client-secret: ${BFF_CLIENT_SECRET:}
+  features:
+    journey-enabled: ${BFF_JOURNEY_ENABLED:true}
+  # Approved texts; a new version is a new entry in another file (SAD-004 Texts).
+  consent-texts: ${BFF_CONSENT_TEXTS:classpath:consent/consent.yaml}

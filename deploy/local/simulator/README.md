@@ -32,6 +32,15 @@ subject, and binding a device. It sends no message and keeps no phone number. It
 and its key set (`GET /v1/keys`) is empty, so no customer step passes in the local stack. A request
 needs a bearer token, which it cannot verify.
 
+## Messages of a phone
+
+An SMS or push message that the simulator accepts is kept, the last 5000, for the
+[test client](../../../tools/test-client/README.md). With `SIMULATOR_PHONE_HOST` set, `GET
+/messages?to=<phone number or device token>` on port 8444 answers them; it listens only on the address
+of that name, which the local stack puts on the network `phone` that the simulator and the test client
+share. No service reaches it. A synthetic image of a card that holds `KBI-OCR:` and 12 digits is read
+as that identity number.
+
 ## Faults
 
 `POST /_control/faults` takes `{"path": "watchlist/search", "count": 2, "status": 503,
