@@ -3,6 +3,7 @@ package com.kbi.onboarding.adapter.out.persistence;
 import com.kbi.onboarding.domain.ApplicationStatus;
 import com.kbi.onboarding.domain.Checks;
 import com.kbi.onboarding.domain.Steps;
+import com.kbi.onboarding.domain.Terms;
 import com.kbi.onboarding.domain.Workflow;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -10,6 +11,7 @@ import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 
 /** Reads a row of the workflow table. */
@@ -26,7 +28,13 @@ final class WorkflowRows implements RowMapper<Workflow> {
         row.getString("reason_code"),
         row.getLong("status_sequence"),
         steps(row),
-        checks(row));
+        checks(row),
+        accepted(row));
+  }
+
+  private static @Nullable Terms accepted(ResultSet row) throws SQLException {
+    String version = row.getString("accepted_version");
+    return version == null ? null : new Terms(version, row.getString("accepted_digest"));
   }
 
   private static Steps steps(ResultSet row) throws SQLException {

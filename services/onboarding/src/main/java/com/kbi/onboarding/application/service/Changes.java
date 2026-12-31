@@ -95,7 +95,9 @@ public class Changes {
 
   /** Sends an open command again with its command ID. */
   void sendAgain(Workflow workflow, OpenCommand command, Instant now) {
-    outputs.events().command(workflow, command.step(), command.commandId(), terms);
+    outputs
+        .events()
+        .command(workflow, command.step(), command.commandId(), workflow.termsToSign(terms));
     store
         .commands()
         .sent(
@@ -116,7 +118,7 @@ public class Changes {
     UUID commandId = UUID.randomUUID();
     Instant next = step.sentAgain() ? now.plus(RetrySchedule.after(1, spread.getAsDouble())) : null;
     store.commands().open(workflow.id(), new OpenCommand(commandId, step, 1, now), next);
-    outputs.events().command(workflow, step, commandId, terms);
+    outputs.events().command(workflow, step, commandId, workflow.termsToSign(terms));
   }
 
   /** The status event, the record period, the counters and, last, the audit entries. */

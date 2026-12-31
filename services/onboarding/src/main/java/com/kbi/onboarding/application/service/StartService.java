@@ -16,6 +16,7 @@ import com.kbi.onboarding.domain.Refusal;
 import com.kbi.onboarding.domain.RefusedException;
 import com.kbi.onboarding.domain.Timer;
 import com.kbi.onboarding.domain.TimerKind;
+import com.kbi.onboarding.domain.TransitionTable;
 import com.kbi.onboarding.domain.Workflow;
 import com.kbi.onboarding.domain.WorkflowEngine;
 import com.kbi.onboarding.domain.WorkflowEvent;
@@ -35,7 +36,7 @@ public class StartService implements StartUseCase {
   private final Changes changes;
   private final Keyed keyed;
   private final WorkflowEngine engine;
-  private final boolean open;
+  private final Flags flags;
 
   /**
    * The ports of the start.
@@ -59,14 +60,22 @@ public class StartService implements StartUseCase {
       Signals signals,
       Clock clock) {}
 
-  /** Creates the start service; {@code open} is the feature flag for new applications. */
+  /**
+   * The feature flags of a start.
+   *
+   * @param open whether new applications are accepted
+   * @param termsAcceptance whether they start with the workflow that asks to accept the terms
+   */
+  public record Flags(boolean open, boolean termsAcceptance) {}
+
+  /** Creates the start service. */
   public StartService(
-      Ports ports, Changes changes, Keyed keyed, WorkflowEngine engine, boolean open) {
+      Ports ports, Changes changes, Keyed keyed, WorkflowEngine engine, Flags flags) {
     this.ports = ports;
     this.changes = changes;
     this.keyed = keyed;
     this.engine = engine;
-    this.open = open;
+    this.flags = flags;
   }
 
   @Override
@@ -97,7 +106,7 @@ public class StartService implements StartUseCase {
       // Only that an application is open: no ID, status or data for another device.
       throw new RefusedException(Refusal.APPLICATION_OPEN);
     }
-    if (!open) {
+    if (!flags.open()) {
       throw new RefusedException(Refusal.NEW_APPLICATIONS_OFF);
     }
     return Optional.empty();
@@ -123,7 +132,10 @@ public class StartService implements StartUseCase {
 
   private Started create(
       StartRequest request, UUID subject, String device, UUID applicationId, Instant now) {
-    Workflow created = Workflow.start(applicationId, subject, device);
+    int version =
+        flags.termsAcceptance() ? TransitionTable.TERMS_ACCEPTANCE : TransitionTable.FIRST;
+    Workflow created =
+        Workflow.start(new Workflow.Identity(applicationId, subject, device, version));
     ports.workflows().add(created, now);
     ports.timers().start(applicationId, Timer.from(TimerKind.DRAFT_EXPIRY, now));
     ports.signals().started();

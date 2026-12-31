@@ -18,6 +18,8 @@ final class CustomerPaths {
         path.matcher(HttpMethod.POST, application + "/passkey-options"),
         path.matcher(HttpMethod.POST, application + "/passkeys"),
         path.matcher(HttpMethod.POST, application + "/submissions"),
+        path.matcher(HttpMethod.GET, application + "/terms"),
+        path.matcher(HttpMethod.POST, application + "/terms-acceptances"),
         path.matcher(HttpMethod.POST, application + "/cancellations"));
   }
 }

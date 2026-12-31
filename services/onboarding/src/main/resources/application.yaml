@@ -103,3 +103,5 @@ onboarding:
   features:
     # Switched on by a release, when the services that carry the steps exist.
     new-applications-enabled: ${ONBOARDING_NEW_APPLICATIONS:false}
+    # New applications ask the customer to accept the terms before they are signed (PRD-004).
+    terms-acceptance-enabled: ${ONBOARDING_TERMS_ACCEPTANCE:false}

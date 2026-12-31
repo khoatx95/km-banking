@@ -85,7 +85,7 @@ final class Answers {
 
   private Change signed(Result result) {
     String digest = result.termsDigest();
-    if (digest == null || !digest.equals(engine.terms().digest())) {
+    if (digest == null || !digest.equals(workflow.termsToSign(engine.terms()).digest())) {
       // The signature covers other terms than the customer has to sign: it does not count.
       return Change.none(workflow, "other-terms");
     }

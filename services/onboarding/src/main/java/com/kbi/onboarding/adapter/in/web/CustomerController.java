@@ -3,6 +3,8 @@ package com.kbi.onboarding.adapter.in.web;
 import com.kbi.onboarding.application.model.StepRequest;
 import com.kbi.onboarding.application.port.in.CustomerStepUseCase;
 import com.kbi.onboarding.application.port.in.PasskeyUseCase;
+import com.kbi.onboarding.application.port.in.TermsUseCase;
+import com.kbi.onboarding.domain.Terms;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import java.util.TreeMap;
@@ -29,7 +31,11 @@ class CustomerController {
   private final PasskeyUseCase passkeys;
   private final JsonMapper json;
 
-  CustomerController(CustomerStepUseCase steps, PasskeyUseCase passkeys, JsonMapper json) {
+  private final TermsUseCase terms;
+
+  CustomerController(
+      CustomerStepUseCase steps, PasskeyUseCase passkeys, TermsUseCase terms, JsonMapper json) {
+    this.terms = terms;
     this.steps = steps;
     this.passkeys = passkeys;
     this.json = json;
@@ -92,6 +98,24 @@ class CustomerController {
     Requests.owned(token, applicationId);
     return ApplicationResponse.of(
         steps.submit(new StepRequest(applicationId, idempotencyKey, "submit")));
+  }
+
+  @GetMapping("/terms")
+  TermsResponse terms(@PathVariable UUID applicationId, @AuthenticationPrincipal Jwt token) {
+    Requests.owned(token, applicationId);
+    return TermsResponse.of(terms.toAccept(applicationId));
+  }
+
+  @PostMapping("/terms-acceptances")
+  ApplicationResponse acceptTerms(
+      @PathVariable UUID applicationId,
+      @RequestHeader(KEY_HEADER) @Pattern(regexp = Requests.KEY) String idempotencyKey,
+      @Valid @RequestBody TermsAcceptanceBody body,
+      @AuthenticationPrincipal Jwt token) {
+    Requests.owned(token, applicationId);
+    var request =
+        new StepRequest(applicationId, idempotencyKey, body.version() + " " + body.digest());
+    return ApplicationResponse.of(terms.accept(request, new Terms(body.version(), body.digest())));
   }
 
   @PostMapping("/cancellations")

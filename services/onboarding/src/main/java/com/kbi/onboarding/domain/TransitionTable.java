@@ -26,10 +26,16 @@ import java.util.Optional;
  * FR-011).
  */
 public final class TransitionTable {
-  /** The version that new applications start with. */
-  public static final int CURRENT = 1;
+  /** The first version: the signature is asked for as soon as the application is approved. */
+  public static final int FIRST = 1;
 
-  private static final TransitionTable VERSION_1 = new TransitionTable(versionOne());
+  /**
+   * The version in which the customer accepts the terms before they are signed (PRD-004 FR-010). It
+   * has the statuses and transitions of the first; {@link WorkflowEngine} holds what differs.
+   */
+  public static final int TERMS_ACCEPTANCE = 2;
+
+  private static final TransitionTable ROWS_OF_BOTH = new TransitionTable(versionOne());
 
   private final Map<ApplicationStatus, Map<WorkflowEvent, ApplicationStatus>> rows;
 
@@ -43,10 +49,10 @@ public final class TransitionTable {
 
   /** The table of the version. */
   public static TransitionTable forVersion(int version) {
-    if (version != CURRENT) {
+    if (version != FIRST && version != TERMS_ACCEPTANCE) {
       throw new IllegalStateException("no transition table for workflow version " + version);
     }
-    return VERSION_1;
+    return ROWS_OF_BOTH;
   }
 
   /** The status the event leads to, if it applies in the status. */

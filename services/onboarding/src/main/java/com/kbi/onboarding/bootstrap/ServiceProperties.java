@@ -74,6 +74,13 @@ public record ServiceProperties(
   /** The version and the SHA-256 of the terms. */
   public record CurrentTerms(@NotBlank String version, @NotBlank String digest) {}
 
-  /** Feature flags; new applications are off until a release turns them on. */
-  public record Features(@DefaultValue("false") boolean newApplicationsEnabled) {}
+  /**
+   * Feature flags, off until a release turns them on.
+   *
+   * @param newApplicationsEnabled whether new applications are accepted
+   * @param termsAcceptanceEnabled whether new applications ask to accept the terms before signing
+   */
+  public record Features(
+      @DefaultValue("false") boolean newApplicationsEnabled,
+      @DefaultValue("false") boolean termsAcceptanceEnabled) {}
 }

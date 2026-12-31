@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
  * @param sequence the number of status changes so far
  * @param steps what the customer has done
  * @param checks what the checks gave
+ * @param accepted the terms that the customer accepted since the present status was entered
  */
 public record Workflow(
     Identity identity,
@@ -19,7 +20,8 @@ public record Workflow(
     @Nullable String reason,
     long sequence,
     Steps steps,
-    Checks checks) {
+    Checks checks,
+    @Nullable Terms accepted) {
 
   /**
    * Which application it is.
@@ -33,14 +35,9 @@ public record Workflow(
       UUID applicationId, UUID subjectId, String deviceThumbprint, int version) {}
 
   /** A new application in {@code DRAFT}. */
-  public static Workflow start(UUID applicationId, UUID subjectId, String deviceThumbprint) {
+  public static Workflow start(Identity identity) {
     return new Workflow(
-        new Identity(applicationId, subjectId, deviceThumbprint, TransitionTable.CURRENT),
-        ApplicationStatus.DRAFT,
-        null,
-        0,
-        Steps.none(),
-        Checks.none());
+        identity, ApplicationStatus.DRAFT, null, 0, Steps.none(), Checks.none(), null);
   }
 
   /** The application. */
@@ -50,14 +47,29 @@ public record Workflow(
 
   /** With what the customer has now done. */
   public Workflow with(Steps done) {
-    return new Workflow(identity, status, reason, sequence, done, checks);
+    return new Workflow(identity, status, reason, sequence, done, checks, accepted);
   }
 
   Workflow with(Checks known) {
-    return new Workflow(identity, status, reason, sequence, steps, known);
+    return new Workflow(identity, status, reason, sequence, steps, known, accepted);
   }
 
   Workflow moved(ApplicationStatus to, @Nullable String why) {
-    return new Workflow(identity, to, why, sequence + 1, steps, checks);
+    // An acceptance belongs to the stay in the status in which it was given.
+    return new Workflow(identity, to, why, sequence + 1, steps, checks, null);
+  }
+
+  Workflow accepting(Terms terms) {
+    return new Workflow(identity, status, reason, sequence, steps, checks, terms);
+  }
+
+  /** Whether the customer has to accept the terms before they are signed. */
+  public boolean needsAcceptance() {
+    return identity.version() >= TransitionTable.TERMS_ACCEPTANCE;
+  }
+
+  /** The terms of a signature asked for now: the accepted ones, or those in force. */
+  public Terms termsToSign(Terms current) {
+    return accepted == null ? current : accepted;
   }
 }

@@ -16,8 +16,16 @@ class WorkflowEngineTest {
 
   private final WorkflowEngine engine = new WorkflowEngine(TERMS);
 
+  private static Workflow started(int version) {
+    return Workflow.start(
+        new Workflow.Identity(UUID.randomUUID(), UUID.randomUUID(), "device", version));
+  }
+
   private static Workflow draft() {
-    Workflow draft = Workflow.start(UUID.randomUUID(), UUID.randomUUID(), "device");
+    return complete(started(TransitionTable.FIRST));
+  }
+
+  private static Workflow complete(Workflow draft) {
     for (String purpose : Steps.REQUIRED_CONSENTS) {
       draft = draft.with(draft.steps().consented(purpose));
     }
@@ -187,7 +195,7 @@ class WorkflowEngineTest {
 
   @Test
   void theNextActionFollowsTheStatusAndTheStepsDone() {
-    Workflow fresh = Workflow.start(UUID.randomUUID(), UUID.randomUUID(), "device");
+    Workflow fresh = started(TransitionTable.FIRST);
     Workflow consented = fresh;
     for (String purpose : Steps.REQUIRED_CONSENTS) {
       consented = consented.with(consented.steps().consented(purpose));
@@ -198,9 +206,69 @@ class WorkflowEngineTest {
     assertThat(NextAction.of(draft())).isEqualTo(NextAction.CAPTURE_AND_SUBMIT);
     assertThat(NextAction.of(submitted())).isEqualTo(NextAction.WAIT);
     assertThat(NextAction.of(after(screened(), Step.DECISION, "APPROVE")))
-        .isEqualTo(NextAction.SIGN_TERMS);
+        .isEqualTo(NextAction.WAIT);
     assertThat(NextAction.of(after(screened(), Step.DECISION, "REJECT")))
         .isEqualTo(NextAction.NONE);
+  }
+
+  private Workflow approvedWithAcceptance() {
+    Workflow draft = complete(started(TransitionTable.TERMS_ACCEPTANCE));
+    Workflow screening =
+        after(engine.submit(draft, NOW).orElseThrow().workflow(), Step.EKYC, "PASSED");
+    Workflow deciding = after(after(screening, Step.SCREENING, "CLEAR"), Step.PHONE_OWNER, "MATCH");
+    return after(deciding, Step.DECISION, "APPROVE");
+  }
+
+  @Test
+  void theSecondVersionAsksForNoSignatureBeforeTheAcceptance() {
+    Workflow waiting = approvedWithAcceptance();
+
+    assertThat(waiting.status()).isEqualTo(ApplicationStatus.SIGNING_PENDING);
+    assertThat(NextAction.of(waiting)).isEqualTo(NextAction.SIGN_TERMS);
+
+    Change accepted = engine.accept(waiting, TERMS).orElseThrow();
+
+    assertThat(accepted.commands()).containsExactly(Step.SIGNING);
+    assertThat(accepted.transitions()).isEmpty();
+    assertThat(accepted.timers()).isEmpty();
+    assertThat(NextAction.of(accepted.workflow())).isEqualTo(NextAction.WAIT);
+    assertThat(after(accepted.workflow(), Step.SIGNING, "SIGNED").status())
+        .isEqualTo(ApplicationStatus.PROVISIONING);
+  }
+
+  @Test
+  void onlyTheTermsInForceAreAcceptedOnceAndOnlyWhileTheyAreAwaited() {
+    Workflow waiting = approvedWithAcceptance();
+    Workflow accepted = engine.accept(waiting, TERMS).orElseThrow().workflow();
+
+    assertThat(engine.accept(waiting, new Terms("v2", "b".repeat(64)))).isEmpty();
+    assertThat(engine.accept(waiting, new Terms("v2", TERMS.digest()))).isEmpty();
+    assertThat(engine.accept(accepted, TERMS)).isEmpty();
+    assertThat(engine.accept(draft(), TERMS)).isEmpty();
+    // An application of the first version never waits for an acceptance.
+    assertThat(engine.accept(after(screened(), Step.DECISION, "APPROVE"), TERMS)).isEmpty();
+  }
+
+  @Test
+  void theAcceptedTermsCountWhenNewOnesAppear() {
+    Workflow accepted = engine.accept(approvedWithAcceptance(), TERMS).orElseThrow().workflow();
+    var newer = new WorkflowEngine(new Terms("v2", "b".repeat(64)));
+
+    Change signed =
+        newer.answer(accepted, new Result(Step.SIGNING, "SIGNED", null, TERMS.digest()), NOW);
+
+    assertThat(accepted.termsToSign(newer.terms())).isEqualTo(TERMS);
+    assertThat(signed.workflow().status()).isEqualTo(ApplicationStatus.PROVISIONING);
+  }
+
+  @Test
+  void newStatusNeedsNewAcceptance() {
+    Workflow accepted = engine.accept(approvedWithAcceptance(), TERMS).orElseThrow().workflow();
+
+    Workflow again = accepted.moved(ApplicationStatus.SIGNING_PENDING, null);
+
+    assertThat(again.accepted()).isNull();
+    assertThat(NextAction.of(again)).isEqualTo(NextAction.SIGN_TERMS);
   }
 
   @Test
@@ -213,7 +281,7 @@ class WorkflowEngineTest {
 
   @Test
   void unknownVersionsAndMalformedTermsAreRefused() {
-    assertThatThrownBy(() -> TransitionTable.forVersion(2))
+    assertThatThrownBy(() -> TransitionTable.forVersion(3))
         .isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(() -> new Terms("v1", "short")).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> new Terms("not a version", TERMS.digest()))

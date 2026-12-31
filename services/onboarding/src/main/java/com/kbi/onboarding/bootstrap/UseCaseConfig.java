@@ -6,6 +6,7 @@ import com.kbi.onboarding.application.port.out.Fingerprints;
 import com.kbi.onboarding.application.port.out.IdentityGateway;
 import com.kbi.onboarding.application.port.out.Signals;
 import com.kbi.onboarding.application.port.out.StepRequests;
+import com.kbi.onboarding.application.port.out.TermsAcceptances;
 import com.kbi.onboarding.application.port.out.Timers;
 import com.kbi.onboarding.application.port.out.UnitOfWork;
 import com.kbi.onboarding.application.port.out.Workflows;
@@ -16,6 +17,7 @@ import com.kbi.onboarding.application.service.PasskeyService;
 import com.kbi.onboarding.application.service.PhoneService;
 import com.kbi.onboarding.application.service.StartService;
 import com.kbi.onboarding.application.service.StepFlow;
+import com.kbi.onboarding.application.service.TermsService;
 import com.kbi.onboarding.domain.WorkflowEngine;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
@@ -37,15 +39,23 @@ class UseCaseConfig {
       AuditTrail audit,
       Clock clock,
       Changes changes,
-      Keyed keyed) {
+      Keyed keyed,
+      TermsAcceptances acceptances) {
     return new StepFlow(
-        new StepFlow.Ports(unitOfWork, workflows, timers, audit, clock), changes, keyed);
+        new StepFlow.Ports(unitOfWork, workflows, timers, audit, clock, acceptances),
+        changes,
+        keyed);
   }
 
   @Bean
   CustomerStepService customerStepService(
       StepFlow flow, CustomerDataGateway data, WorkflowEngine engine) {
     return new CustomerStepService(flow, data, engine);
+  }
+
+  @Bean
+  TermsService termsService(StepFlow flow, WorkflowEngine engine) {
+    return new TermsService(flow, engine);
   }
 
   @Bean
@@ -79,7 +89,13 @@ class UseCaseConfig {
       Keyed keyed,
       WorkflowEngine engine,
       ServiceProperties properties) {
+    var features = properties.features();
     return new StartService(
-        ports, changes, keyed, engine, properties.features().newApplicationsEnabled());
+        ports,
+        changes,
+        keyed,
+        engine,
+        new StartService.Flags(
+            features.newApplicationsEnabled(), features.termsAcceptanceEnabled()));
   }
 }

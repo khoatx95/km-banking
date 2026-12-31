@@ -13,9 +13,14 @@ public enum NextAction {
   public static NextAction of(Workflow workflow) {
     return switch (workflow.status()) {
       case DRAFT -> draft(workflow.steps());
-      case SIGNING_PENDING -> SIGN_TERMS;
+      case SIGNING_PENDING -> signing(workflow);
       default -> workflow.status().terminal() ? NONE : WAIT;
     };
+  }
+
+  private static NextAction signing(Workflow workflow) {
+    // Without an acceptance step the customer has nothing to do while the signature is made.
+    return workflow.needsAcceptance() && workflow.accepted() == null ? SIGN_TERMS : WAIT;
   }
 
   private static NextAction draft(Steps steps) {

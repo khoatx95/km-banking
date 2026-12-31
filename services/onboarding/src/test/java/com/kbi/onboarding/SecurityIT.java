@@ -168,7 +168,7 @@ class SecurityIT extends Stack {
             .filter(info -> info.getPatternValues().stream().anyMatch(p -> p.startsWith("/v1/")))
             .toList();
 
-    assertThat(operations).hasSize(13);
+    assertThat(operations).hasSize(16);
     for (var operation : operations) {
       String path =
           operation

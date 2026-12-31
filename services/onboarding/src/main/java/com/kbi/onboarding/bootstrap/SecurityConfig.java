@@ -67,6 +67,8 @@ class SecurityConfig {
                     ONE + "/abandonments",
                     "/v1/dead-letter-replays")
                 .hasRole("operator")
+                .requestMatchers(HttpMethod.GET, "/v1/applications")
+                .hasRole("operator")
                 .anyRequest()
                 .denyAll())
         .oauth2ResourceServer(server ->

@@ -4,6 +4,7 @@ import com.kbi.onboarding.application.port.out.AuditTrail;
 import com.kbi.onboarding.application.port.out.Commands;
 import com.kbi.onboarding.application.port.out.Events;
 import com.kbi.onboarding.application.port.out.Inbox;
+import com.kbi.onboarding.application.port.out.RecoveryList;
 import com.kbi.onboarding.application.port.out.RetentionRepository;
 import com.kbi.onboarding.application.port.out.Signals;
 import com.kbi.onboarding.application.port.out.Timers;
@@ -48,8 +49,9 @@ class WorkflowConfig {
       Workflows workflows,
       Changes changes,
       WorkflowEngine engine,
-      Clock clock) {
-    return new OperatorService(unitOfWork, workflows, changes, engine, clock);
+      Clock clock,
+      RecoveryList recovery) {
+    return new OperatorService(unitOfWork, workflows, changes, engine, clock, recovery);
   }
 
   @Bean

@@ -18,7 +18,12 @@ public class JdbcWorkflows implements Workflows {
       "select application_id, subject_id, device_thumbprint, workflow_version, status,"
           + " reason_code, status_sequence, consents, passkey_registered, ekyc_check_id,"
           + " screening_check_id, screened_at, phone_owner, decision_id, decision_made,"
-          + " signed_terms_digest from application_workflow";
+          + " signed_terms_digest,"
+          + " (select terms_version from terms_acceptance t where t.application_id ="
+          + " w.application_id and t.status_sequence = w.status_sequence) as accepted_version,"
+          + " (select terms_digest from terms_acceptance t where t.application_id ="
+          + " w.application_id and t.status_sequence = w.status_sequence) as accepted_digest"
+          + " from application_workflow w";
 
   private final JdbcClient jdbc;
   private final WorkflowRows rows = new WorkflowRows();

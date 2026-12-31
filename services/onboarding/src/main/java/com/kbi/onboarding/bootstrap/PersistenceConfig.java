@@ -2,8 +2,10 @@ package com.kbi.onboarding.bootstrap;
 
 import com.kbi.onboarding.adapter.out.persistence.JdbcApplicationRecords;
 import com.kbi.onboarding.adapter.out.persistence.JdbcCommands;
+import com.kbi.onboarding.adapter.out.persistence.JdbcRecoveryList;
 import com.kbi.onboarding.adapter.out.persistence.JdbcRetention;
 import com.kbi.onboarding.adapter.out.persistence.JdbcStepRequests;
+import com.kbi.onboarding.adapter.out.persistence.JdbcTermsAcceptances;
 import com.kbi.onboarding.adapter.out.persistence.JdbcTimers;
 import com.kbi.onboarding.adapter.out.persistence.JdbcWorkflows;
 import com.kbi.onboarding.adapter.out.persistence.Sha256Fingerprints;
@@ -11,8 +13,10 @@ import com.kbi.onboarding.adapter.out.persistence.TransactionalUnitOfWork;
 import com.kbi.onboarding.application.port.out.ApplicationRecords;
 import com.kbi.onboarding.application.port.out.Commands;
 import com.kbi.onboarding.application.port.out.Fingerprints;
+import com.kbi.onboarding.application.port.out.RecoveryList;
 import com.kbi.onboarding.application.port.out.RetentionRepository;
 import com.kbi.onboarding.application.port.out.StepRequests;
+import com.kbi.onboarding.application.port.out.TermsAcceptances;
 import com.kbi.onboarding.application.port.out.Timers;
 import com.kbi.onboarding.application.port.out.UnitOfWork;
 import com.kbi.onboarding.application.port.out.Workflows;
@@ -31,6 +35,16 @@ class PersistenceConfig {
   @Bean
   Workflows workflows(JdbcClient jdbc) {
     return new JdbcWorkflows(jdbc);
+  }
+
+  @Bean
+  TermsAcceptances termsAcceptances(JdbcClient jdbc) {
+    return new JdbcTermsAcceptances(jdbc);
+  }
+
+  @Bean
+  RecoveryList recoveryList(JdbcClient jdbc) {
+    return new JdbcRecoveryList(jdbc);
   }
 
   @Bean

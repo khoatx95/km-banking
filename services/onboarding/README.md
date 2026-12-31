@@ -7,6 +7,20 @@ The workflow of each account-opening application
 a saga orchestrator with its own state machine. Each change commits with its timer, its command and
 its audit entry in one transaction.
 
+## Workflow versions
+
+An application keeps the version it started with. In version 1 the signature is asked for as soon
+as the application is approved. In version 2, with `ONBOARDING_TERMS_ACCEPTANCE`, the customer
+first reads and accepts the terms: the signature is asked for at the acceptance, with the accepted
+version and digest, and the 7-day limit goes on
+([PRD-004](../../docs/prd/PRD-004-onboarding-channels.md) FR-010 to FR-012,
+[SAD-004](../../docs/architecture/SAD-004-onboarding-channels.md#from-approval-to-signature)). The
+next action is `SIGN_TERMS` until then, and `WAIT` after it or in version 1.
+
+Operators list the applications in `MANUAL_RECOVERY` at `GET /v1/applications?status=MANUAL_RECOVERY`.
+
+## Status
+
 The services that carry most steps (`document`, `ekyc`, `screening`, `risk`, `review`,
 `provisioning`, `notification`) are not built. Starting an application is therefore off unless
 `ONBOARDING_NEW_APPLICATIONS` is `true`, and no journey runs end to end.
@@ -77,3 +91,4 @@ Every secret and address comes from the environment; no secret has a value in th
 | `ONBOARDING_IDENTITY_URL`, `ONBOARDING_APPLICATION_URL` | The services it calls |
 | `ONBOARDING_TERMS_VERSION`, `ONBOARDING_TERMS_DIGEST` | The terms a customer signs now: version and SHA-256 |
 | `ONBOARDING_NEW_APPLICATIONS` | `true` to accept new applications; default `false` |
+| `ONBOARDING_TERMS_ACCEPTANCE` | `true` to start new applications with workflow version 2; default `false` |

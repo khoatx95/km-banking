@@ -83,6 +83,10 @@ previous digests are recorded in `deploy/local/.state/`. To go back from a healt
 the change in a commit and deliver it. Migrations only add, so a rollback keeps the data. An
 application keeps the workflow version it started with.
 
+Turn `ONBOARDING_TERMS_ACCEPTANCE` on only after the delivery of this release has succeeded. To go
+back, turn it off. An image from before workflow version 2 cannot continue an application of that
+version, so do not deploy one while such an application is open.
+
 ## Secrets and keys
 
 All secrets are Keychain items `kbi-local/<NAME>` ([secrets](../../deploy/local/README.md#secrets)).

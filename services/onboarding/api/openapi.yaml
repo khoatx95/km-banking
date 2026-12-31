@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Onboarding API
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     The workflow of an account-opening application (PRD-001). The BFF verifies the phone number and
     starts the application with its service token; the customer's steps take the step token that the
@@ -97,6 +97,49 @@ paths:
         '413':
           description: The request is larger than any request of this API.
   /v1/applications:
+    get:
+      tags: [operations]
+      operationId: listApplications
+      summary: The applications that wait for an operator
+      description: Operator role. The longest waiting first, without data about the customer (PRD-004 FR-018).
+        The only status that can be asked for is MANUAL_RECOVERY.
+      parameters:
+        - name: status
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [MANUAL_RECOVERY]
+        - name: cursor
+          in: query
+          description: The nextCursor of the page before.
+          schema:
+            type: string
+            pattern: '^[0-9]{1,18}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: One page of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryList'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
     post:
       tags: [applications]
       operationId: startApplication
@@ -355,6 +398,78 @@ paths:
           $ref: '#/components/responses/Problem'
         '413':
           description: The request is larger than any request of this API.
+  /v1/applications/{applicationId}/terms:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags: [customer]
+      operationId: getTerms
+      summary: The version and digest of the terms to accept now
+      description: The accepted ones after an acceptance, else those in force (PRD-004 FR-008). The text is read
+        from the document service.
+      security:
+        - customerStep: []
+      responses:
+        '200':
+          description: The terms.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Terms'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+  /v1/applications/{applicationId}/terms-acceptances:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [customer]
+      operationId: acceptTerms
+      summary: Accept the terms
+      description: Only in SIGNING_PENDING and only with the version and digest of the terms in force; the
+        signature is asked for then (PRD-004 FR-010). The status stays, and so does the signing limit.
+      security:
+        - customerStep: []
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key and content returns the first response.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Terms'
+      responses:
+        '200':
+          description: The status and the next action after the step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
   /v1/applications/{applicationId}/cancellations:
     parameters:
       - $ref: '#/components/parameters/ApplicationId'
@@ -508,6 +623,42 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    Terms:
+      type: object
+      additionalProperties: false
+      required: [version, digest]
+      properties:
+        version:
+          type: string
+          pattern: '^[A-Za-z0-9_.-]{1,40}$'
+        digest:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+    RecoveryList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [applicationId, since]
+            properties:
+              applicationId:
+                type: string
+                format: uuid
+              since:
+                type: string
+                format: date-time
+              reasonCode:
+                type: string
+                pattern: '^[A-Z_]{1,40}$'
+        nextCursor:
+          type: [string, 'null']
+          pattern: '^[0-9]{1,18}_[0-9a-f-]{36}$'
     Problem:
       type: object
       required: [title, status]
