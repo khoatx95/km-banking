@@ -51,7 +51,7 @@ public class SignInController {
     String id = signIns.complete(state, browserState, code);
     return ResponseEntity.status(HttpStatus.SEE_OTHER)
         .location(URI.create("/console"))
-        .header(HttpHeaders.SET_COOKIE, Cookies.session(id))
+        .header(HttpHeaders.SET_COOKIE, Cookies.ofSession(id))
         .header(HttpHeaders.SET_COOKIE, Cookies.removed(Cookies.SIGN_IN))
         .build();
   }

@@ -27,7 +27,7 @@ public final class Cookies {
   }
 
   /** The session cookie, which the browser forgets when it closes. */
-  static String session(String id) {
+  static String ofSession(String id) {
     return cookie(SESSION, id).build().toString();
   }
 

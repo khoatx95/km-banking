@@ -75,4 +75,14 @@ class LegalHoldListIT extends Stack {
     assertThat(api().get(path + "&limit=101", auditor()).status()).isEqualTo(400);
     assertThat(api().get(path + "&cursor=1", auditor()).status()).isEqualTo(400);
   }
+
+  @Test
+  @Tag("API-007")
+  void theServerAnswersWhatItCannotReadWithTheSameProblem() {
+    var answer = api().get(LIST + "x".repeat(9000), auditor());
+
+    assertThat(answer.status()).isEqualTo(414);
+    assertThat(answer.header("Content-Type")).startsWith("application/problem+json");
+    assertThat(answer.json().get("status").asInt()).isEqualTo(414);
+  }
 }

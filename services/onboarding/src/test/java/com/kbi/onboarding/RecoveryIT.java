@@ -62,4 +62,14 @@ class RecoveryIT extends Stack {
     assertThat(api().get(LIST + "&limit=101", operator()).status()).isEqualTo(400);
     assertThat(api().get(LIST + "&cursor=1", operator()).status()).isEqualTo(400);
   }
+
+  @Test
+  @Tag("API-007")
+  void theServerAnswersWhatItCannotReadWithTheSameProblem() {
+    var answer = api().get(LIST + "&cursor=" + "1".repeat(9000), operator());
+
+    assertThat(answer.status()).isEqualTo(414);
+    assertThat(answer.header("Content-Type")).startsWith("application/problem+json");
+    assertThat(answer.json().get("status").asInt()).isEqualTo(414);
+  }
 }

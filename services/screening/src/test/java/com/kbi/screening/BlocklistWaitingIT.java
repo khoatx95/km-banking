@@ -112,4 +112,14 @@ class BlocklistWaitingIT extends Stack {
                 "/v1/blocklist-imports/" + UUID.randomUUID() + "/approval", compliance("bob"), "");
     assertThat(withoutCopy.status()).isIn(400, 415);
   }
+
+  @Test
+  @Tag("API-007")
+  void theServerAnswersWhatItCannotReadWithTheSameProblem() {
+    var answer = api().get(WAITING + "&cursor=" + "x".repeat(9000), compliance("bob"));
+
+    assertThat(answer.status()).isEqualTo(414);
+    assertThat(answer.header("Content-Type")).startsWith("application/problem+json");
+    assertThat(answer.json().get("status").asInt()).isEqualTo(414);
+  }
 }

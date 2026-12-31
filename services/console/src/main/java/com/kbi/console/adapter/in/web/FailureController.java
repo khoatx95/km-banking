@@ -11,6 +11,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.ModelAndView;
 
 /**
@@ -21,8 +22,22 @@ import org.springframework.web.servlet.ModelAndView;
 class FailureController implements ErrorController {
   private static final String WORDS = "Something went wrong. Nothing further is shown.";
 
-  @RequestMapping("/error")
-  Object failed(HttpServletRequest request, HttpServletResponse response) {
+  // The failed request keeps its method; reading and changing requests are mapped apart.
+  @RequestMapping(
+      path = "/error",
+      method = {RequestMethod.GET, RequestMethod.HEAD, RequestMethod.OPTIONS})
+  Object failedToRead(HttpServletRequest request, HttpServletResponse response) {
+    return answer(request, response);
+  }
+
+  @RequestMapping(
+      path = "/error",
+      method = {RequestMethod.POST, RequestMethod.PUT, RequestMethod.PATCH, RequestMethod.DELETE})
+  Object failedToChange(HttpServletRequest request, HttpServletResponse response) {
+    return answer(request, response);
+  }
+
+  private static Object answer(HttpServletRequest request, HttpServletResponse response) {
     Object code = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
     HttpStatus status =
         code instanceof Integer number ? HttpStatus.valueOf(number) : HttpStatus.NOT_FOUND;
