@@ -21,6 +21,17 @@ class SigningIT extends Stack {
     others().reset();
   }
 
+  /**
+   * The provider says that the customer signed, and the signing is finished. The event is in the
+   * inbox before the signed terms and their evidence are stored, so the state is what says so.
+   */
+  private void signed(UUID application, UUID command, UUID operation) {
+    publish(ANSWERED, answered(application, operation, "SUCCEEDED"));
+    await()
+        .atMost(Duration.ofSeconds(30))
+        .until(() -> signingState(application, command).equals("SIGNED"));
+  }
+
   private byte[] read(UUID application, String kind) {
     var list = api().get("/v1/applications/" + application + "/files", review()).json();
     UUID file =
@@ -44,9 +55,8 @@ class SigningIT extends Stack {
     UUID operation = started(application, command);
     assertThat(signingState(application, command)).isEqualTo("STARTED");
     assertThat(events(application, SIGNED)).isEmpty();
-    publish(ANSWERED, answered(application, operation, "SUCCEEDED"));
+    signed(application, command, operation);
 
-    assertThat(signingState(application, command)).isEqualTo("SIGNED");
     JsonAssert.signed(events(application, SIGNED).getLast(), command, TERMS_DIGEST);
     assertThat(new String(read(application, "SIGNED_TERMS"), StandardCharsets.UTF_8))
         .startsWith("Terms and conditions")
@@ -63,7 +73,7 @@ class SigningIT extends Stack {
   void commandRepeatedAfterSigningPublishesTheResultAgain() {
     UUID application = applicant();
     UUID command = UUID.randomUUID();
-    publish(ANSWERED, answered(application, started(application, command), "SUCCEEDED"));
+    signed(application, command, started(application, command));
 
     publish(SIGNING, signing(application, command, TERMS_DIGEST));
 
@@ -121,7 +131,11 @@ class SigningIT extends Stack {
     UUID command = UUID.randomUUID();
     UUID operation = started(application, command);
     others().failing.put("evidence-requests", 503);
+    int asked = others().received("evidence-requests").size();
     publish(ANSWERED, answered(application, operation, "SUCCEEDED"));
+    await()
+        .atMost(Duration.ofSeconds(30))
+        .until(() -> others().received("evidence-requests").size() > asked);
     assertThat(signingState(application, command)).isEqualTo("CONFIRMED");
     assertThat(events(application, SIGNED)).isEmpty();
     others().reset();
@@ -137,7 +151,7 @@ class SigningIT extends Stack {
   void voidedTermsStayOnFileAndCountNoMore() {
     UUID application = applicant();
     UUID command = UUID.randomUUID();
-    publish(ANSWERED, answered(application, started(application, command), "SUCCEEDED"));
+    signed(application, command, started(application, command));
     UUID voiding = UUID.randomUUID();
 
     publish(VOIDING, voiding(application, voiding));
