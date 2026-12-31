@@ -80,7 +80,9 @@ SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 #   "public":   variables that get the Base64 public key of one of the secrets ("rsa" or "ec");
 #   "socket":   the service mounts the engine's socket: delivery passes DOCKER_SOCKET_GID, its group;
 #   "sbom":     the SBOM's path in the image, for example "/app/META-INF/sbom/application.cdx.json";
-#   "health" and "smoke": URLs that must answer 200 after the deployment;
+#   "health" and "smoke": URLs that must answer 200 after the deployment; a "smoke" entry may be
+#               {"url", "status"} to expect another status, and a service whose health port is not
+#               published has no "health": `compose --wait` waits for its health check;
 #   "database": "container", "name", "owner", "ownerSecret", "runtime", "runtimeSecret" (owner for
 #               Flyway, data-only runtime role for the service, DEC-013 K26 Q1), "backups" (the volume,
 #               DEC-013 K26 Q2) and "network" (the internal network that only the service and its
@@ -95,9 +97,10 @@ SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 #   "platform": optional, for a service that uses the shared platform (scripts/platform_local.py):
 #               "kafka" (its identity, topics and access rules), "bao" (its role and keys, if it uses
 #               the key service) and
-#               "connector" (true when Kafka Connect relays its outbox). It gets certificate volumes
-#               <service>-certs and <service>-db-certs, and its database lists "relay", the role of the
-#               connector, and "roles", further roles its migrations grant to;
+#               "connector" (true when Kafka Connect relays its outbox). It gets the certificate volume
+#               <service>-certs and, with a database, <service>-db-certs; its database lists "relay",
+#               the role of the connector, and "roles", further roles its migrations grant to. A
+#               service that only needs certificates has no "kafka";
 #   "test":     settings of its throwaway test stack (scripts/test-deployed.py).
 # A service without a database has no "database" entry: nothing is backed up or drilled for it.
 # Add one entry per deployable service, keyed by its directory name, with the fields described above
@@ -170,6 +173,24 @@ AUDIT_SIGNING_POLICY = ('path "transit/sign/audit-signing" { capabilities = ["up
                         'path "transit/verify/audit-signing" { capabilities = ["update"] }\n')
 
 SERVICES = {
+    # The way in from outside (SAD-004). It has no database, broker or client; its health port is not
+    # published, and a path outside its two routes is refused over TLS.
+    "gateway": {
+        "image": "GATEWAY_IMAGE",
+        "secrets": {},
+        "settings": {},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "smoke": [{"url": "https://127.0.0.1:18300/", "status": 404}],
+        "platform": {"connector": False},
+        "test": {
+            "port": "28300",
+            "scheme": "https",
+            # The network on which the scan reaches the service.
+            "network": "edge",
+            # bff and console are not built yet, so a route answers 503, which the fuzzer would report.
+            "excluded": ["--exclude-checks", "not_a_server_error"],
+        },
+    },
     "audit": {
         "image": "AUDIT_IMAGE",
         "secrets": {name: "password" for name in (
@@ -1149,13 +1170,15 @@ def healthy(sh, config, ca=None):
     def get(url):
         return sh.get(url, ca) if ca else sh.get(url)
 
-    status, body = get(config["health"])
-    if status != 200 or '"UP"' not in body:
-        return f"health {config['health']} answered {status}"
-    for url in config["smoke"]:
+    if health := config.get("health"):
+        status, body = get(health)
+        if status != 200 or '"UP"' not in body:
+            return f"health {health} answered {status}"
+    for check in config["smoke"]:
+        url, expected = (check, 200) if isinstance(check, str) else (check["url"], check["status"])
         status, _ = get(url)
-        if status != 200:
-            return f"smoke test {url} answered {status}"
+        if status != expected:
+            return f"smoke test {url} answered {status}, not {expected}"
     return None
 
 
@@ -1276,8 +1299,10 @@ def deliver(service, sh=None, say=print):
         env.update(platform_local.build_images(sh))
         # Compose creates the service's container for its certificate volume; it starts below.
         env[config["image"]] = image
-        platform_local.provision(sh, env, compose, kafka=[used["kafka"]],
-                                 bao=[used["bao"]] if "bao" in used else [], services=[service],
+        platform_local.provision(sh, env, compose, kafka=[used["kafka"]] if "kafka" in used else [],
+                                 bao=[used["bao"]] if "bao" in used else [],
+                                 services=[service] if "database" in config else [],
+                                 stateless=[] if "database" in config else [service],
                                  clients=[used["keycloak"]] if "keycloak" in used else [], say=say,
                                  stores=[config["objects"]["container"]] if config.get("objects", {}).get("tls") else [])
 

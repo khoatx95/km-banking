@@ -191,14 +191,19 @@ def telemetry_volumes(env):
     return volumes
 
 
-def service_volumes(env, name):
-    """The certificate volumes of a delivered service and of its database <name>-db."""
+def server_volume(env, name):
+    """The certificate volume of a delivered service."""
     ca_key, ca_cert = authority(env)
     key, cert = issue(ca_key, ca_cert, name, [name, "localhost", "127.0.0.1"])
     return {f"{name}-certs": [("tls.crt", cert.encode(), 0o444, SERVICE_UID, SERVICE_UID),
                               ("tls.key", key.encode(), 0o400, SERVICE_UID, SERVICE_UID),
-                              ("ca.pem", ca_cert.encode(), 0o444, SERVICE_UID, SERVICE_UID)],
-            f"{name}-db-certs": database_certificates(ca_key, ca_cert, f"{name}-db")}
+                              ("ca.pem", ca_cert.encode(), 0o444, SERVICE_UID, SERVICE_UID)]}
+
+
+def service_volumes(env, name):
+    """The certificate volumes of a delivered service and of its database <name>-db."""
+    ca_key, ca_cert = authority(env)
+    return server_volume(env, name) | {f"{name}-db-certs": database_certificates(ca_key, ca_cert, f"{name}-db")}
 
 
 def store_volume(env, name):
@@ -406,15 +411,18 @@ def register_connector(sh, env, compose, name, config, project=None):
         raise PlatformError(f"registering connector {name} answered {status!r}")
 
 
-def provision(sh, env, compose, kafka=(), bao=(), services=(), clients=(), project=None, say=print, stores=()):
+def provision(sh, env, compose, kafka=(), bao=(), services=(), clients=(), project=None, say=print, stores=(),
+              stateless=()):
     """Start and configure the platform. `env` holds the platform secrets, the certificate authority
     and the image variables; `kafka` and `bao` are the specs of the services (see provision_kafka
-    and provision_bao), `services` names those that need certificates of their own, and `stores`
-    the object stores that serve TLS."""
+    and provision_bao), `services` names those that need certificates of their own and of their
+    database, `stateless` those without a database, and `stores` the object stores that serve TLS."""
     named = project or "kbi-local"
     volumes = platform_volumes(env) | telemetry_volumes(env)
     for name in services:
         volumes.update(service_volumes(env, name))
+    for name in stateless:
+        volumes.update(server_volume(env, name))
     for name in stores:
         volumes.update(store_volume(env, name))
     for volume, files in volumes.items():

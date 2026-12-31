@@ -357,6 +357,31 @@ result, text = run_delivery(stopped, config=WORKER)
 expect(isinstance(result, deliver.DeliveryError) and f"roll back to {OLD}\n" in text,
        f"a rollback without a backup names none\n{text}")
 
+# A service without a database whose health port is not published (the gateway): its smoke test
+# expects the status of a refusal, and `compose --wait` waits for its health check.
+EDGE = {key: value for key, value in DEMO.items() if key not in ("database", "health")} | {
+    "smoke": [{"url": "https://127.0.0.1:18300/", "status": 404}]}
+
+
+class Refusing(FakeShell):
+    def get(self, url):
+        status, body = super().get(url)
+        return (404, "") if status == 200 and url.endswith(":18300/") else (status, body)
+
+
+result, text = run_delivery(Refusing(), config=EDGE)
+expect(result == 0, f"the expected refusal passes the smoke test\n{text}")
+result, text = run_delivery(FakeShell(), config=EDGE)
+expect(isinstance(result, deliver.DeliveryError) and "answered 200, not 404" in text,
+       f"another status fails it\n{text}")
+
+import platform_local  # noqa: E402
+with patch.object(platform_local, "authority", lambda env: ("key", "certificate")), \
+        patch.object(platform_local, "issue", lambda *args: ("server key", "server certificate")):
+    expect(set(platform_local.server_volume({}, "demo")) == {"demo-certs"}
+           and set(platform_local.service_volumes({}, "demo")) == {"demo-certs", "demo-db-certs"},
+           "only a service with a database gets certificates of one")
+
 # A second delivery reuses the Keychain entries.
 again = FakeShell(state={"current": OLD})
 again.keychain = dict(sh.keychain)

@@ -9,8 +9,10 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
         developer = person "Developer" "Builds services and delivers them locally (scripts/deliver-local.py)."
 
         staff = person "Staff" "Auditors, compliance officers and operators (PRD-003)."
+        applicant = person "Applicant" "Opens an account with the app (PRD-004)."
 
         kbi = softwareSystem "KM Banking services" "The services run locally with Docker Compose (DEC-013 K24). Each service is a container here, with its database and relationships." {
+            gateway = container "gateway" "The only way in from outside: two routes and the limits of one address (PRD-004, SAD-004)." "Java 21, Spring Cloud Gateway"
             audit = container "audit" "Keeps the signed audit log of every service; search and legal holds for staff (PRD-003, SAD-003)." "Java 21, Spring Boot"
             auditDb = container "Audit database" "The hash chain, legal holds, record periods and the outbox of audit." "PostgreSQL 17" "Database"
             application = container "application" "Keeps the consent and the encrypted, versioned customer data of each onboarding application (PRD-001, SAD-001)." "Java 21, Spring Boot"
@@ -53,6 +55,10 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
         keycloak -> keycloakDb "Reads and writes" "JDBC, TLS"
         staff -> audit "Searches the log, asks for and confirms legal holds, replays dead letters" "HTTPS, JSON, token"
         staff -> keycloak "Signs in" "OIDC over HTTPS"
+        applicant -> gateway "Sends the steps of an application with the app" "HTTPS, JSON"
+        staff -> gateway "Uses the console in a browser" "HTTPS"
+        gateway -> jaeger "Sends traces" "OTLP over HTTP"
+        gateway -> prometheus "Sends metrics" "OTLP over HTTP"
         audit -> auditDb "Reads and writes; appends to the hash chain" "JDBC, TLS"
         kafka -> audit "Delivers audit events, checkpoints and account events" "Kafka protocol, TLS, SCRAM"
         audit -> kafka "Writes dead letters" "Kafka protocol, TLS, SCRAM"

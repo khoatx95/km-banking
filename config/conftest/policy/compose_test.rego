@@ -140,3 +140,14 @@ test_connect_must_not_reach_another_database if {
 test_keycloak_variables_of_the_image_pass if {
 	count({m | some m in compose.deny; contains(m, "STD-CFG-03")}) == 0 with input as with_service({"environment": {"KC_DB": "postgres"}})
 }
+
+# The gateway as a service of its own, on the given networks.
+with_gateway(joined) := json.patch(owned, [{"op": "add", "path": "/services/gateway", "value": object.union(object.remove(service, ["environment"]), {"environment": {"GATEWAY_APP_URL": "https://bff:8080"}, "networks": joined})}])
+
+test_gateway_on_the_edge_alone_passes if {
+	count(compose.deny) == 0 with input as with_gateway(["edge"])
+}
+
+test_gateway_that_reaches_the_services_is_denied if {
+	compose.deny["gateway: join only the network edge, so that it reaches no core service (SAD-004)"] with input as with_gateway(["edge", "services"])
+}

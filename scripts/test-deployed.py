@@ -40,7 +40,8 @@ identities of the test stack, whose passwords the tests get), "files" (directori
 container that must not be empty after the tests),
 "dependencies" (services its stack also runs), "excluded" (Schemathesis options for operations the
 fuzzer must not call), "identity" (the Keycloak container, realm, audience and test callers with
-their realm roles; fuzzing and the scan sign in as the first caller) and "previousRelease" (a path the previous release must answer with 200 on
+their realm roles; fuzzing and the scan sign in as the first caller), "network" (the network on which the scan reaches the service; "services" by default) and
+"previousRelease" (a path the previous release must answer with 200 on
 the new schema; the readiness probe by default).
 
 Reports go to build/reports/deployed/. Exit codes: 0 every suite passed, 1 a suite failed,
@@ -248,7 +249,8 @@ def dast(service, project, token=None):
     try:
         # ZAP adds this header to its requests; the value comes from this process's environment.
         authorization = ["-e", "ZAP_AUTH_HEADER_VALUE"] if token else []
-        run(["docker", "run", "-i", "--name", name, "--network", f"{project}_services", *authorization,
+        network = f"{project}_{settings(service).get('network', 'services')}"
+        run(["docker", "run", "-i", "--name", name, "--network", network, *authorization,
              "--entrypoint", "sh", image, "-c", script], input=document,
             env={"ZAP_AUTH_HEADER_VALUE": f"Bearer {token}"} if token else None)
         REPORTS.mkdir(parents=True, exist_ok=True)
@@ -403,9 +405,11 @@ def test_service(service, image, everything, keep, previous=None, given=None):
         if used:
             platforms = [deliver.SERVICES[name]["platform"] for name in used]
             platform_local.provision(sh, env, deliver.compose,
-                                     kafka=[needs["kafka"] for needs in platforms] + test_identities,
+                                     kafka=[needs["kafka"] for needs in platforms if "kafka" in needs]
+                                     + test_identities,
                                      bao=[needs["bao"] for needs in platforms if "bao" in needs],
-                                     services=used,
+                                     services=[name for name in used if "database" in deliver.SERVICES[name]],
+                                     stateless=[name for name in used if "database" not in deliver.SERVICES[name]],
                                      clients=[needs["keycloak"] for needs in platforms if "keycloak" in needs],
                                      project=project,
                                      stores=[objects["container"] for name in used
@@ -456,7 +460,8 @@ def test_service(service, image, everything, keep, previous=None, given=None):
             for name in (identity or {}).get("fuzzers", [None]):
                 failed += fuzz(service, access_token(identity, clients, ca, name) if name else token, ca)
             failed += dast(service, project, token)
-        if previous and not failed:
+        # Without a database there is no migrated schema that a previous release would have to meet.
+        if previous and not failed and "database" in config:
             failed += previous_release(service, project, env, sh, previous, ca)
     except (deliver.DeliveryError, platform_local.PlatformError, SuiteError, subprocess.CalledProcessError,
             urllib.error.URLError) as error:

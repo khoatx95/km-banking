@@ -40,6 +40,8 @@ allowed_groups := {
 	"com.webauthn4j",
 	# The S3 client of the object store that keeps the files of document (DEC-029).
 	"software.amazon.awssdk",
+	# Spring Cloud Gateway (servlet) routes and relays the requests of gateway (DEC-039).
+	"org.springframework.cloud",
 }
 
 relational_dependencies := {

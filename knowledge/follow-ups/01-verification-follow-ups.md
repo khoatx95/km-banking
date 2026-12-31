@@ -90,7 +90,7 @@ No service exists yet. Entries whose only verifiers would be a service's own tes
 | Trigger | Principles | Architecture constraints | Architecture tests | Standards | Security gates | Patterns |
 |---|---|---|---|---|---|---|
 | [A decision adopts the rule or tool; nothing else blocks it](#decision) | 3 | 0 | 0 | 1 | 0 | 1 |
-| [A service declares the pattern in architecture.json patterns (DEC-005)](#pattern-adoption) | 1 | 1 | 1 | 1 | 0 | 61 |
+| [A service declares the pattern in architecture.json patterns (DEC-005)](#pattern-adoption) | 1 | 1 | 1 | 1 | 0 | 60 |
 | [A service falls back to another behaviour when a dependency fails](#fallback) | 1 | 0 | 0 | 0 | 0 | 0 |
 | [Services interact through contracts and cross-service workflows](#service-interaction) | 1 | 0 | 1 | 0 | 0 | 4 |
 | [A service serves several tenants](#multi-tenancy) | 0 | 0 | 0 | 0 | 0 | 1 |
@@ -100,7 +100,7 @@ No service exists yet. Entries whose only verifiers would be a service's own tes
 | [A service runs in an environment where load, benchmarks, metrics and fault injection can run](#load-environment) | 13 | 0 | 0 | 2 | 0 | 2 |
 | [Services are provisioned from templates, or delivery metrics are collected](#factory-templates) | 4 | 0 | 0 | 0 | 0 | 0 |
 | [A security vulnerability in a service is fixed and needs a regression test](#security-fix) | 0 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | 28 | 1 | 2 | 8 | 1 | 80 |
+| **Total** | 28 | 1 | 2 | 8 | 1 | 79 |
 
 <a id="decision"></a>
 
@@ -175,7 +175,6 @@ No service exists yet. Entries whose only verifiers would be a service's own tes
 | `resilience/backpressure` | not-yet-applicable | Backpressure ([07-resilience-patterns.md](../../knowledge/patterns/07-resilience-patterns.md)) | Assert demand or bounded queue, pause/resume and overflow policy | Reactor Test StepVerifier; JUnit; TC Kafka. A service declares the Backpressure pattern in architecture.json. |
 | `resilience/load-shedding` | not-yet-applicable | Load Shedding ([07-resilience-patterns.md](../../knowledge/patterns/07-resilience-patterns.md)) | Saturate admission capacity and assert 429/503 and bounded outstanding work | MockMvc/WebTestClient; JUnit; latches. A service declares the pattern in architecture.json. |
 | `resilience/graceful-degradation` | not-yet-applicable | Graceful Degradation ([07-resilience-patterns.md](../../knowledge/patterns/07-resilience-patterns.md)) | Disable dependency and assert essential operations continue with explicit degraded behavior | JUnit; WireMock; Toxiproxy. A service uses the pattern. Tests disable a dependency and assert that essential operations continue with explicit degraded behavior. |
-| `microservice/api-gateway` | not-yet-applicable | API Gateway ([09-microservice-patterns.md](../../knowledge/patterns/09-microservice-patterns.md)) | Validate route/auth policy and assert forwarding, rejection and headers | Open Policy Agent/Conftest; route config tests; WireMock. A service uses the pattern. Route and authorization policies are validated, and forwarding, rejection and headers tested. |
 | `microservice/service-discovery` | not-yet-applicable | Service Discovery ([09-microservice-patterns.md](../../knowledge/patterns/09-microservice-patterns.md)) | Validate service references and assert DNS/service resolution in test cluster | Kubernetes schema validator (kubeconform); Open Policy Agent/Conftest; cluster integration tests. A service uses the pattern. kubeconform and policies validate service references; cluster tests assert resolution (PAT-052). |
 | `microservice/client-side-load-balancing` | not-yet-applicable | Client-Side Load Balancing ([09-microservice-patterns.md](../../knowledge/patterns/09-microservice-patterns.md)) | Assert eligible instance selection under controlled instance list and failure policy | JUnit; Spring Cloud LoadBalancer tests. A service uses the pattern. Tests assert instance selection for a controlled instance list and the failure policy. |
 | `microservice/sidecar` | not-yet-applicable | Sidecar ([09-microservice-patterns.md](../../knowledge/patterns/09-microservice-patterns.md)) | Require declared sidecar container/configuration and assert startup/connectivity | kubeconform; Open Policy Agent/Conftest; cluster integration tests. A service uses the pattern. Manifests declare the sidecar; cluster tests assert startup and connectivity. |

@@ -187,6 +187,14 @@ relays(name, owner) if {
 
 data_network(owner) := sprintf("%s-data", [owner])
 
+# The way in from outside reaches no core service, even with a wrong route (PRD-004, SAD-004): the
+# gateway is on the network "edge" alone.
+deny contains message if {
+	gateway := input.services.gateway
+	{network | some network in networks(gateway)} != {"edge"}
+	message := "gateway: join only the network edge, so that it reaches no core service (SAD-004)"
+}
+
 deny contains message if {
 	some name, service in input.services
 	owner := database_owner(name)

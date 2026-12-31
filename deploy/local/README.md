@@ -66,6 +66,7 @@ written to a file or put on a command line.
 
 | Service | Address | Notes |
 |---|---|---|
+| gateway | `https://127.0.0.1:18300` | The only way in from outside: `/api/v1` to `bff` and `/console` to `console`, both not built yet, so they answer 503 ([runbook](../../services/gateway/RUNBOOK.md)); on the network `edge` only, no database; the throwaway test stack publishes it on `28300` |
 | audit | `https://127.0.0.1:18201` | The audit log and its staff API ([runbook](../../services/audit/RUNBOOK.md)), database `audit-db`; the throwaway test stack publishes it on `28201` |
 | application | `https://127.0.0.1:18202` | Consent and customer data of each onboarding application ([runbook](../../services/application/RUNBOOK.md)), database `application-db`; the throwaway test stack publishes it on `28202` |
 | onboarding | `https://127.0.0.1:18204` | The workflow of each application ([runbook](../../services/onboarding/RUNBOOK.md)), database `onboarding-db`; the throwaway test stack publishes it on `28204` |

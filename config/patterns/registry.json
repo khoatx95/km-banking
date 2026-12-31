@@ -2159,10 +2159,22 @@
         "route config tests",
         "WireMock"
       ],
-      "state": "not-yet-applicable",
-      "verifiers": [],
-      "trigger": "pattern-adoption",
-      "applicableWhen": "A service uses the pattern. Route and authorization policies are validated, and forwarding, rejection and headers tested."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "compose.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "The gateway checks no login: bff and console do (SAD-004). Policy keeps the gateway on the network edge; its two routes, the refusals and the headers are tested (API-003, CONFIG-02, OBS-004, INPUT-02, INPUT-09, RES-010). That each route is the right one for a new path stays a review question."
     },
     {
       "id": "microservice/backend-for-frontend-bff",

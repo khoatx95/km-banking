@@ -69,6 +69,7 @@ services:
     restart: unless-stopped
     networks:
       - services
+      - edge
 
   # Metrics of the services over OTLP, kept 30 days; evaluates the SLO rules that Sloth generates from
   # services/<name>/slo.yaml (DEC-013 K38 Q2, Q3). UI on 127.0.0.1:19090. No Alertmanager: alerts are
@@ -111,6 +112,7 @@ services:
     restart: unless-stopped
     networks:
       - services
+      - edge
 
   # The event broker (DEC-010 Q7): one Apache Kafka node in KRaft mode. Services reach it on the
   # "events" network as kafka:9092 and this machine on 127.0.0.1:19094, both over TLS with their own
@@ -400,6 +402,61 @@ services:
     restart: unless-stopped
     networks:
       - services
+
+  # The only way in from outside (PRD-004, SAD-004): https://127.0.0.1:18300. It is on the network
+  # "edge" alone, so a wrong route still reaches no core service. Delivery pins the image by digest.
+  gateway:
+    image: ${GATEWAY_IMAGE:-scratch}
+    environment:
+      GATEWAY_APP_URL: https://bff:8080
+      GATEWAY_CONSOLE_URL: https://console:8080
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
+      # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).
+      SPRING_SSL_BUNDLE_PEM_TELEMETRY_TRUSTSTORE_CERTIFICATE: file:/certs/ca.pem
+      MANAGEMENT_OTLP_METRICS_EXPORT_SSL_BUNDLE: telemetry
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_SSL_BUNDLE: telemetry
+      # TLS towards the outside, on the management port and towards bff and console.
+      SPRING_APPLICATION_JSON: >-
+        {"server.ssl.bundle": "server",
+         "management.server.ssl.bundle": "server",
+         "spring.ssl.bundle.pem.server.keystore.certificate": "file:/certs/tls.crt",
+         "spring.ssl.bundle.pem.server.keystore.private-key": "file:/certs/tls.key",
+         "spring.ssl.bundle.pem.platform.truststore.certificate": "file:/certs/ca.pem",
+         "gateway.upstreams.ssl-bundle": "platform"}
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-18300}:8080"
+    volumes:
+      - gateway-certs:/certs:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test:
+        - CMD
+        - /opt/java/bin/java
+        - -cp
+        - /probe
+        - HealthProbe
+        - https://127.0.0.1:8081/actuator/health/readiness
+        - /certs/ca.pem
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - edge
 
   # The audit log (PRD-003, SAD-003): every service's audit events in one signed hash chain. Its API
   # on 127.0.0.1:18201 serves TLS. Delivery pins the image by digest.
@@ -1888,6 +1945,7 @@ services:
       - integration-data
 
 volumes:
+  gateway-certs:
   audit-certs:
   audit-signatures:
   audit-db-data:
@@ -1960,6 +2018,8 @@ volumes:
   bao-data:
 
 networks:
+  # What is reachable from outside and what it sends its telemetry to (SAD-004).
+  edge:
   services:
   events:
   keycloak-data:

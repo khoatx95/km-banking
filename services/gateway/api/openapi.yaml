@@ -1,0 +1,126 @@
+openapi: 3.1.0
+info:
+  title: gateway
+  version: 1.0.0
+  description: What the gateway answers itself (PRD-004 FR-001 to FR-003). Below each route the routed service
+    answers, under its own contract; the gateway passes the request and the answer on unchanged.
+  contact:
+    name: kbi
+    url: https://github.com/khoatx95/km-banking
+    email: kbi@example.invalid
+  license:
+    name: Proprietary
+    url: https://github.com/khoatx95/km-banking
+servers:
+- url: https://127.0.0.1:18300
+  description: The local stack.
+tags:
+- name: routes
+  description: The two routes.
+security: []
+paths:
+  /api/v1/{path}:
+    parameters:
+    - $ref: '#/components/parameters/Path'
+    get:
+      tags: [routes]
+      operationId: readApp
+      summary: A read of bff
+      description: Passed to GET /v1/{path} of bff, which checks the caller.
+      responses: &answers
+        '200':
+          description: The answer of the routed service.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '414':
+          $ref: '#/components/responses/Problem'
+        '429':
+          description: The address sent too many requests.
+          headers:
+            Retry-After:
+              description: Seconds until a request is admitted again.
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The routed service gave no answer.
+          headers:
+            Retry-After:
+              description: Seconds before another try.
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      tags: [routes]
+      operationId: sendApp
+      summary: A step of the app
+      description: Passed to POST /v1/{path} of bff. The gateway repeats nothing.
+      x-idempotency: natural-key
+      x-idempotency-reason: The gateway passes the request once, with its Idempotency-Key; the owner decides.
+      responses: *answers
+    put:
+      tags: [routes]
+      operationId: storeApp
+      summary: An upload of the app
+      description: Passed to PUT /v1/{path} of bff as it arrives.
+      responses: *answers
+  /console/{path}:
+    parameters:
+    - $ref: '#/components/parameters/Path'
+    get:
+      tags: [routes]
+      operationId: readConsole
+      summary: A page of the console
+      description: Passed to the same path of the console, which checks the session.
+      responses: *answers
+    post:
+      tags: [routes]
+      operationId: sendConsole
+      summary: A form of the console
+      description: Passed to the same path of the console. The gateway repeats nothing.
+      x-idempotency: natural-key
+      x-idempotency-reason: The gateway passes the request once; the owner of the change decides.
+      responses: *answers
+components:
+  parameters:
+    Path:
+      name: path
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 2048
+  responses:
+    Problem:
+      description: A problem detail (RFC 9457).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string

@@ -2,7 +2,8 @@
 
 Engineering knowledge, verification tooling and applications of KM Banking.
 
-Twelve applications exist: [audit](services/audit/README.md), the tamper-evident audit log of
+Thirteen applications exist: [gateway](services/gateway/README.md), the only way in from outside;
+[audit](services/audit/README.md), the tamper-evident audit log of
 customer onboarding; [application](services/application/README.md), the consent and encrypted
 customer data of each onboarding application; [onboarding](services/onboarding/README.md), the
 workflow of each application; [identity](services/identity/README.md), the verified phone
