@@ -11,8 +11,7 @@ final class SlidingWindow {
   private int size;
 
   SlidingWindow(Limit limit) {
-    // A limit admits at least one request; the bound is said here too, where the array is read.
-    this.times = new long[Math.max(limit.count(), 1)];
+    this.times = new long[limit.count()];
     this.span = limit.window().toMillis();
   }
 
@@ -22,7 +21,8 @@ final class SlidingWindow {
       oldest = (oldest + 1) % times.length;
       size--;
     }
-    return size < times.length ? 0 : times[oldest] + span - now;
+    boolean full = size > 0 && size == times.length;
+    return full ? times[oldest] + span - now : 0;
   }
 
   /** Notes an admitted request; {@link #untilRoom} has said that it fits. */
