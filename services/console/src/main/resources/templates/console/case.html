@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{console/layout :: head('Case', true)}"></head>
+<body>
+<header th:replace="~{console/layout :: header}"></header>
+<main>
+  <th:block th:with="c=${details.reviewCase()}">
+  <h1>Case</h1>
+  <dl>
+    <dt>Case</dt><dd th:text="${c.caseId()}">id</dd>
+    <dt>Application</dt><dd th:text="${c.applicationId()}">id</dd>
+    <dt>Priority</dt><dd th:text="${c.priority()}">NORMAL</dd>
+    <dt>Status</dt><dd th:text="${c.status()}">OPEN</dd>
+    <dt>Due</dt>
+    <dd><span th:text="${times.at(c.dueAt())}">time</span> <span class="late" th:if="${c.late(now)}">late</span></dd>
+    <dt>Held by</dt><dd th:text="${c.mine() ? 'you' : (c.assigned() ? 'someone else' : 'nobody')}">nobody</dd>
+    <dt>Why it is here</dt><dd th:text="${#strings.listJoin(c.riskReasons(), ', ')}">reasons</dd>
+    <dt>Identity number</dt><dd th:text="${details.maskedIdentityNumber()}">masked</dd>
+  </dl>
+
+  <th:block th:if="${details.risk() != null}">
+    <h2>Risk</h2>
+    <dl th:with="r=${details.risk()}">
+      <dt>Outcome</dt><dd th:text="${r.outcome()}">outcome</dd>
+      <dt>Score</dt><dd th:text="${r.score()}">0</dd>
+      <dt>Reasons</dt><dd th:text="${#strings.listJoin(r.reasonCodes(), ', ')}">codes</dd>
+      <dt>Policy</dt><dd th:text="${r.policyVersion()}">version</dd>
+      <dt>Phone number owner</dt><dd th:text="${r.simOwner()}">owner</dd>
+    </dl>
+  </th:block>
+
+  <th:block th:if="${details.ekyc() != null}">
+    <h2>Identity checks</h2>
+    <dl th:with="e=${details.ekyc()}">
+      <dt>Outcome</dt><dd th:text="${e.outcome()}">outcome</dd>
+      <dt>Reasons</dt><dd th:text="${#strings.listJoin(e.reasonCodes(), ', ')}">codes</dd>
+      <dt>Face match</dt><dd th:text="${e.faceMatchScore() ?: '–'}">0</dd>
+      <dt>Attack score</dt><dd th:text="${e.attackScore() ?: '–'}">0</dd>
+      <dt>Text confidence</dt><dd th:text="${e.textConfidence() ?: '–'}">0</dd>
+    </dl>
+  </th:block>
+
+  <th:block th:if="${details.screening() != null}">
+    <h2>List checks</h2>
+    <dl th:with="s=${details.screening()}">
+      <dt>Outcome</dt><dd th:text="${s.outcome()}">outcome</dd>
+      <dt>Reasons</dt><dd th:text="${#strings.listJoin(s.reasonCodes(), ', ')}">codes</dd>
+    </dl>
+    <table th:unless="${details.screening().matches().isEmpty()}">
+      <thead><tr><th>Source</th><th>List</th><th>Version</th><th>Score</th><th>Topic</th></tr></thead>
+      <tbody>
+      <tr th:each="m : ${details.screening().matches()}">
+        <td th:text="${m.source()}">source</td>
+        <td th:text="${m.list()}">list</td>
+        <td th:text="${m.listVersion()}">version</td>
+        <td th:text="${m.score()}">0</td>
+        <td th:text="${m.topic()}">topic</td>
+      </tr>
+      </tbody>
+    </table>
+  </th:block>
+
+  <th:block th:if="${c.proposal() != null}">
+    <h2>Proposal</h2>
+    <dl th:with="p=${c.proposal()}">
+      <dt>Outcome</dt><dd th:text="${p.outcome()}">outcome</dd>
+      <dt>Reason</dt><dd th:text="${p.reason()}">reason</dd>
+      <dt>Proposed by</dt><dd th:text="${p.byMe() ? 'you' : 'another reviewer'}">who</dd>
+      <dt>At</dt><dd th:text="${times.at(p.proposedAt())}">time</dd>
+    </dl>
+  </th:block>
+
+  <h2>Files</h2>
+  <ul>
+    <li th:each="file : ${details.files()}">
+      <span th:text="${file.kind()}">kind</span>
+      <form class="step" th:if="${c.mine()}" method="post"
+            th:action="@{/console/cases/{id}/files/{file}(id=${c.caseId()}, file=${file.fileId()})}">
+        <button type="submit">Open</button>
+      </form>
+    </li>
+  </ul>
+
+  <h2>Steps</h2>
+  <p th:if="${c.proposal() != null and c.proposal().byMe()}">Another reviewer has to confirm your proposal.</p>
+  <form class="step" th:if="${!c.assigned() and (c.proposal() == null or !c.proposal().byMe())}" method="post"
+        th:action="@{/console/cases/{id}/take(id=${c.caseId()})}">
+    <button type="submit">Take the case</button>
+  </form>
+  <th:block th:if="${c.mine()}">
+    <form class="step" method="post" th:action="@{/console/cases/{id}/release(id=${c.caseId()})}">
+      <button type="submit">Release</button>
+    </form>
+    <form class="step" method="post" th:action="@{/console/cases/{id}/identity(id=${c.caseId()})}">
+      <button type="submit">Open the identity number</button>
+    </form>
+    <form class="step" th:if="${c.status() == 'OPEN'}" method="post"
+          th:action="@{/console/cases/{id}/proposal(id=${c.caseId()})}">
+      <label for="reason">Propose</label>
+      <select id="reason" name="reason" required>
+        <option value="">Choose a reason</option>
+        <option th:each="reason : ${reasons}" th:value="${reason.code()}"
+                th:text="${reason.outcome().name()} + ': ' + ${reason.label()}">reason</option>
+      </select>
+      <button type="submit">Propose</button>
+    </form>
+    <th:block th:if="${c.status() == 'PROPOSED' and c.proposal() != null and !c.proposal().byMe()}">
+      <form class="step" method="post" th:action="@{/console/cases/{id}/confirmation(id=${c.caseId()})}">
+        <input type="hidden" name="agreed" value="true">
+        <button type="submit">Confirm the proposal</button>
+      </form>
+      <form class="step" method="post" th:action="@{/console/cases/{id}/confirmation(id=${c.caseId()})}">
+        <input type="hidden" name="agreed" value="false">
+        <button type="submit">Send back</button>
+      </form>
+    </th:block>
+  </th:block>
+  </th:block>
+</main>
+</body>
+</html>

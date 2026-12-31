@@ -21,28 +21,5 @@
      "defaultAction": false, "priority": 20},
     {"alias": "VERIFY_PROFILE", "name": "Verify Profile", "providerId": "VERIFY_PROFILE", "enabled": true,
      "defaultAction": false, "priority": 30}
-  ],
-  "clients": [
-    {
-      "clientId": "review-console",
-      "name": "Staff review console",
-      "enabled": true,
-      "publicClient": true,
-      "standardFlowEnabled": true,
-      "implicitFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
-      "redirectUris": ["http://127.0.0.1:18300/*"],
-      "webOrigins": ["http://127.0.0.1:18300"],
-      "attributes": {"pkce.code.challenge.method": "S256"},
-      "protocolMappers": [
-        {
-          "name": "audience-audit",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-audience-mapper",
-          "config": {"included.custom.audience": "audit", "access.token.claim": "true"}
-        }
-      ]
-    }
   ]
 }

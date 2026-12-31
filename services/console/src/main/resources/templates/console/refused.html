@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{console/layout :: head('Not done', false)}"></head>
+<body>
+<header th:replace="~{console/layout :: header}"></header>
+<main>
+  <h1>Not done</h1>
+  <p class="notice" th:text="${message}">message</p>
+  <p th:if="${staff != null}"><a th:href="${back}">Back</a></p>
+  <p th:if="${staff == null}"><a href="/console/sign-in">Sign in</a></p>
+</main>
+</body>
+</html>

@@ -9,6 +9,8 @@ scripts/platform_local.py, which delivery uses, and checks that:
 - Kafka refuses a plaintext connection, a wrong password and every operation without an access rule,
   and lets a service write only its own topics and read only the listed ones;
 - Keycloak issues tokens over TLS only, and its database refuses a connection without TLS;
+- the staff sign-in gets its flow, client and audiences once, however often provisioning runs, and
+  the retired client review-console is removed (PRD-004 FR-013, SAD-004);
 - OpenBao signs for the role that may, and refuses another role and another key;
 - Kafka Connect has the Debezium PostgreSQL connector and keeps no password in its settings.
 
@@ -52,6 +54,11 @@ SAMPLE_BAO = [
     {"role": "other", "secret": "SAMPLE_OTHER_SECRET_ID", "keys": {"other-key": "ed25519"},
      "policy": 'path "transit/sign/other-key" { capabilities = ["update"] }\n'},
 ]
+# A client that signs staff in, as console's.
+SAMPLE_CLIENTS = [{"realm": "kbi", "client": "console", "secret": "SAMPLE_CONSOLE_SECRET",
+                   "audiences": ["review", "onboarding"],
+                   "signIn": {"redirect": "https://127.0.0.1:18300/console/callback",
+                              "variable": "SAMPLE_REDIRECT"}}]
 CHECKS = []
 
 
@@ -65,7 +72,7 @@ def environment(sh):
     for name, kind in platform.SECRETS.items():
         env[name] = deliver.generate(kind, sh)
     for name in ("SAMPLE_ONBOARDING_PASSWORD", "SAMPLE_AUDIT_PASSWORD", "SAMPLE_BAO_SECRET_ID",
-                 "SAMPLE_OTHER_SECRET_ID"):
+                 "SAMPLE_OTHER_SECRET_ID", "SAMPLE_CONSOLE_SECRET"):
         env[name] = deliver.generate("password", sh)
     key, cert = platform.new_ca()
     import base64
@@ -182,6 +189,34 @@ def keycloak_checks(sh, env):
     check("the database accepts TLS with the local authority", out.stdout.strip() == "t", out.stderr)
 
 
+def admin(sh, env, arguments, input=None):
+    """An admin command in the Keycloak container, signed in by the provisioning before it."""
+    return compose(sh, env, "exec", "-T", "keycloak", "bash", "-c",
+                   f"/opt/keycloak/bin/kcadm.sh {arguments} --config /tmp/kcadm.config", input=input,
+                   project=PROJECT, check_exit=False).stdout
+
+
+def sign_in_checks(sh, env):
+    clients = {client["clientId"]: client for client in json.loads(admin(sh, env, "get clients -r kbi"))}
+    console = clients.get("console", {})
+    attributes = console.get("attributes", {})
+    check("the staff client signs in with PKCE and a second factor by default",
+          console.get("standardFlowEnabled") and not console.get("publicClient")
+          and attributes.get("pkce.code.challenge.method") == "S256" and attributes.get("default.acr.values") == "2",
+          json.dumps(console))
+    flows = {flow["alias"]: flow["id"] for flow in json.loads(admin(sh, env, "get authentication/flows -r kbi"))}
+    check("the staff client has its own sign-in flow",
+          console.get("authenticationFlowBindingOverrides", {}).get("browser") == flows.get("staff-browser"),
+          json.dumps(flows))
+    steps = json.loads(admin(sh, env, "get authentication/flows/staff-browser/executions -r kbi"))
+    found = [(step["level"], step.get("providerId") or step["displayName"], step["requirement"]) for step in steps]
+    wanted = [(parent, name, requirement) for parent, name, _, requirement, _ in platform.SIGN_IN_FLOW_STEPS]
+    check("the flow has each step once, with its requirement",
+          sorted(found_step[1:] for found_step in found) == sorted(step[1:] for step in wanted), str(found))
+    check("every audience is a client", {"review", "onboarding"} <= set(clients), str(sorted(clients)))
+    check("the retired public client is gone", "review-console" not in clients, str(sorted(clients)))
+
+
 def bao(sh, env, script):
     result = compose(sh, env, "exec", "-T", "bao", "sh", "-s", input=f"{platform.BAO_ENVIRONMENT}\n{script}\n",
                      project=PROJECT, check_exit=False)
@@ -220,12 +255,15 @@ def run(keep):
         env = environment(sh)
         compose(sh, env, "down", "-v", project=PROJECT)
         platform.provision(sh, env, lambda s, e, *a, **kw: deliver.compose(s, e, *a, **kw),
-                           kafka=SAMPLE_KAFKA, bao=SAMPLE_BAO, project=PROJECT)
+                           kafka=SAMPLE_KAFKA, bao=SAMPLE_BAO, clients=SAMPLE_CLIENTS, project=PROJECT)
+        # A realm of an earlier release still has the retired client.
+        admin(sh, env, "create clients -r kbi -s clientId=review-console -s publicClient=true")
         # Provisioning twice must give the same result (delivery runs it every time).
         platform.provision(sh, env, lambda s, e, *a, **kw: deliver.compose(s, e, *a, **kw),
-                           kafka=SAMPLE_KAFKA, bao=SAMPLE_BAO, project=PROJECT)
+                           kafka=SAMPLE_KAFKA, bao=SAMPLE_BAO, clients=SAMPLE_CLIENTS, project=PROJECT)
         kafka_checks(sh, env)
         keycloak_checks(sh, env)
+        sign_in_checks(sh, env)
         bao_checks(sh, env)
         connect_checks(sh, env)
     except (deliver.DeliveryError, platform.PlatformError, subprocess.CalledProcessError,

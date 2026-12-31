@@ -403,6 +403,110 @@ services:
     networks:
       - services
 
+  # The staff's pages (PRD-004, SAD-004): sign-in with a second factor, review and recovery. It
+  # publishes no port; the gateway reaches it under /console. Delivery pins the image by digest.
+  console:
+    image: ${CONSOLE_IMAGE:-scratch}
+    environment:
+      CONSOLE_DB_URL: jdbc:postgresql://console-db:5432/console?sslmode=verify-full&sslrootcert=/certs/ca.pem
+      CONSOLE_DB_USERNAME: console
+      CONSOLE_DB_PASSWORD: ${CONSOLE_DB_PASSWORD:-}
+      CONSOLE_DB_RUNTIME_PASSWORD: ${CONSOLE_DB_RUNTIME_PASSWORD:-}
+      CONSOLE_SESSION_KEY: ${CONSOLE_SESSION_KEY:-}
+      CONSOLE_CLIENT_SECRET: ${CONSOLE_CLIENT_SECRET:-}
+      # The browser signs in at the public address; the console calls Keycloak on its network.
+      CONSOLE_TOKEN_ISSUER: https://localhost:${KEYCLOAK_PORT:-18443}/realms/kbi
+      CONSOLE_AUTHORIZATION_URL: https://localhost:${KEYCLOAK_PORT:-18443}/realms/kbi/protocol/openid-connect/auth
+      CONSOLE_TOKEN_URL: https://keycloak:8443/realms/kbi/protocol/openid-connect/token
+      CONSOLE_LOGOUT_URL: https://keycloak:8443/realms/kbi/protocol/openid-connect/logout
+      CONSOLE_TOKEN_KEYS_URI: https://keycloak:8443/realms/kbi/protocol/openid-connect/certs
+      CONSOLE_REDIRECT_URL: ${CONSOLE_REDIRECT_URL:-https://127.0.0.1:18300/console/callback}
+      CONSOLE_REVIEW_URL: https://review:8080
+      CONSOLE_ONBOARDING_URL: https://onboarding:8080
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
+      # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).
+      SPRING_SSL_BUNDLE_PEM_TELEMETRY_TRUSTSTORE_CERTIFICATE: file:/certs/ca.pem
+      MANAGEMENT_OTLP_METRICS_EXPORT_SSL_BUNDLE: telemetry
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_SSL_BUNDLE: telemetry
+      # TLS for the pages and for every call, with certificates of the local authority.
+      SPRING_APPLICATION_JSON: >-
+        {"server.ssl.bundle": "server",
+         "spring.ssl.bundle.pem.server.keystore.certificate": "file:/certs/tls.crt",
+         "spring.ssl.bundle.pem.server.keystore.private-key": "file:/certs/tls.key",
+         "spring.ssl.bundle.pem.platform.truststore.certificate": "file:/certs/ca.pem",
+         "console.ssl-bundle": "platform"}
+    volumes:
+      - console-certs:/certs:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test:
+        - CMD
+        - /opt/java/bin/java
+        - -cp
+        - /probe
+        - HealthProbe
+        - https://127.0.0.1:8080/actuator/health/readiness
+        - /certs/ca.pem
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - edge
+      - services
+      - console-data
+
+  # The sessions of the staff (SAD-004): TLS only; no other service reaches it.
+  console-db:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/certs/server.crt", "-c", "ssl_key_file=/certs/server.key", "-c", "hba_file=/certs/pg_hba.conf"]
+    environment:
+      POSTGRES_USER: console
+      POSTGRES_DB: console
+      POSTGRES_PASSWORD: ${CONSOLE_DB_PASSWORD:-}
+    volumes:
+      - console-db-data:/var/lib/postgresql/data
+      - console-db-certs:/certs:ro
+      # pg_dump files of scripts/deliver-local.py and scripts/backup.py.
+      - console-db-backups:/backups:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql:uid=70,gid=70,mode=2775
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "console", "-d", "console"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+    user: postgres
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - console-data
+
   # The only way in from outside (PRD-004, SAD-004): https://127.0.0.1:18300. It is on the network
   # "edge" alone, so a wrong route still reaches no core service. Delivery pins the image by digest.
   gateway:
@@ -2072,6 +2176,10 @@ volumes:
   risk-db-data:
   risk-db-certs:
   risk-db-backups:
+  console-certs:
+  console-db-data:
+  console-db-certs:
+  console-db-backups:
   review-certs:
   review-db-data:
   review-db-certs:
@@ -2142,6 +2250,8 @@ networks:
   risk-data:
     internal: true
   review-data:
+    internal: true
+  console-data:
     internal: true
   provisioning-data:
     internal: true

@@ -344,11 +344,92 @@ def client_script(spec, client_id, scope_ids):
                    for audience in spec["audiences"])
 
 
+# The staff sign-in (PRD-004 FR-013, SAD-004): an existing Keycloak session is never enough for a
+# client that asks for a new authentication; level 1 is the password, level 2 the second factor.
+SIGN_IN_FLOW = "staff-browser"
+SIGN_IN_FLOW_STEPS = [
+    # (parent flow, sub-flow or authenticator, is a sub-flow, requirement, configuration)
+    (SIGN_IN_FLOW, "auth-cookie", False, "ALTERNATIVE", None),
+    (SIGN_IN_FLOW, "staff-forms", True, "ALTERNATIVE", None),
+    ("staff-forms", "staff-password", True, "CONDITIONAL", None),
+    ("staff-password", "conditional-level-of-authentication", False, "REQUIRED",
+     {"loa-condition-level": "1", "loa-max-age": "0"}),
+    ("staff-password", "auth-username-password-form", False, "REQUIRED", None),
+    ("staff-forms", "staff-second-factor", True, "CONDITIONAL", None),
+    ("staff-second-factor", "conditional-level-of-authentication", False, "REQUIRED",
+     {"loa-condition-level": "2", "loa-max-age": "0"}),
+    ("staff-second-factor", "auth-otp-form", False, "REQUIRED", None),
+]
+# The client of the earlier design, without a secret; nothing signs in with it (SAD-004).
+RETIRED_CLIENTS = ["review-console"]
+
+
+def sign_in_flow(kcadm, realm):
+    """Creates what is missing of the staff sign-in flow and returns the flow's identifier. Run
+    again, it changes nothing."""
+    def flow_id():
+        found = json.loads(kcadm(f"get authentication/flows -r {realm}"))
+        return next((flow["id"] for flow in found if flow["alias"] == SIGN_IN_FLOW), None)
+
+    def step(parent, name):
+        steps = json.loads(kcadm(f"get authentication/flows/{parent}/executions -r {realm}"))
+        return next((found for found in steps if found.get("level") == 0
+                     and name in (found.get("providerId"), found.get("displayName"))), None)
+
+    if not flow_id():
+        kcadm(f"create authentication/flows -r {realm} -f -", input=json.dumps(
+            {"alias": SIGN_IN_FLOW, "providerId": "basic-flow", "topLevel": True, "builtIn": False}))
+    for parent, name, is_flow, requirement, config in SIGN_IN_FLOW_STEPS:
+        if not step(parent, name):
+            kind, body = (("flow", {"alias": name, "type": "basic-flow", "provider": "registration-page-form"})
+                          if is_flow else ("execution", {"provider": name}))
+            kcadm(f"create authentication/flows/{parent}/executions/{kind} -r {realm} -f -", input=json.dumps(body))
+        found = step(parent, name)
+        if found["requirement"] != requirement:
+            kcadm(f"update authentication/flows/{parent}/executions -r {realm} -f -",
+                  input=json.dumps({**found, "requirement": requirement}))
+        if config and not found.get("authenticationConfig"):
+            kcadm(f"create authentication/executions/{found['id']}/config -r {realm} -f -",
+                  input=json.dumps({"alias": f"{parent}-{name}", "config": config}))
+    return flow_id()
+
+
+def client_id_of(kcadm, realm, client_id):
+    found = kcadm(f"get clients -r {realm} -q clientId={client_id} --fields id --format csv --noquotes").split()
+    return found[0] if found else None
+
+
+def sign_in_client(kcadm, spec, env):
+    """The settings of a client that signs staff in: code with PKCE, a second factor unless the
+    request says otherwise, and the exchange of its token for one audience at a time."""
+    realm = spec["realm"]
+    for retired in RETIRED_CLIENTS:
+        if found := client_id_of(kcadm, realm, retired):
+            kcadm(f"delete clients/{found} -r {realm}")
+    # A token exchange names its audience, which must be a client; a service that has none, or
+    # that is not delivered yet, gets one that can do nothing.
+    for audience in spec["audiences"]:
+        if not client_id_of(kcadm, realm, audience):
+            kcadm(f"create clients -r {realm} -f -", input=json.dumps({
+                "clientId": audience, "enabled": True, "publicClient": False, "standardFlowEnabled": False,
+                "serviceAccountsEnabled": False, "directAccessGrantsEnabled": False}))
+    return {"serviceAccountsEnabled": False, "standardFlowEnabled": True,
+            "redirectUris": [env.get(spec["signIn"]["variable"]) or spec["signIn"]["redirect"]],
+            "authenticationFlowBindingOverrides": {"browser": sign_in_flow(kcadm, realm)},
+            "attributes": {"pkce.code.challenge.method": "S256",
+                           "acr.loa.map": json.dumps({"1": "1", "2": "2"}),
+                           "default.acr.values": "2",
+                           "standard.token.exchange.enabled": "true"}}
+
+
 def provision_clients(sh, env, compose, specs, project=None):
     """The Keycloak clients with which services call each other: client credentials with one
     optional scope for each audience. A spec has "realm", "client", "secret" (the name of the
-    environment value) and "audiences". Run again, it updates the clients: a realm that was imported
-    before is not imported again. The client secret travels on standard input."""
+    environment value) and "audiences". A spec with "signIn" ({"redirect": where the browser
+    returns to, "variable": the environment value that replaces it}) is instead a client that
+    signs staff in and calls in their name. Run
+    again, it updates the clients: a realm that was imported before is not imported again. The
+    client secret travels on standard input."""
     if not specs:
         return
 
@@ -383,6 +464,8 @@ def provision_clients(sh, env, compose, specs, project=None):
         client = {"clientId": spec["client"], "secret": env[spec["secret"]], "enabled": True, "publicClient": False,
                   "serviceAccountsEnabled": True, "standardFlowEnabled": False,
                   "directAccessGrantsEnabled": False}
+        if "signIn" in spec:
+            client |= sign_in_client(kcadm, spec, env)
         found = kcadm(f"get clients -r {realm} -q clientId={spec['client']} --fields id --format csv "
                       "--noquotes").split()
         if found:

@@ -217,6 +217,42 @@ SERVICES = {
             "excluded": ["--exclude-checks", "not_a_server_error"],
         },
     },
+    "console": {
+        "image": "CONSOLE_IMAGE",
+        "secrets": {**{name: "password" for name in (
+            "CONSOLE_DB_PASSWORD", "CONSOLE_DB_RUNTIME_PASSWORD", "CONSOLE_CLIENT_SECRET")},
+            "CONSOLE_SESSION_KEY": "aes256"},
+        "settings": {},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "smoke": [],
+        "database": {"container": "console-db", "name": "console", "owner": "console",
+                     "ownerSecret": "CONSOLE_DB_PASSWORD", "runtime": "console_app",
+                     "runtimeSecret": "CONSOLE_DB_RUNTIME_PASSWORD", "backups": "console-db-backups",
+                     "network": "console-data"},
+        "expireAfterDays": 35,
+        "platform": {
+            # Signs staff in and calls in their name: a token for one of these at a time (SAD-004).
+            "keycloak": {"realm": "kbi", "client": "console", "secret": "CONSOLE_CLIENT_SECRET",
+                         "audiences": ["review", "onboarding"],
+                         "signIn": {"redirect": "https://127.0.0.1:18300/console/callback",
+                                    "variable": "CONSOLE_REDIRECT_URL"}},
+            "connector": False,
+        },
+        "test": {
+            "port": "28302",
+            "scheme": "https",
+            # The local stack publishes no port of it: the gateway does.
+            "publish": True,
+            # The reviewer's pages call review with a token that Keycloak exchanged for them.
+            "dependencies": ["review"],
+            "env": {"CONSOLE_REDIRECT_URL": "https://127.0.0.1:28302/console/callback"},
+            # People of the test stack only, each with a password and a second factor.
+            "identity": {"container": "keycloak", "realm": "kbi", "audience": "console", "clients": {},
+                         "staff": {"e2e-reviewer": ["reviewer"], "e2e-auditor": ["auditor"]}},
+            "checks": [{"name": "the schema was migrated",
+                        "sql": "select exists (select 1 from flyway_schema_history where success)"}],
+        },
+    },
     "audit": {
         "image": "AUDIT_IMAGE",
         "secrets": {name: "password" for name in (

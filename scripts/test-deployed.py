@@ -41,7 +41,8 @@ identities of the test stack, whose passwords the tests get), "files" (directori
 container that must not be empty after the tests),
 "dependencies" (services its stack also runs), "excluded" (Schemathesis options for operations the
 fuzzer must not call), "identity" (the Keycloak container, realm, audience and test callers with
-their realm roles; fuzzing and the scan sign in as the first caller), "network" (the network on which the scan reaches the service; "services" by default) and
+their realm roles; "users" and "staff" are people, the latter with a second factor; fuzzing and
+the scan sign in as the first caller), "network" (the network on which the scan reaches the service; "services" by default) and
 "previousRelease" (a path the previous release must answer with 200 on
 the new schema; the readiness probe by default).
 
@@ -197,6 +198,36 @@ def identity_users(sh, env, project, identity):
                   "--config /tmp/kcadm.config")
         deliver.compose(sh, env, "exec", "-T", identity["container"], "bash", "-c", script,
                         input=json.dumps(user), project=project)
+    return created
+
+
+def identity_staff(sh, env, project, identity):
+    """Creates the people of a sign-in test in the throwaway stack's Keycloak, each with a password
+    and a time-based second factor, after identity_clients signed in. Returns both by name. They
+    travel on stdin."""
+    def kcadm(arguments, input=None):
+        script = f"/opt/keycloak/bin/kcadm.sh {arguments} --config /tmp/kcadm.config"
+        return deliver.compose(sh, env, "exec", "-T", identity["container"], "bash", "-c", script,
+                               input=input, project=project).stdout
+
+    created = {}
+    realm = identity["realm"]
+    for name, roles in identity.get("staff", {}).items():
+        password, factor = secrets.token_urlsafe(32), secrets.token_hex(16)
+        kcadm(f"create users -r {realm} -f -", input=json.dumps({
+            "username": name, "enabled": True, "emailVerified": True, "email": f"{name}@example.test",
+            "firstName": "End", "lastName": "To end",
+            "credentials": [
+                {"type": "password", "value": password, "temporary": False},
+                {"type": "otp", "secretData": json.dumps({"value": factor}),
+                 "credentialData": json.dumps({"subType": "totp", "digits": 6, "period": 30,
+                                               "algorithm": "HmacSHA1"})}]}))
+        found = kcadm(f"get users -r {realm} -q username={name} --fields id --format csv --noquotes").strip()
+        # The realm asks a new person to set up a second factor; these have one.
+        kcadm(f"update users/{found} -r {realm} -s 'requiredActions=[]'")
+        for role in roles:
+            kcadm(f"add-roles -r {realm} --uusername {name} --rolename {role}")
+        created[name] = {"PASSWORD": password, "TOTP": factor}
     return created
 
 
@@ -476,6 +507,10 @@ def test_service(service, image, everything, keep, previous=None, given=None):
                 e2e[f"{prefix}_{caller}_CLIENT_ID"] = name
                 e2e[f"{prefix}_{caller}_CLIENT_SECRET"] = secret
         users = identity_users(sh, env, project, identity) if identity else {}
+        for name, factors in (identity_staff(sh, env, project, identity) if identity else {}).items():
+            caller = name.removeprefix("e2e-").upper().replace("-", "_")
+            for kind, value in factors.items():
+                e2e[f"{service.upper()}_E2E_{caller}_{kind}"] = value
         failed += end_to_end(service, e2e)
         failed += console_tests(service, users, e2e)
         # After the tests, which give the service's jobs time to run and data to work on.
@@ -483,7 +518,8 @@ def test_service(service, image, everything, keep, previous=None, given=None):
         failed += filled_directories(service, project, env, sh)
         # Fuzzing and the scan send arbitrary requests, so they run after the workflows.
         if everything:
-            token = access_token(identity, clients, ca) if identity else None
+            # A service whose identity lists no caller takes no bearer token.
+            token = access_token(identity, clients, ca) if clients else None
             # A role reaches only its own operations, so each listed caller fuzzes in turn.
             for name in (identity or {}).get("fuzzers", [None]):
                 failed += fuzz(service, access_token(identity, clients, ca, name) if name else token, ca)

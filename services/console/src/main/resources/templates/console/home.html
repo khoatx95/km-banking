@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{console/layout :: head('Home', false)}"></head>
+<body>
+<header th:replace="~{console/layout :: header}"></header>
+<main>
+  <h1>Console</h1>
+  <p th:if="${staff.reviewer()}"><a href="/console/cases">Cases that wait for review</a></p>
+  <p th:if="${staff.operator()}"><a href="/console/applications">Applications that stopped</a></p>
+  <p th:if="${!staff.reviewer() and !staff.operator()}">Your role has no page here yet.</p>
+</main>
+</body>
+</html>

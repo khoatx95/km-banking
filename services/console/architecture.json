@@ -1,0 +1,24 @@
+{
+  "basePackage": "com.kbi.console",
+  "buildCommand": [
+    "./mvnw",
+    "--batch-mode",
+    "clean",
+    "compile"
+  ],
+  "classDirectories": [
+    "target/classes"
+  ],
+  "communication": [
+    "request-response"
+  ],
+  "data": [
+    "crud"
+  ],
+  "patterns": [
+    "resilience/circuit-breaker",
+    "resilience/timeout",
+    "security-observability/health-probes",
+    "security-observability/rbac"
+  ]
+}

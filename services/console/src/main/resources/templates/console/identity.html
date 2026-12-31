@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{console/layout :: head('Identity number', true)}"></head>
+<body>
+<header th:replace="~{console/layout :: header}"></header>
+<main>
+  <h1>Identity number</h1>
+  <p>This opening was recorded. The page is not stored and cannot be read again.</p>
+  <dl>
+    <dt>Identity number</dt><dd th:text="${identity.identityNumber()}">number</dd>
+    <dt>Full name</dt><dd th:text="${identity.fullName()}">name</dd>
+    <dt>Date of birth</dt><dd th:text="${identity.dateOfBirth()}">date</dd>
+  </dl>
+  <p><a th:href="@{/console/cases/{id}(id=${caseId})}">Back to the case</a></p>
+</main>
+</body>
+</html>

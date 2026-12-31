@@ -66,7 +66,8 @@ written to a file or put on a command line.
 
 | Service | Address | Notes |
 |---|---|---|
-| gateway | `https://127.0.0.1:18300` | The only way in from outside: `/api/v1` to `bff` and `/console` to `console`, which is not built yet and answers 503 ([runbook](../../services/gateway/RUNBOOK.md)); on the network `edge` only, no database; the throwaway test stack publishes it on `28300` |
+| gateway | `https://127.0.0.1:18300` | The only way in from outside: `/api/v1` to `bff` and `/console` to `console` ([runbook](../../services/gateway/RUNBOOK.md)); on the network `edge` only, no database; the throwaway test stack publishes it on `28300` |
+| console | no published port | The pages of staff, through the gateway at `/console` ([runbook](../../services/console/RUNBOOK.md)); on the networks `edge`, `services` and `console-data`; the throwaway test stack publishes it on `28302` |
 | bff | no published port | The API of the app, through the gateway at `/api/v1` ([runbook](../../services/bff/RUNBOOK.md)); on the networks `edge` and `services`, no database; the throwaway test stack publishes it on `28301` |
 | audit | `https://127.0.0.1:18201` | The audit log and its staff API ([runbook](../../services/audit/RUNBOOK.md)), database `audit-db`; the throwaway test stack publishes it on `28201` |
 | application | `https://127.0.0.1:18202` | Consent and customer data of each onboarding application ([runbook](../../services/application/RUNBOOK.md)), database `application-db`; the throwaway test stack publishes it on `28202` |
@@ -108,6 +109,9 @@ authority, writes the configuration volumes, starts Kafka, Keycloak, OpenBao and
 declares the Kafka users, topics and access rules ([DEC-021](../../knowledge/decisions/DEC-021-platform-implementation-choices.md)).
 It also creates or updates the Keycloak clients with which services call each other, with one scope
 for each audience ([DEC-025](../../knowledge/decisions/DEC-025-onboarding-orchestrator-choices.md)).
+For `console` it also creates the sign-in flow of staff, with a password and a second factor, and
+removes the retired client `review-console`
+([SAD-004](../../docs/architecture/SAD-004-onboarding-channels.md)).
 Delivery runs it, and `python3 scripts/test-platform.py` verifies it in a throwaway project. A client
 outside the stack trusts the local authority, whose certificate is in the Keychain item
 `kbi-local/LOCAL_CA_CERT` (Base64 of the PEM).

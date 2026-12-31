@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{console/layout :: head('File', true)}"></head>
+<body>
+<header th:replace="~{console/layout :: header}"></header>
+<main>
+  <h1>File</h1>
+  <p>This opening was recorded. The page is not stored and cannot be read again.</p>
+  <img th:if="${image != null}" th:src="${image}" alt="The opened file">
+  <pre th:if="${text != null}" th:text="${text}">text</pre>
+  <p class="notice" th:if="${unshown != null}">A file of this type cannot be shown on a page.</p>
+  <p><a th:href="@{/console/cases/{id}(id=${caseId})}">Back to the case</a></p>
+</main>
+</body>
+</html>
