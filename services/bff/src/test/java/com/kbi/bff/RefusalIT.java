@@ -113,6 +113,8 @@ class RefusalIT extends Stack {
     assertThat(answer.body()).doesNotContain("Exception").doesNotContain("localhost");
   }
 
+  // With a token still held from an earlier test, the step would be sent.
+  @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
   @Test
   @Tag("ERR-003")
   @Tag("EXT-008")

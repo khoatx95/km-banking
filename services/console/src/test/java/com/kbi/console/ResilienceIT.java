@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.annotation.DirtiesContext;
 
 /** A slow, broken or unknown service does not take the console with it (SAD-004 Failures). */
+// The tests here leave failures in the breakers, which the next class must not find.
+@DirtiesContext
 class ResilienceIT extends Stack {
   @Test
   @Tag("EXT-007")
@@ -73,6 +75,8 @@ class ResilienceIT extends Stack {
             () -> assertThat(operator.get("/console/applications").statusCode()).isEqualTo(200));
   }
 
+  // Calls at the same time in an earlier test leave more than one connection to choose from.
+  @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
   @Test
   @Tag("RESOURCE-003")
   void theConnectionToServiceIsUsedAgain() {

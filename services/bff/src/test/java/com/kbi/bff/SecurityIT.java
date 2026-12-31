@@ -9,9 +9,12 @@ import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.annotation.DirtiesContext;
 
 /** What a caller cannot do: choose the destination, read what is not served, cross an origin. */
 class SecurityIT extends Stack {
+  // A token that an earlier test fetched would be used again, and none asked for.
+  @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
   @Test
   @Tag("START-004")
   @Tag("EXT-003")
