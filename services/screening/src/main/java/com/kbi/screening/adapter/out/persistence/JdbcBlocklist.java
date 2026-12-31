@@ -110,9 +110,12 @@ public class JdbcBlocklist implements Blocklist {
 
   @Override
   public boolean holdsExactly(UUID importId, List<String> numberHashes) {
+    // A join: a search of the array for each row would take the square of the list's size, too long
+    // for a list of 50,000 numbers.
     return jdbc.sql(
-            "select count(*) = :size and count(*) filter (where number_hash = any(cast(:hashes as"
-                + " varchar[]))) = :size from blocklist_entry where import_id = :import")
+            "select count(*) = :size and count(copy.hash) = :size from blocklist_entry e left join"
+                + " unnest(cast(:hashes as varchar[])) as copy(hash) on copy.hash = e.number_hash"
+                + " where e.import_id = :import")
         .param("size", numberHashes.size())
         .param("hashes", array(numberHashes))
         .param("import", importId)
