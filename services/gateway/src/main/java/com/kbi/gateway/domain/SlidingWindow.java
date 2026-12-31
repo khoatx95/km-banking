@@ -11,7 +11,8 @@ final class SlidingWindow {
   private int size;
 
   SlidingWindow(Limit limit) {
-    this.times = new long[limit.count()];
+    // A limit admits at least one request; the bound is said here too, where the array is read.
+    this.times = new long[Math.max(limit.count(), 1)];
     this.span = limit.window().toMillis();
   }
 
