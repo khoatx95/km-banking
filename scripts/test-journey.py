@@ -47,6 +47,8 @@ def journey(sh, images, terms, keep):
             env["ONBOARDING_NEW_APPLICATIONS"] = "true"
             env["ONBOARDING_TERMS_ACCEPTANCE"] = "true" if terms else "false"
             deployed.start_stack(sh, env, images, PROJECT, identities)
+            # The services send their traces there, as in the local stack.
+            deliver.compose(sh, env, "up", "-d", "--wait", "jaeger", project=PROJECT)
             print(f"journey: stack {PROJECT} is up; the test client starts", flush=True)
             command = ["docker", "compose", "-f", str(deliver.COMPOSE), "--profile", "simulators", "-p", PROJECT,
                        "run", "--rm", "--no-deps", "-T", "test-client"]
@@ -55,6 +57,7 @@ def journey(sh, images, terms, keep):
             if result.returncode != 0:
                 print(result.stderr[-2000:])
                 logs = deliver.compose(sh, env, "logs", "--no-color", project=PROJECT).stdout.splitlines()
+                print(deliver.compose(sh, env, "ps", "--format", "{{.Service}}: {{.Status}}", project=PROJECT).stdout)
                 print("journey: the last warnings and errors of the stack:")
                 print("\n".join([line[:600] for line in logs if '"ERROR"' in line or '"WARN"' in line][-40:]))
             return 0 if result.returncode == 0 else 1
