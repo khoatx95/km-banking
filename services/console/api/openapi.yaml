@@ -183,6 +183,8 @@ paths:
               schema:
                 type: string
                 maxLength: 2048
+        '400':
+          $ref: '#/components/responses/Refused'
         '403':
           $ref: '#/components/responses/Refused'
         '413':
