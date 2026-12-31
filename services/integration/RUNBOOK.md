@@ -4,7 +4,7 @@
 
 `integration` calls every outside system for the onboarding services
 ([SAD-002](../../docs/architecture/SAD-002-integration-adapters.md)). It serves them on
-`https://127.0.0.1:18203`, keeps a record of each operation (no data of it) in its PostgreSQL
+`https://integration:8080`, inside the network only, keeps a record of each operation (no data of it) in its PostgreSQL
 database and publishes audit events and signing results. In the local stack its providers are the
 simulator.
 
@@ -38,7 +38,9 @@ calls in hand have 20 seconds to finish. An operation that a killed process left
 ## Health and diagnostics
 
 - Readiness (includes the database, not the providers):
-  `curl --cacert ca.pem https://127.0.0.1:18203/actuator/health/readiness`.
+  `python3 scripts/service-request.py integration /actuator/health/readiness`. No port is published
+  (PRD-004 AC-003); the script asks from a container of the network `services` and checks the
+  certificate.
 - Logs: `docker logs kbi-local-integration-1`, one ECS JSON object per line. No line holds a request
   or response of a provider; one line per provider answer names the operation and status.
 - Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/integration`
@@ -58,7 +60,7 @@ calls in hand have 20 seconds to finish. An operation that a killed process left
 | `503` with `provider-refused-credential`; `kbi_integration_credentials_next_total` rises | The current credential is refused | Put the new credential in the current slot and deliver |
 | `504` `OUTCOME_UNKNOWN` | The provider may have acted | The calling service looks the result up (core banking: find by reference) before anything else; never repeat under a new reference |
 | Callbacks rejected, reason `signature` | Wrong key or clock difference over 5 minutes | Compare the callback keys and the clocks |
-| Events on a dead-letter topic `integration.*.dlt` | An event was invalid or could not be processed | Fix the cause, then `POST /v1/dead-letter-replays` as an operator. Dead letters stay 7 days |
+| Events on a dead-letter topic `integration.*.dlt` | An event was invalid or could not be processed | Fix the cause, then replay them as an operator: `KBI_TOKEN=<token> python3 scripts/service-request.py integration /v1/dead-letter-replays --method POST`. Dead letters stay 7 days |
 | The connector is stopped | Audit and result events are not published | `docker logs kbi-local-connect-1`; deliver again to register the connector |
 
 ## Backup and restore

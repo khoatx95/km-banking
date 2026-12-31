@@ -543,6 +543,35 @@ with patch.dict(deployed.deliver.SERVICES, {"demo": checks}), redirect_stdout(io
         expect(deployed.stack_checks("demo", "p", {}, None, wait=lambda seconds: None, attempts=2)
                == ["the worker asked"], "a check that never holds fails")
 
+# A repair by hand reaches a service from a container of its network, not through a published port.
+request_spec = importlib.util.spec_from_file_location("service_request", REPO / "scripts/service-request.py")
+service_request = importlib.util.module_from_spec(request_spec)
+request_spec.loader.exec_module(service_request)
+
+
+def requested(answer, *arguments, token=""):
+    calls = []
+
+    def run(command, **options):
+        calls.append((command, options["input"]))
+        return subprocess.CompletedProcess(command, 0, answer, "")
+
+    with redirect_stdout(io.StringIO()):
+        status = service_request.main(list(arguments), run=run, environment={"KBI_TOKEN": token})
+    return status, calls[0]
+
+
+status, (command, sent) = requested("\nHTTP 202\n", "audit", "/v1/dead-letter-replays", "--method", "POST",
+                                    token="secret-token")
+expect(status == 0 and "kbi-local_services" in command and "https://audit:8080/v1/dead-letter-replays" in command
+       and "/certs/ca.pem" in command, f"the request joins the network and checks the certificate: {command}")
+expect("secret-token" not in " ".join(command) and sent == "Authorization: Bearer secret-token\n",
+       "the token is passed on standard input only")
+expect("@sha256:" in service_request.IMAGE, "the image of the request is pinned by digest")
+status, (command, sent) = requested("\nHTTP 403\n", "audit", "/v1/audit-entries")
+expect(status == 1 and sent == "", "a refusal fails the command")
+expect(set(service_request.SERVICES) == set(deliver.SERVICES) - {"gateway"}, "every service behind the gateway")
+
 print("Delivery checks passed: release versions from commit types and per-service tags; build once, check, "
       "sign and attest before deploying by digest; secrets only in the Keychain and never on a command line; "
       "the runtime role, a backup and its restore drill before deploying; rollback to the previous digest keeping "

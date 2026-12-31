@@ -661,8 +661,6 @@ services:
          "spring.kafka.properties.sasl.jaas.config": "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"audit\" password=\"$${AUDIT_KAFKA_PASSWORD}\";",
          "audit.security.ssl-bundle": "platform",
          "audit.key-service.ssl-bundle": "platform"}
-    ports:
-      - "127.0.0.1:${AUDIT_PORT:-18201}:8080"
     volumes:
       - audit-certs:/certs:ro
       # The signature of each day; no other container mounts it (SAD-003 Signatures).
@@ -772,8 +770,6 @@ services:
          "spring.kafka.properties.sasl.mechanism": "SCRAM-SHA-512",
          "spring.kafka.properties.sasl.jaas.config": "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"application\" password=\"$${APPLICATION_KAFKA_PASSWORD}\";",
          "application.security.ssl-bundle": "platform"}
-    ports:
-      - "127.0.0.1:${APPLICATION_PORT:-18202}:8080"
     volumes:
       - application-certs:/certs:ro
     read_only: true
@@ -890,8 +886,6 @@ services:
          "spring.kafka.properties.sasl.jaas.config": "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"onboarding\" password=\"$${ONBOARDING_KAFKA_PASSWORD}\";",
          "onboarding.security.ssl-bundle": "platform",
          "onboarding.services.ssl-bundle": "platform"}
-    ports:
-      - "127.0.0.1:${ONBOARDING_PORT:-18204}:8080"
     volumes:
       - onboarding-certs:/certs:ro
     read_only: true
@@ -1010,8 +1004,6 @@ services:
          "spring.kafka.properties.sasl.jaas.config": "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"identity\" password=\"$${IDENTITY_KAFKA_PASSWORD}\";",
          "identity.security.ssl-bundle": "platform",
          "identity.services.ssl-bundle": "platform"}
-    ports:
-      - "127.0.0.1:${IDENTITY_PORT:-18205}:8080"
     volumes:
       - identity-certs:/certs:ro
     read_only: true
@@ -1123,8 +1115,6 @@ services:
          "spring.kafka.properties.sasl.jaas.config": "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"screening\" password=\"$${SCREENING_KAFKA_PASSWORD}\";",
          "screening.security.ssl-bundle": "platform",
          "screening.services.ssl-bundle": "platform"}
-    ports:
-      - "127.0.0.1:${SCREENING_PORT:-18206}:8080"
     volumes:
       - screening-certs:/certs:ro
     read_only: true
@@ -1235,8 +1225,6 @@ services:
          "spring.kafka.properties.sasl.jaas.config": "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"ekyc\" password=\"$${EKYC_KAFKA_PASSWORD}\";",
          "ekyc.security.ssl-bundle": "platform",
          "ekyc.services.ssl-bundle": "platform"}
-    ports:
-      - "127.0.0.1:${EKYC_PORT:-18208}:8080"
     volumes:
       - ekyc-certs:/certs:ro
     read_only: true
@@ -1347,8 +1335,6 @@ services:
          "spring.kafka.properties.sasl.jaas.config": "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"risk\" password=\"$${RISK_KAFKA_PASSWORD}\";",
          "risk.security.ssl-bundle": "platform",
          "risk.services.ssl-bundle": "platform"}
-    ports:
-      - "127.0.0.1:${RISK_PORT:-18209}:8080"
     volumes:
       - risk-certs:/certs:ro
     read_only: true
@@ -1459,8 +1445,6 @@ services:
          "spring.kafka.properties.sasl.jaas.config": "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"review\" password=\"$${REVIEW_KAFKA_PASSWORD}\";",
          "review.security.ssl-bundle": "platform",
          "review.services.ssl-bundle": "platform"}
-    ports:
-      - "127.0.0.1:${REVIEW_PORT:-18210}:8080"
     volumes:
       - review-certs:/certs:ro
     read_only: true
@@ -1569,8 +1553,6 @@ services:
          "spring.kafka.properties.sasl.jaas.config": "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"provisioning\" password=\"$${PROVISIONING_KAFKA_PASSWORD}\";",
          "provisioning.security.ssl-bundle": "platform",
          "provisioning.services.ssl-bundle": "platform"}
-    ports:
-      - "127.0.0.1:${PROVISIONING_PORT:-18211}:8080"
     volumes:
       - provisioning-certs:/certs:ro
     read_only: true
@@ -1682,8 +1664,6 @@ services:
          "spring.kafka.properties.sasl.jaas.config": "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"notification\" password=\"$${NOTIFICATION_KAFKA_PASSWORD}\";",
          "notification.security.ssl-bundle": "platform",
          "notification.services.ssl-bundle": "platform"}
-    ports:
-      - "127.0.0.1:${NOTIFICATION_PORT:-18212}:8080"
     volumes:
       - notification-certs:/certs:ro
     read_only: true
@@ -1802,8 +1782,6 @@ services:
          "document.services.ssl-bundle": "platform",
          "document.key-service.ssl-bundle": "platform",
          "document.store.ssl-bundle": "platform"}
-    ports:
-      - "127.0.0.1:${DOCUMENT_PORT:-18207}:8080"
     volumes:
       - document-certs:/certs:ro
     depends_on:
@@ -2072,8 +2050,6 @@ services:
          "integration.adapters.push.credential": "$${INTEGRATION_PROVIDER_CREDENTIAL}",
          "integration.adapters.push.ssl-bundle": "platform",
          "integration.adapters.email.provider": "smtp"}
-    ports:
-      - "127.0.0.1:${INTEGRATION_PORT:-18203}:8080"
     volumes:
       - integration-certs:/certs:ro
     read_only: true

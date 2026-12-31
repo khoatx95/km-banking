@@ -7,7 +7,6 @@ import data.kbi.compose
 service := {
 	"image": "${APP_IMAGE:?set by the delivery script}",
 	"environment": {"APP_DB_PASSWORD": "${APP_DB_PASSWORD:?required}", "APP_MODE": "local", "SPRING_MAIN_BANNER_MODE": "off"},
-	"ports": ["127.0.0.1:18080:8080"],
 	"volumes": ["data:/var/lib/data"],
 	"read_only": true,
 	"security_opt": ["no-new-privileges:true"],
@@ -55,9 +54,20 @@ test_host_mounts_are_denied if {
 	compose.deny["app: bind mount of /srv; use a named volume (DEC-013 K24)"] with input as with_service({"volumes": [{"type": "bind", "source": "/srv", "target": "/srv"}]})
 }
 
+gateway(ports) := {"services": {"gateway": object.union(object.remove(service, ["environment"]), {"ports": ports, "networks": ["edge"]})}}
+
+test_the_way_in_may_publish_on_this_machine if {
+	count(compose.deny) == 0 with input as gateway(["127.0.0.1:18300:8080"])
+}
+
+test_a_core_service_publishes_no_port if {
+	message := "audit: publishes a port; only gateway, jaeger, kafka, keycloak, mailpit, prometheus, registry may (PRD-004 AC-003)"
+	compose.deny[message] with input as {"services": {"audit": object.union(service, {"ports": ["127.0.0.1:18201:8080"]})}}
+}
+
 test_ports_must_bind_localhost if {
-	compose.deny["app: publish port 8080:8080 on 127.0.0.1 only (SEC-15)"] with input as with_service({"ports": ["8080:8080"]})
-	compose.deny["app: publish port 8080 on host_ip 127.0.0.1 only (SEC-15)"] with input as with_service({"ports": [{"published": 8080, "target": 8080}]})
+	compose.deny["gateway: publish port 8080:8080 on 127.0.0.1 only (SEC-15)"] with input as gateway(["8080:8080"])
+	compose.deny["gateway: publish port 8080 on host_ip 127.0.0.1 only (SEC-15)"] with input as gateway([{"published": 8080, "target": 8080}])
 }
 
 test_non_secret_names_may_be_literals if {

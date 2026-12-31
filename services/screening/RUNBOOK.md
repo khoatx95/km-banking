@@ -4,7 +4,7 @@
 
 `screening` checks each applicant against the watchlists, the blocklist, the existing customers and the
 open applications ([SAD-001](../../docs/architecture/SAD-001-onboarding-core.md)), with its own
-PostgreSQL database. It serves `risk`, `review` and compliance staff on `https://127.0.0.1:18206`.
+PostgreSQL database. It serves `risk`, `review` and compliance staff on `https://screening:8080`, inside the network only.
 
 | Part | Where |
 | --- | --- |
@@ -21,7 +21,9 @@ PostgreSQL database. It serves `risk`, `review` and compliance staff on `https:/
 
 ## Blocklist
 
-A compliance person sends the whole list with `PUT /v1/blocklist-imports/{importId}` and an ID of
+Compliance staff do this on the Blocklist page of the
+[console](../console/README.md), with a file of one number a line. The page calls these operations:
+a compliance person sends the whole list with `PUT /v1/blocklist-imports/{importId}` and an ID of
 their own choice. Another compliance person finds it in `GET /v1/blocklist-imports?status=PENDING`, which
 shows the numbers of entries, additions and removals against the list in force, and puts it in force with
 `POST /v1/blocklist-imports/{importId}/approval`. Both bodies are
@@ -47,9 +49,9 @@ seconds, and unread events stay in Kafka for 7 days.
 ## Health and diagnostics
 
 - Readiness (includes the database):
-  `curl --cacert ca.pem https://127.0.0.1:18206/actuator/health/readiness`. The authority's
-  certificate is the Keychain item `kbi-local/LOCAL_CA_CERT`, Base64-encoded:
-  `security find-generic-password -a "$USER" -s kbi-local/LOCAL_CA_CERT -w | base64 -d > ca.pem`.
+  `python3 scripts/service-request.py screening /actuator/health/readiness`. No port is published
+  (PRD-004 AC-003); the script asks from a container of the network `services` and checks the
+  certificate.
 - Logs: `docker logs kbi-local-screening-1`, one ECS JSON object per line. No line holds a name, an
   identity number or other customer data.
 - Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/screening`
@@ -65,7 +67,7 @@ seconds, and unread events stay in Kafka for 7 days.
 | The start fails with `is known with other content` | The policy file changed under a version that was already used | Give the changed file a new version and its approval |
 | Approval answers 409 | The import is approved already, or a newer list is in force | Import the list again |
 | Requests answer 503 without a reason | The database is unavailable, locked or out of connections | Check `kbi-local-screening-db-1` |
-| Events on a dead-letter topic `screening.*.dlt` | An event was invalid or could not be processed | Fix the cause, then `POST /v1/dead-letter-replays` as an operator. Dead letters stay 7 days |
+| Events on a dead-letter topic `screening.*.dlt` | An event was invalid or could not be processed | Fix the cause, then replay them as an operator: `KBI_TOKEN=<token> python3 scripts/service-request.py screening /v1/dead-letter-replays --method POST`. Dead letters stay 7 days |
 | The connector is stopped | No result and no audit event is published | `docker logs kbi-local-connect-1`; deliver again to register the connector. PostgreSQL keeps at most 2 GB of change log for it |
 
 ## Backup and restore

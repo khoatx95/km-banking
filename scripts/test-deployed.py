@@ -33,9 +33,9 @@ Usage: test-deployed.py [service] [--image REF] [--all] [--keep]
    (scripts/resource_guard.py).
 
 Each service's "test" settings in SERVICES of scripts/deliver-local.py, all optional except the port:
-"port" (published on 127.0.0.1, through the <NAME>_PORT variable of the Compose file), "testedBy",
-"publish" (true for a service that publishes no port in the local stack: its test stack publishes
-"port"), "checks" (SQL on the service's database that must give true once the stack runs), "scheme" ("https"
+"port" (published on 127.0.0.1), "testedBy",
+"publish" (true for a service that publishes no port in the local stack, which is every service but
+gateway: its test stack publishes "port"), "checks" (SQL on the service's database that must give true once the stack runs), "scheme" ("https"
 when the service serves TLS), "env" (Compose variables of the test stack only), "kafka" (further Kafka
 identities of the test stack, whose passwords the tests get), "files" (directories in the service's
 container that must not be empty after the tests),
@@ -92,7 +92,9 @@ def service_url(service):
 
 def published_ports(services):
     """A Compose file that publishes, on 127.0.0.1 only, the services of the stack whose test
-    settings say "publish"; empty when none does. JSON is YAML, so no escaping is needed."""
+    settings say "publish": the local stack publishes none of them, and only this throwaway stack
+    does, so that the suites reach them (SAD-004 Ports of the core services). Empty when none does.
+    JSON is YAML, so no escaping is needed."""
     ports = {name: {"ports": [f"127.0.0.1:{settings(name)['port']}:8080"]}
              for name in services if settings(name).get("publish")}
     return json.dumps({"services": ports}) if ports else ""

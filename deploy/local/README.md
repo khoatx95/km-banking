@@ -69,18 +69,18 @@ written to a file or put on a command line.
 | gateway | `https://127.0.0.1:18300` | The only way in from outside: `/api/v1` to `bff` and `/console` to `console` ([runbook](../../services/gateway/RUNBOOK.md)); on the network `edge` only, no database; the throwaway test stack publishes it on `28300` |
 | console | no published port | The pages of staff, through the gateway at `/console` ([runbook](../../services/console/RUNBOOK.md)); on the networks `edge`, `services` and `console-data`; the throwaway test stack publishes it on `28302` |
 | bff | no published port | The API of the app, through the gateway at `/api/v1` ([runbook](../../services/bff/RUNBOOK.md)); on the networks `edge` and `services`, no database; the throwaway test stack publishes it on `28301` |
-| audit | `https://127.0.0.1:18201` | The audit log and its staff API ([runbook](../../services/audit/RUNBOOK.md)), database `audit-db`; the throwaway test stack publishes it on `28201` |
-| application | `https://127.0.0.1:18202` | Consent and customer data of each onboarding application ([runbook](../../services/application/RUNBOOK.md)), database `application-db`; the throwaway test stack publishes it on `28202` |
-| onboarding | `https://127.0.0.1:18204` | The workflow of each application ([runbook](../../services/onboarding/RUNBOOK.md)), database `onboarding-db`; the throwaway test stack publishes it on `28204` |
-| identity | `https://127.0.0.1:18205` | Phone verification, devices, passkeys and step tokens ([runbook](../../services/identity/RUNBOOK.md)), database `identity-db`; the throwaway test stack publishes it on `28205` |
-| integration | `https://127.0.0.1:18203` | The adapters to outside systems ([runbook](../../services/integration/RUNBOOK.md)), database `integration-db`; the throwaway test stack publishes it on `28203` |
-| screening | `https://127.0.0.1:18206` | Watchlist, blocklist and duplicate checks ([runbook](../../services/screening/RUNBOOK.md)), database `screening-db`; the throwaway test stack publishes it on `28206` |
-| ekyc | `https://127.0.0.1:18208` | Checks of the captured identity card and face ([runbook](../../services/ekyc/RUNBOOK.md)), database `ekyc-db`; the throwaway test stack publishes it on `28208` |
-| risk | `https://127.0.0.1:18209` | The risk decision about each application ([runbook](../../services/risk/RUNBOOK.md)), database `risk-db`; the throwaway test stack publishes it on `28209` |
-| review | `https://127.0.0.1:18210` | Case review by two people ([runbook](../../services/review/RUNBOOK.md)), database `review-db`; the throwaway test stack publishes it on `28210` |
-| provisioning | `https://127.0.0.1:18211` | Opening and closing of accounts ([runbook](../../services/provisioning/RUNBOOK.md)), database `provisioning-db`; the throwaway test stack publishes it on `28211` |
-| notification | `https://127.0.0.1:18212` | Push, SMS and email messages ([runbook](../../services/notification/RUNBOOK.md)), database `notification-db`; the throwaway test stack publishes it on `28212` |
-| document | `https://127.0.0.1:18207` | Files of applications, read grants and signing of the terms ([runbook](../../services/document/RUNBOOK.md)), database `document-db` and object store `document-objects` (reached by document alone, TLS); the throwaway test stack publishes it on `28207` |
+| audit | no published port | The audit log and its staff API ([runbook](../../services/audit/RUNBOOK.md)), database `audit-db`; the throwaway test stack publishes it on `28201` |
+| application | no published port | Consent and customer data of each onboarding application ([runbook](../../services/application/RUNBOOK.md)), database `application-db`; the throwaway test stack publishes it on `28202` |
+| onboarding | no published port | The workflow of each application ([runbook](../../services/onboarding/RUNBOOK.md)), database `onboarding-db`; the throwaway test stack publishes it on `28204` |
+| identity | no published port | Phone verification, devices, passkeys and step tokens ([runbook](../../services/identity/RUNBOOK.md)), database `identity-db`; the throwaway test stack publishes it on `28205` |
+| integration | no published port | The adapters to outside systems ([runbook](../../services/integration/RUNBOOK.md)), database `integration-db`; the throwaway test stack publishes it on `28203` |
+| screening | no published port | Watchlist, blocklist and duplicate checks ([runbook](../../services/screening/RUNBOOK.md)), database `screening-db`; the throwaway test stack publishes it on `28206` |
+| ekyc | no published port | Checks of the captured identity card and face ([runbook](../../services/ekyc/RUNBOOK.md)), database `ekyc-db`; the throwaway test stack publishes it on `28208` |
+| risk | no published port | The risk decision about each application ([runbook](../../services/risk/RUNBOOK.md)), database `risk-db`; the throwaway test stack publishes it on `28209` |
+| review | no published port | Case review by two people ([runbook](../../services/review/RUNBOOK.md)), database `review-db`; the throwaway test stack publishes it on `28210` |
+| provisioning | no published port | Opening and closing of accounts ([runbook](../../services/provisioning/RUNBOOK.md)), database `provisioning-db`; the throwaway test stack publishes it on `28211` |
+| notification | no published port | Push, SMS and email messages ([runbook](../../services/notification/RUNBOOK.md)), database `notification-db`; the throwaway test stack publishes it on `28212` |
+| document | no published port | Files of applications, read grants and signing of the terms ([runbook](../../services/document/RUNBOOK.md)), database `document-db` and object store `document-objects` (reached by document alone, TLS); the throwaway test stack publishes it on `28207` |
 | simulator | none | [Simulated providers](simulator/README.md) of integration and, in the test stack of onboarding alone, the stand-in for `identity`, reached as `simulator:8443` on the `services` network; Compose profile `simulators`, which the scripts switch on |
 | Mailpit | `http://127.0.0.1:18025` | The SMTP server of the stack (`mailpit:1025`): keeps the newest 500 mails in memory, nothing leaves the machine. The throwaway test stack publishes it on `127.0.0.1:28025` |
 | Kafka | `127.0.0.1:19094` | Apache Kafka 4.4, one KRaft node, volume `kbi-local_kafka-data`; services reach it as `kafka:9092` on the `events` network; TLS and a SCRAM-SHA-512 identity per service, access denied without a rule ([DEC-017](../../knowledge/decisions/DEC-017-onboarding-data-protection.md) Q1); the throwaway test stack publishes it on `127.0.0.1:29094` |
@@ -91,9 +91,19 @@ written to a file or put on a command line.
 | Jaeger | `http://127.0.0.1:16686` | Traces of every request, kept in memory until Jaeger restarts; the services send them over TLS |
 | Prometheus | `https://127.0.0.1:19090` | The services' metrics over OTLP, kept 30 days in `kbi-local_prometheus-data`; SLIs, error budgets and SLO alerts ([DEC-013](../../knowledge/decisions/DEC-013-factory-rules.md#rules) K38) |
 
+Of the services only `gateway` publishes a port; the policy lets the other publishers be the tools
+of the stack alone (PRD-004 AC-003). To ask a core service directly, for a health check or a repair
+by hand, a container joins the network `services` for one request, checks the service's certificate
+and is removed ([scripts/service-request.py](../../scripts/service-request.py)):
+
+```sh
+python3 scripts/service-request.py audit /actuator/health/readiness
+KBI_TOKEN=<token> python3 scripts/service-request.py audit /v1/dead-letter-replays --method POST
+```
+
 Every container runs with a read-only root file system, no extra privileges, all capabilities
-dropped, memory and CPU limits, a health check and at least 30 seconds to stop, and publishes
-ports on `127.0.0.1` only ([compose.rego](../../config/conftest/policy/compose.rego)). Only named
+dropped, memory and CPU limits, a health check and at least 30 seconds to stop, and a published
+port is bound to `127.0.0.1` ([compose.rego](../../config/conftest/policy/compose.rego)). Only named
 volumes are used: on Docker Desktop for macOS, host directory mounts slow the Docker backend down
 until it restarts.
 

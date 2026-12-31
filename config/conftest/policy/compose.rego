@@ -5,7 +5,8 @@
 # - has a read-only root file system, no extra privileges, all capabilities dropped, no
 #   privileged mode and no host network;
 # - mounts only named volumes: host directory mounts slow Docker Desktop down for good;
-# - publishes ports on 127.0.0.1 only;
+# - publishes ports on 127.0.0.1 only, and only when it is one of the fixed list below: no core service
+#   can be reached from the machine (PRD-004 AC-003, SAD-004);
 # - takes secrets from variables, never as literals;
 # - names its environment variables <SERVICE>_<NAME> in upper snake case, or with the prefix of the
 #   framework or image that defines them (STD-CFG-03, DEC-013 K28 Q4);
@@ -95,6 +96,16 @@ deny contains message if {
 	is_object(volume)
 	volume.type == "bind"
 	message := sprintf("%s: bind mount of %s; use a named volume (DEC-013 K24)", [name, volume.source])
+}
+
+# The containers that the machine reaches: the way in (gateway) and the tools of the local stack.
+publishers := {"gateway", "jaeger", "kafka", "keycloak", "mailpit", "prometheus", "registry"}
+
+deny contains message if {
+	some name, service in input.services
+	count(object.get(service, "ports", [])) > 0
+	not name in publishers
+	message := sprintf("%s: publishes a port; only %s may (PRD-004 AC-003)", [name, concat(", ", sort(publishers))])
 }
 
 deny contains message if {

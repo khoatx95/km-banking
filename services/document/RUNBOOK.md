@@ -4,7 +4,7 @@
 
 `document` keeps the files of each application and the signed terms
 ([SAD-001](../../docs/architecture/SAD-001-onboarding-core.md)), with its own PostgreSQL database and
-object store. It serves applicants, `ekyc`, `integration` and `review` on `https://127.0.0.1:18207`.
+object store. It serves applicants, `ekyc`, `integration` and `review` on `https://document:8080`, inside the network only.
 
 | Part | Where |
 | --- | --- |
@@ -38,9 +38,9 @@ seconds, and unread events stay in Kafka for 7 days.
 ## Health and diagnostics
 
 - Readiness (includes the database):
-  `curl --cacert ca.pem https://127.0.0.1:18207/actuator/health/readiness`. The authority's
-  certificate is the Keychain item `kbi-local/LOCAL_CA_CERT`, Base64-encoded:
-  `security find-generic-password -a "$USER" -s kbi-local/LOCAL_CA_CERT -w | base64 -d > ca.pem`.
+  `python3 scripts/service-request.py document /actuator/health/readiness`. No port is published
+  (PRD-004 AC-003); the script asks from a container of the network `services` and checks the
+  certificate.
 - Logs: `docker logs kbi-local-document-1`, one ECS JSON object per line. No line holds a name, a
   file, a grant or a key.
 - Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/document`
@@ -57,7 +57,7 @@ seconds, and unread events stay in Kafka for 7 days.
 | `terms.refused` rises | A command named a version or digest that the service does not hold | Compare `ONBOARDING_TERMS_VERSION` and `ONBOARDING_TERMS_DIGEST` with [terms.yaml](src/main/resources/terms/terms.yaml) |
 | The start fails with `are known with other words` | A text of the terms changed under a version that was already used | Give the changed text a new version and its approval |
 | A read answers 500 | The stored object is not what was uploaded | Keep the object, restore it from the backup, and report it as a security incident |
-| Events on a dead-letter topic `document.*.dlt` | An event was invalid or could not be processed | Fix the cause, then `POST /v1/dead-letter-replays` as an operator. Dead letters stay 7 days |
+| Events on a dead-letter topic `document.*.dlt` | An event was invalid or could not be processed | Fix the cause, then replay them as an operator: `KBI_TOKEN=<token> python3 scripts/service-request.py document /v1/dead-letter-replays --method POST`. Dead letters stay 7 days |
 | The connector is stopped | No result and no audit event is published | `docker logs kbi-local-connect-1`; deliver again to register the connector. PostgreSQL keeps at most 2 GB of change log for it |
 
 ## Backup and restore

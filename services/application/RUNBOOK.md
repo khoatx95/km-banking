@@ -5,7 +5,7 @@
 `application` keeps the consent and customer data of each onboarding application
 ([SAD-001](../../docs/architecture/SAD-001-onboarding-core.md)). Each change of the data is a new
 encrypted version in its PostgreSQL database. It serves the onboarding services on
-`https://127.0.0.1:18202` and publishes audit events.
+`https://application:8080`, inside the network only and publishes audit events.
 
 | Part | Where |
 | --- | --- |
@@ -36,9 +36,9 @@ for 7 days. `docker start kbi-local-application-1` resumes where it stopped.
 ## Health and diagnostics
 
 - Readiness (includes the database):
-  `curl --cacert ca.pem https://127.0.0.1:18202/actuator/health/readiness`. The authority's
-  certificate is the Keychain item `kbi-local/LOCAL_CA_CERT`, Base64-encoded:
-  `security find-generic-password -a "$USER" -s kbi-local/LOCAL_CA_CERT -w | base64 -d > ca.pem`.
+  `python3 scripts/service-request.py application /actuator/health/readiness`. No port is published
+  (PRD-004 AC-003); the script asks from a container of the network `services` and checks the
+  certificate.
 - Logs: `docker logs kbi-local-application-1`, one ECS JSON object per line. No line holds a value of
   customer data.
 - Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/application`
@@ -51,7 +51,7 @@ for 7 days. `docker start kbi-local-application-1` resumes where it stopped.
 | Requests answer 503 | The database is unavailable, locked or out of connections | Check `kbi-local-application-db-1`; callers repeat with the same `Idempotency-Key` |
 | Requests answer 500 and the log shows `EncryptionException` | A stored value cannot be decrypted | Check that `APPLICATION_DATA_KEY` and its version are the ones the rows were written with. A changed or moved ciphertext is a security incident |
 | Requests answer 403 | The calling client is not in the allow-list of the operation | Compare the client of the token with `application.callers` |
-| Events on a dead-letter topic `application.*.dlt` | An event was invalid or could not be processed | Fix the cause, then `POST /v1/dead-letter-replays` as an operator. Dead letters stay 7 days |
+| Events on a dead-letter topic `application.*.dlt` | An event was invalid or could not be processed | Fix the cause, then replay them as an operator: `KBI_TOKEN=<token> python3 scripts/service-request.py application /v1/dead-letter-replays --method POST`. Dead letters stay 7 days |
 | The connector is stopped | Audit events are not published | `docker logs kbi-local-connect-1`; deliver again to register the connector. PostgreSQL keeps at most 2 GB of change log for it |
 
 ## Backup and restore

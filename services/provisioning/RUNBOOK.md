@@ -4,7 +4,7 @@
 
 `provisioning` opens and closes the customer records and accounts in the core banking system
 ([SAD-001](../../docs/architecture/SAD-001-onboarding-core.md)), with its own PostgreSQL database.
-It serves `provisioning` on `https://127.0.0.1:18211`.
+It serves `provisioning` on `https://provisioning:8080`, inside the network only.
 
 | Part | Where |
 | --- | --- |
@@ -35,9 +35,9 @@ seconds, and unread events stay in Kafka for 7 days.
 ## Health and diagnostics
 
 - Readiness (includes the database):
-  `curl --cacert ca.pem https://127.0.0.1:18211/actuator/health/readiness`. The authority's
-  certificate is the Keychain item `kbi-local/LOCAL_CA_CERT`, Base64-encoded:
-  `security find-generic-password -a "$USER" -s kbi-local/LOCAL_CA_CERT -w | base64 -d > ca.pem`.
+  `python3 scripts/service-request.py provisioning /actuator/health/readiness`. No port is published
+  (PRD-004 AC-003); the script asks from a container of the network `services` and checks the
+  certificate.
 - Logs: `docker logs kbi-local-provisioning-1`, one ECS JSON object per line. No line holds a name, an
   identity number or other customer data.
 - Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/provisioning`
@@ -50,10 +50,10 @@ seconds, and unread events stay in Kafka for 7 days.
 | Log message or symptom | Meaning | What to do |
 | --- | --- | --- |
 | `tries` with `outcome="unavailable"` rises | `application`, `integration` or the core banking system did not answer, or a circuit breaker is open | Check them; `onboarding` sends the command again |
-| `requests.exhausted` rises, applications wait in `MANUAL_RECOVERY` | 5 tries failed | Read the last outcome with `GET /v1/applications/{applicationId}/account-opening`, fix the cause, then retry or abandon the application in `onboarding` |
+| `requests.exhausted` rises, applications wait in `MANUAL_RECOVERY` | 5 tries failed | Read the last outcome: `KBI_TOKEN=<token> python3 scripts/service-request.py provisioning /v1/applications/<applicationId>/account-opening`, fix the cause, then retry or abandon the application in `onboarding` |
 | Outcome `not-approved` or `terms-not-signed` | The event of `risk`, `review` or `document` has not arrived, or the command is wrong | Check consumer lag and the dead-letter topics |
 | Outcome `unreadable` or `declined` | The customer data is incomplete, or the core banking system refused | Check the data in `application` and the reason in the core banking system |
-| Events on a dead-letter topic `provisioning.*.dlt` | An event was invalid or could not be processed | Fix the cause, then `POST /v1/dead-letter-replays` as an operator. Dead letters stay 7 days |
+| Events on a dead-letter topic `provisioning.*.dlt` | An event was invalid or could not be processed | Fix the cause, then replay them as an operator: `KBI_TOKEN=<token> python3 scripts/service-request.py provisioning /v1/dead-letter-replays --method POST`. Dead letters stay 7 days |
 | The connector is stopped | No result and no audit event is published | `docker logs kbi-local-connect-1`; deliver again to register the connector. PostgreSQL keeps at most 2 GB of change log for it |
 
 ## Backup and restore

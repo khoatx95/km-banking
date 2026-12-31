@@ -5,7 +5,7 @@
 `audit` keeps the platform's audit log ([SAD-003](../../docs/architecture/SAD-003-data-platform.md)).
 It consumes every service's audit events from Kafka, appends them to one hash chain in its
 PostgreSQL database, signs the last hash of each day with a key in OpenBao, verifies the chain each
-day and serves the staff API on `https://127.0.0.1:18201`.
+day and serves the staff API on `https://audit:8080`, inside the network only.
 
 | Part | Where |
 | --- | --- |
@@ -40,9 +40,9 @@ stopped. After a restart of the `bao` container, OpenBao unseals itself from its
 ## Health and diagnostics
 
 - Readiness (includes the database):
-  `curl --cacert ca.pem https://127.0.0.1:18201/actuator/health/readiness`. The authority's
-  certificate is the Keychain item `kbi-local/LOCAL_CA_CERT`, Base64-encoded:
-  `security find-generic-password -a "$USER" -s kbi-local/LOCAL_CA_CERT -w | base64 -d > ca.pem`.
+  `python3 scripts/service-request.py audit /actuator/health/readiness`. No port is published
+  (PRD-004 AC-003); the script asks from a container of the network `services` and checks the
+  certificate.
 - Logs: `docker logs kbi-local-audit-1`, one ECS JSON object per line.
 - Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/audit`
   ([slo.yaml](slo.yaml)). Traces: Jaeger on `http://127.0.0.1:16686`.
@@ -59,7 +59,7 @@ stopped. After a restart of the `bao` container, OpenBao unseals itself from its
 | `no audit checkpoint from X for 5 minutes` | The source or its relay is stopped | Expected for a service that is not delivered; otherwise check that service and its connector |
 | `erasure of application ... is overdue` | A service did not confirm an erasure in time | Check the named services |
 | `UNKNOWN_TOPIC_OR_PARTITION` warnings | A source service is not delivered, so its topic does not exist | None; the consumer finds the topic within 5 minutes of its creation |
-| Events on a dead-letter topic | An event was invalid or could not be processed | Fix the cause, then `POST /v1/dead-letter-replays` as an operator. Dead letters stay 7 days; those of `*.audit-checkpointed.v1` are not replayed, the next checkpoint replaces them |
+| Events on a dead-letter topic | An event was invalid or could not be processed | Fix the cause, then replay them as an operator: `KBI_TOKEN=<token> python3 scripts/service-request.py audit /v1/dead-letter-replays --method POST`. Dead letters stay 7 days; those of `*.audit-checkpointed.v1` are not replayed, the next checkpoint replaces them |
 | The restore drill reports `the restored log failed its check` | The backup holds a changed or missing entry, or a signature differs from it | Treat it as a security incident, as for a failed verification; keep the backup volume |
 | Staff API answers 503 | The database is unavailable, locked or out of connections | Check `kbi-local-audit-db-1`; recording resumes from Kafka by itself |
 | A confirmed hold is not published | The connector is stopped | `docker logs kbi-local-connect-1`; deliver again to register the connector. PostgreSQL keeps at most 2 GB of change log for it; beyond that the slot is lost and the connector has to be recreated |

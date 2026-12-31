@@ -5,7 +5,7 @@
 `onboarding` keeps the workflow of each account-opening application
 ([SAD-001](../../docs/architecture/SAD-001-onboarding-core.md)): its status, timers and commands, in
 its own PostgreSQL database. It serves the BFF, the customer and operators on
-`https://127.0.0.1:18204`, sends commands to the services that carry each step and reads their results.
+`https://onboarding:8080`, inside the network only, sends commands to the services that carry each step and reads their results.
 
 | Part | Where |
 | --- | --- |
@@ -38,9 +38,9 @@ after the start.
 ## Health and diagnostics
 
 - Readiness (includes the database):
-  `curl --cacert ca.pem https://127.0.0.1:18204/actuator/health/readiness`. The authority's
-  certificate is the Keychain item `kbi-local/LOCAL_CA_CERT`, Base64-encoded:
-  `security find-generic-password -a "$USER" -s kbi-local/LOCAL_CA_CERT -w | base64 -d > ca.pem`.
+  `python3 scripts/service-request.py onboarding /actuator/health/readiness`. No port is published
+  (PRD-004 AC-003); the script asks from a container of the network `services` and checks the
+  certificate.
 - Logs: `docker logs kbi-local-onboarding-1`, one ECS JSON object per line. No line holds a phone
   number or customer data.
 - Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/onboarding`
@@ -56,9 +56,9 @@ after the start.
 | Requests answer 503 with reason `UNAVAILABLE` | `identity`, `application` or the token endpoint did not answer, or its circuit breaker is open | Check that service; the breaker tries again after 10 seconds. The caller repeats with the same `Idempotency-Key` |
 | Requests answer 503 without a reason | The database is unavailable, locked or out of connections | Check `kbi-local-onboarding-db-1` |
 | Applications stay in a `_PENDING` status | No result arrives | Check the service of the step. The command is sent again up to hourly; after 24 hours the application returns to `DRAFT` |
-| `recovery.waiting` above zero | Account creation failed 5 times or timed out | As an operator, `POST /v1/applications/{applicationId}/retries` or `/abandonments` |
+| `recovery.waiting` above zero | Account creation failed 5 times or timed out | An operator retries or abandons it on the Applications page of the [console](../console/README.md) |
 | `compensation.stuck` above zero | A compensation command got no answer for an hour | Check `identity`, `provisioning` or `document`; the command is sent again by itself |
-| Events on a dead-letter topic `onboarding.*.dlt` | An event was invalid or could not be processed | Fix the cause, then `POST /v1/dead-letter-replays` as an operator. Dead letters stay 7 days |
+| Events on a dead-letter topic `onboarding.*.dlt` | An event was invalid or could not be processed | Fix the cause, then replay them as an operator: `KBI_TOKEN=<token> python3 scripts/service-request.py onboarding /v1/dead-letter-replays --method POST`. Dead letters stay 7 days |
 | The connector is stopped | No command and no audit event is published | `docker logs kbi-local-connect-1`; deliver again to register the connector. PostgreSQL keeps at most 2 GB of change log for it |
 
 ## Backup and restore

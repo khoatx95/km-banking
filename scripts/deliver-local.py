@@ -82,8 +82,9 @@ SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 #   "socket":   the service mounts the engine's socket: delivery passes DOCKER_SOCKET_GID, its group;
 #   "sbom":     the SBOM's path in the image, for example "/app/META-INF/sbom/application.cdx.json";
 #   "health" and "smoke": URLs that must answer 200 after the deployment; a "smoke" entry may be
-#               {"url", "status"} to expect another status, and a service whose health port is not
-#               published has no "health": `compose --wait` waits for its health check;
+#               {"url", "status"} to expect another status. Only gateway publishes a port in the local
+#               stack (PRD-004 AC-003), so it alone has a "smoke" entry: of every other service,
+#               `compose --wait` reads the result of its own health check (SAD-004);
 #   "database": "container", "name", "owner", "ownerSecret", "runtime", "runtimeSecret" (owner for
 #               Flyway, data-only runtime role for the service, DEC-013 K26 Q1), "backups" (the volume,
 #               DEC-013 K26 Q2) and "network" (the internal network that only the service and its
@@ -209,8 +210,6 @@ SERVICES = {
         "test": {
             "port": "28301",
             "scheme": "https",
-            # The local stack publishes no port of it; its throwaway test stack does, so that the
-            # suites reach it (SAD-004 Ports of the core services).
             "publish": True,
             # No owner of a step runs in its test stack, so a relayed step answers 503, which the
             # fuzzer would report.
@@ -241,7 +240,6 @@ SERVICES = {
         "test": {
             "port": "28302",
             "scheme": "https",
-            # The local stack publishes no port of it: the gateway does.
             "publish": True,
             # The pages call these with a token that Keycloak exchanged for the person.
             "dependencies": ["review", "audit", "screening"],
@@ -261,8 +259,7 @@ SERVICES = {
             "AUDIT_DB_RELAY_PASSWORD", "AUDIT_KAFKA_PASSWORD", "AUDIT_KEY_SERVICE_SECRET_ID")},
         "settings": {"AUDIT_FEATURES_SEARCH_ENABLED": "true"},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
-        "health": "https://127.0.0.1:18201/actuator/health/readiness",
-        "smoke": ["https://127.0.0.1:18201/actuator/health/liveness"],
+        "smoke": [],
         "database": {"container": "audit-db", "name": "audit", "owner": "audit", "ownerSecret": "AUDIT_DB_PASSWORD",
                      "runtime": "audit_app", "runtimeSecret": "AUDIT_DB_RUNTIME_PASSWORD", "relay": "audit_relay",
                      "roles": {"audit_retention": {"secret": "AUDIT_DB_RETENTION_PASSWORD"},
@@ -289,6 +286,7 @@ SERVICES = {
         "test": {
             "port": "28201",
             "scheme": "https",
+            "publish": True,
             "identity": {"container": "keycloak", "realm": "kbi", "audience": "audit",
                          "clients": {"e2e-auditor": ["auditor"], "e2e-compliance": ["compliance"],
                                      "e2e-compliance-two": ["compliance"], "e2e-operator": ["operator"]},
@@ -316,8 +314,7 @@ SERVICES = {
         "public": {"IDENTITY_STEP_PUBLIC_KEY": "IDENTITY_STEP_PRIVATE_KEY"},
         "settings": {},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
-        "health": "https://127.0.0.1:18205/actuator/health/readiness",
-        "smoke": ["https://127.0.0.1:18205/actuator/health/liveness"],
+        "smoke": [],
         "database": {"container": "identity-db", "name": "identity", "owner": "identity",
                      "ownerSecret": "IDENTITY_DB_PASSWORD", "runtime": "identity_app",
                      "runtimeSecret": "IDENTITY_DB_RUNTIME_PASSWORD", "relay": "identity_relay",
@@ -341,6 +338,7 @@ SERVICES = {
         "test": {
             "port": "28205",
             "scheme": "https",
+            "publish": True,
             # The callers carry the client names that the operations allow.
             "identity": {"container": "keycloak", "realm": "kbi", "audience": "identity",
                          "clients": {"onboarding": [], "bff": [], "e2e-operator": ["operator"]},
@@ -360,8 +358,7 @@ SERVICES = {
             "SCREENING_HASH_KEY": "aes256"},
         "settings": {},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
-        "health": "https://127.0.0.1:18206/actuator/health/readiness",
-        "smoke": ["https://127.0.0.1:18206/actuator/health/liveness"],
+        "smoke": [],
         "database": {"container": "screening-db", "name": "screening", "owner": "screening",
                      "ownerSecret": "SCREENING_DB_PASSWORD", "runtime": "screening_app",
                      "runtimeSecret": "SCREENING_DB_RUNTIME_PASSWORD", "relay": "screening_relay",
@@ -385,6 +382,7 @@ SERVICES = {
         "test": {
             "port": "28206",
             "scheme": "https",
+            "publish": True,
             # The callers carry the client names that the operations allow.
             "identity": {"container": "keycloak", "realm": "kbi", "audience": "screening",
                          "clients": {"risk": [], "e2e-compliance": ["compliance"],
@@ -404,8 +402,7 @@ SERVICES = {
             "EKYC_KAFKA_PASSWORD", "EKYC_CLIENT_SECRET")},
         "settings": {},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
-        "health": "https://127.0.0.1:18208/actuator/health/readiness",
-        "smoke": ["https://127.0.0.1:18208/actuator/health/liveness"],
+        "smoke": [],
         "database": {"container": "ekyc-db", "name": "ekyc", "owner": "ekyc",
                      "ownerSecret": "EKYC_DB_PASSWORD", "runtime": "ekyc_app",
                      "runtimeSecret": "EKYC_DB_RUNTIME_PASSWORD", "relay": "ekyc_relay",
@@ -429,6 +426,7 @@ SERVICES = {
         "test": {
             "port": "28208",
             "scheme": "https",
+            "publish": True,
             # The callers carry the client names that the operations allow.
             "identity": {"container": "keycloak", "realm": "kbi", "audience": "ekyc",
                          "clients": {"risk": [], "review": [], "e2e-operator": ["operator"]},
@@ -447,8 +445,7 @@ SERVICES = {
             "RISK_KAFKA_PASSWORD", "RISK_CLIENT_SECRET")},
         "settings": {},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
-        "health": "https://127.0.0.1:18209/actuator/health/readiness",
-        "smoke": ["https://127.0.0.1:18209/actuator/health/liveness"],
+        "smoke": [],
         "database": {"container": "risk-db", "name": "risk", "owner": "risk",
                      "ownerSecret": "RISK_DB_PASSWORD", "runtime": "risk_app",
                      "runtimeSecret": "RISK_DB_RUNTIME_PASSWORD", "relay": "risk_relay",
@@ -472,6 +469,7 @@ SERVICES = {
         "test": {
             "port": "28209",
             "scheme": "https",
+            "publish": True,
             # The callers carry the client names that the operations allow.
             "identity": {"container": "keycloak", "realm": "kbi", "audience": "risk",
                          "clients": {"review": [], "e2e-operator": ["operator"]},
@@ -490,8 +488,7 @@ SERVICES = {
             "REVIEW_KAFKA_PASSWORD", "REVIEW_CLIENT_SECRET")},
         "settings": {},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
-        "health": "https://127.0.0.1:18210/actuator/health/readiness",
-        "smoke": ["https://127.0.0.1:18210/actuator/health/liveness"],
+        "smoke": [],
         "database": {"container": "review-db", "name": "review", "owner": "review",
                      "ownerSecret": "REVIEW_DB_PASSWORD", "runtime": "review_app",
                      "runtimeSecret": "REVIEW_DB_RUNTIME_PASSWORD", "relay": "review_relay",
@@ -515,6 +512,7 @@ SERVICES = {
         "test": {
             "port": "28210",
             "scheme": "https",
+            "publish": True,
             # The callers carry the roles that the operations allow.
             "identity": {"container": "keycloak", "realm": "kbi", "audience": "review",
                          "clients": {"e2e-reviewer": ["reviewer"], "e2e-operator": ["operator"]},
@@ -533,8 +531,7 @@ SERVICES = {
             "PROVISIONING_KAFKA_PASSWORD", "PROVISIONING_CLIENT_SECRET")},
         "settings": {},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
-        "health": "https://127.0.0.1:18211/actuator/health/readiness",
-        "smoke": ["https://127.0.0.1:18211/actuator/health/liveness"],
+        "smoke": [],
         "database": {"container": "provisioning-db", "name": "provisioning", "owner": "provisioning",
                      "ownerSecret": "PROVISIONING_DB_PASSWORD", "runtime": "provisioning_app",
                      "runtimeSecret": "PROVISIONING_DB_RUNTIME_PASSWORD", "relay": "provisioning_relay",
@@ -559,6 +556,7 @@ SERVICES = {
         "test": {
             "port": "28211",
             "scheme": "https",
+            "publish": True,
             # The callers carry the roles that the operations allow.
             "identity": {"container": "keycloak", "realm": "kbi", "audience": "provisioning",
                          "clients": {"e2e-compliance": ["compliance"], "e2e-operator": ["operator"]},
@@ -577,8 +575,7 @@ SERVICES = {
             "NOTIFICATION_KAFKA_PASSWORD", "NOTIFICATION_CLIENT_SECRET")},
         "settings": {},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
-        "health": "https://127.0.0.1:18212/actuator/health/readiness",
-        "smoke": ["https://127.0.0.1:18212/actuator/health/liveness"],
+        "smoke": [],
         "database": {"container": "notification-db", "name": "notification", "owner": "notification",
                      "ownerSecret": "NOTIFICATION_DB_PASSWORD", "runtime": "notification_app",
                      "runtimeSecret": "NOTIFICATION_DB_RUNTIME_PASSWORD", "relay": "notification_relay",
@@ -602,6 +599,7 @@ SERVICES = {
         "test": {
             "port": "28212",
             "scheme": "https",
+            "publish": True,
             # The callers carry the roles that the operations allow.
             "identity": {"container": "keycloak", "realm": "kbi", "audience": "notification",
                          "clients": {"e2e-compliance": ["compliance"], "e2e-operator": ["operator"]},
@@ -621,8 +619,7 @@ SERVICES = {
             "DOCUMENT_STORE_ACCESS_KEY", "DOCUMENT_STORE_SECRET_KEY")},
         "settings": {},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
-        "health": "https://127.0.0.1:18207/actuator/health/readiness",
-        "smoke": ["https://127.0.0.1:18207/actuator/health/liveness"],
+        "smoke": [],
         "database": {"container": "document-db", "name": "document", "owner": "document",
                      "ownerSecret": "DOCUMENT_DB_PASSWORD", "runtime": "document_app",
                      "runtimeSecret": "DOCUMENT_DB_RUNTIME_PASSWORD", "relay": "document_relay",
@@ -657,6 +654,7 @@ SERVICES = {
         "test": {
             "port": "28207",
             "scheme": "https",
+            "publish": True,
             # The callers carry the client names that the operations allow. An upload needs a step
             # token of identity, so the deployed tests do not upload.
             "identity": {"container": "keycloak", "realm": "kbi", "audience": "document",
@@ -677,8 +675,7 @@ SERVICES = {
             "APPLICATION_DATA_KEY": "aes256", "APPLICATION_FINGERPRINT_KEY": "aes256"},
         "settings": {},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
-        "health": "https://127.0.0.1:18202/actuator/health/readiness",
-        "smoke": ["https://127.0.0.1:18202/actuator/health/liveness"],
+        "smoke": [],
         "database": {"container": "application-db", "name": "application", "owner": "application",
                      "ownerSecret": "APPLICATION_DB_PASSWORD", "runtime": "application_app",
                      "runtimeSecret": "APPLICATION_DB_RUNTIME_PASSWORD", "relay": "application_relay",
@@ -699,6 +696,7 @@ SERVICES = {
         "test": {
             "port": "28202",
             "scheme": "https",
+            "publish": True,
             # The callers carry the client names that the service's allow-lists name.
             "identity": {"container": "keycloak", "realm": "kbi", "audience": "application",
                          "clients": {"onboarding": [], "ekyc": [], "e2e-operator": ["operator"]},
@@ -719,8 +717,7 @@ SERVICES = {
             "ONBOARDING_KAFKA_PASSWORD", "ONBOARDING_CLIENT_SECRET")},
         "settings": {},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
-        "health": "https://127.0.0.1:18204/actuator/health/readiness",
-        "smoke": ["https://127.0.0.1:18204/actuator/health/liveness"],
+        "smoke": [],
         "database": {"container": "onboarding-db", "name": "onboarding", "owner": "onboarding",
                      "ownerSecret": "ONBOARDING_DB_PASSWORD", "runtime": "onboarding_app",
                      "runtimeSecret": "ONBOARDING_DB_RUNTIME_PASSWORD", "relay": "onboarding_relay",
@@ -745,6 +742,7 @@ SERVICES = {
         "test": {
             "port": "28204",
             "scheme": "https",
+            "publish": True,
             "identity": {"container": "keycloak", "realm": "kbi", "audience": "onboarding",
                          "clients": {"bff": [], "e2e-operator": ["operator"]},
                          "fuzzers": ["bff", "e2e-operator"]},
@@ -767,8 +765,7 @@ SERVICES = {
             "INTEGRATION_KAFKA_PASSWORD", "INTEGRATION_CLIENT_SECRET")},
         "settings": {},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
-        "health": "https://127.0.0.1:18203/actuator/health/readiness",
-        "smoke": ["https://127.0.0.1:18203/actuator/health/liveness"],
+        "smoke": [],
         "database": {"container": "integration-db", "name": "integration", "owner": "integration",
                      "ownerSecret": "INTEGRATION_DB_PASSWORD", "runtime": "integration_app",
                      "runtimeSecret": "INTEGRATION_DB_RUNTIME_PASSWORD", "relay": "integration_relay",
@@ -793,6 +790,7 @@ SERVICES = {
         "test": {
             "port": "28203",
             "scheme": "https",
+            "publish": True,
             # The callers carry the client names that the operations allow.
             "identity": {"container": "keycloak", "realm": "kbi", "audience": "integration",
                          "clients": {**{caller: [] for caller in INTEGRATION_CALLERS}, "e2e-operator": ["operator"]},
