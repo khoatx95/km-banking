@@ -44,6 +44,9 @@ services:
       - --set=receivers.otlp.protocols.http.tls.key_file=/certs/tls.key
       - --set=receivers.otlp.protocols.grpc.tls.cert_file=/certs/tls.crt
       - --set=receivers.otlp.protocols.grpc.tls.key_file=/certs/tls.key
+      # The newest traces only: with 10,000 traces of these services, let alone the default of
+      # 100,000, Jaeger passes its memory limit and is restarted, which loses every trace.
+      - --set=extensions.jaeger_storage.backends.some_storage.memory.max_traces=5000
     volumes:
       - jaeger-certs:/certs:ro
     ports:
@@ -554,10 +557,12 @@ services:
       timeout: 10s
       retries: 10
       start_period: 90s
+    # More than a core service: the image lets the heap take 70% of the limit, and with 512 MB the
+    # load test's burst passed the limit, so the kernel killed the gateway (PRD-004 AC-016).
     deploy:
       resources:
         limits:
-          memory: 512m
+          memory: 768m
           cpus: "1"
     stop_grace_period: 30s
     restart: unless-stopped

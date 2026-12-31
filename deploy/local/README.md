@@ -88,7 +88,7 @@ written to a file or put on a command line.
 | Keycloak | `https://localhost:18443` | Issues staff and service tokens, realm `kbi`, TLS only, database `keycloak-db` (DEC-019 Q2); the throwaway test stack publishes it on `28180` |
 | OpenBao | none | Software key service, Transit engine; keys never leave it ([DEC-020](../../knowledge/decisions/DEC-020-onboarding-key-service.md)) |
 | Registry | `http://localhost:5005` | Volume `kbi-local_registry-data`; port 5000 is taken by macOS AirPlay |
-| Jaeger | `http://127.0.0.1:16686` | Traces of every request, kept in memory until Jaeger restarts; the services send them over TLS |
+| Jaeger | `http://127.0.0.1:16686` | The newest 5,000 traces, kept in memory until Jaeger restarts; the services send them over TLS |
 | Prometheus | `https://127.0.0.1:19090` | The services' metrics over OTLP, kept 30 days in `kbi-local_prometheus-data`; SLIs, error budgets and SLO alerts ([DEC-013](../../knowledge/decisions/DEC-013-factory-rules.md#rules) K38) |
 
 Of the services only `gateway` publishes a port; the policy lets the other publishers be the tools
