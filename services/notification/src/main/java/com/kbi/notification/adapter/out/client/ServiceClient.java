@@ -11,13 +11,17 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Calls one other service: a token, a time limit and a circuit breaker (DEC-013 K7). Nothing is
- * retried here; the customer's app repeats a step with its key.
+ * Calls one other service: a token, a time limit and a circuit breaker (DEC-013 K7). Nothing that
+ * may have taken effect is retried here; the customer's app repeats a step with its key.
  */
 public class ServiceClient {
+  /** More attempts than the most patient caller makes in the seven days it may take to sign. */
+  private static final int MOST_ATTEMPTS = 250;
+
   private final HttpClient client;
   private final URI base;
   private final ServiceTokens tokens;
@@ -67,6 +71,32 @@ public class ServiceClient {
     throw new RefusedException(refusals.getOrDefault(status, Refusal.UNAVAILABLE));
   }
 
+  /**
+   * Posts an operation that integration performs once for each reference, and returns the body of a
+   * success. The number of the attempt goes up only when integration answers from its record that
+   * the provider did not get the earlier one; after an unknown outcome the reference stays, so that
+   * nothing is done twice.
+   *
+   * @param path the operation
+   * @param reference the reference of the first attempt
+   * @param body makes the body for the reference of an attempt
+   * @param refusals the refusal for a status
+   */
+  String callOnce(
+      String path, String reference, UnaryOperator<String> body, Map<Integer, Refusal> refusals) {
+    for (int attempt = 1; attempt <= MOST_ATTEMPTS; attempt++) {
+      String numbered = attempt == 1 ? reference : reference + "." + attempt;
+      HttpResponse<String> response =
+          guarded(
+              request("POST", path, body.apply(numbered), Map.of()),
+              HttpResponse.BodyHandlers.ofString());
+      if (!Repeated.unavailable(response.statusCode(), response.body())) {
+        return success(response, refusals).body();
+      }
+    }
+    throw new RefusedException(Refusal.UNAVAILABLE);
+  }
+
   private HttpRequest request(
       String method, String path, @Nullable String body, Map<String, String> headers) {
     var request =
@@ -83,7 +113,10 @@ public class ServiceClient {
     return request.build();
   }
 
-  /** Sends through the breaker: an error of the server or of the line counts against it. */
+  /**
+   * Sends through the breaker: an error of the server or of the line counts against it. An outcome
+   * that integration repeats from its record is not one.
+   */
   private <T> HttpResponse<T> guarded(HttpRequest request, HttpResponse.BodyHandler<T> handler) {
     if (!breaker.tryAcquirePermission()) {
       throw new RefusedException(Refusal.UNAVAILABLE);
@@ -91,7 +124,8 @@ public class ServiceClient {
     long started = System.nanoTime();
     try {
       HttpResponse<T> response = client.send(request, handler);
-      if (response.statusCode() >= 500) {
+      boolean fromRecord = Repeated.unavailable(response.statusCode(), response.body());
+      if (response.statusCode() >= 500 && !fromRecord) {
         failed(started, new IOException("status " + response.statusCode()));
       } else {
         breaker.onSuccess(System.nanoTime() - started, TimeUnit.NANOSECONDS);

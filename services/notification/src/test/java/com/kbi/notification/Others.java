@@ -32,6 +32,8 @@ final class Others {
   /** Path fragments that are answered with a status instead. */
   final Map<String, Integer> failing = new ConcurrentHashMap<>();
 
+  private final Once once = new Once();
+
   /** Path fragments whose answer is late by so many milliseconds. */
   final Map<String, Long> delayed = new ConcurrentHashMap<>();
 
@@ -94,7 +96,9 @@ final class Others {
             .map(entry -> new Reply(entry.getValue(), ""))
             .findFirst()
             .orElseGet(() -> route(path));
-    answer(exchange, reply);
+    var stored = once.earlier(path, body, reply.status());
+    answer(
+        exchange, stored.map(earlier -> new Reply(earlier.status(), earlier.body())).orElse(reply));
   }
 
   private Reply route(String path) {

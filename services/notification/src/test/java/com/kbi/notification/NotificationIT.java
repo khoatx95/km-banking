@@ -170,6 +170,23 @@ class NotificationIT extends Stack {
         .contains("cancelled");
   }
 
+  // PRD-001 AC-023
+  @Test
+  void smsAndEmailLeaveAfterTheProviderCameBack() {
+    Applicant applicant = applicant();
+    others().failing.put("/v1/telco/", 503);
+    others().failing.put("/v1/email/", 503);
+    changes(applicant.application(), "REJECTED");
+    letDue(applicant.application());
+    dispatch();
+    others().reset();
+
+    dispatchToTheEnd(applicant.application());
+
+    assertThat(tries(applicant.application(), "SMS")).containsExactly("UNAVAILABLE", "SENT");
+    assertThat(tries(applicant.application(), "EMAIL")).containsExactly("UNAVAILABLE", "SENT");
+  }
+
   @Test
   @Tag("RES-005")
   void oneFailingChannelDoesNotStopTheOthers() {
