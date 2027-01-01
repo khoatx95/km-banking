@@ -83,7 +83,8 @@ code in this repository, including tests, scripts, and build configuration.
    `python3 scripts/follow-ups.py`; CI fails when the record is out of date.
    Fix introduced violations; report unavailable or failing checks accurately.
    Do not run the pre-commit verification locally (`scripts/verify-local.py pre-commit`): no
-   pre-commit hook exists, and GitHub Actions runs every check on each pushed branch
+   pre-commit hook exists, and GitHub Actions runs every check on each pushed branch, except that a
+   push to `dev` skips the long jobs
    ([DEC-009](knowledge/decisions/DEC-009-local-verification-hooks.md)). The targeted checks this
    step names still apply. Install the `commit-msg` hook once per clone with
    `./scripts/install-hooks.sh`. After a push, read the workflow results, warnings included.

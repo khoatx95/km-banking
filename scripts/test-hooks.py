@@ -2,7 +2,7 @@
 """Verify the commit-msg hook and the check runner (scripts/verify-local.py, scripts/hooks, DEC-009).
 
 - Parity: CI and the runner run the same checks and self-tests, and every workflow runs on every
-  pushed branch, because no pre-commit hook exists.
+  pushed branch, because no pre-commit hook exists. A push to dev skips the long jobs, and only those.
 - References: every script a hook check runs or names as a trigger exists.
 - Selection: staged paths select the expected fast and slow checks.
 - Running: a failing check fails the run and shows its output; a failing fast check skips the
@@ -15,7 +15,7 @@
 - The installer sets core.hooksPath.
 - Warning mode (DEC-012): with "warn", failed checks are reported as warnings, the slow tier still
   runs and the run passes; no history of results is written.
-- The SonarQube publishing job runs on every pushed branch unless SONAR_BRANCH names one; the
+- The SonarQube publishing job runs on every pushed branch but dev unless SONAR_BRANCH names one; the
   runner runs the full SonarQube check only with a complete connection (an organization for SonarQube Cloud) and a
   checked-out branch, under whose name the analysis is published (DEC-013 K18 Q2).
 """
@@ -67,9 +67,21 @@ expect("scripts/test-hooks.py" in workflows, "CI must run this self-test")
 for workflow in (REPO / ".github/workflows").glob("*.yml"):
     expect("  push:\n    branches: ['**']\n" in workflow.read_text(encoding="utf-8"),
            f"{workflow.name} must run on every pushed branch")
+# DEC-009, amendment 2027-01-01: a push to dev skips the long jobs, and no other job.
+SKIPS_DEV = "(github.event_name != 'push' || github.ref_name != 'dev')"
+LONG_JOBS = {"centralized-quality.yml": {"analysis-build", "sonarqube"},
+             "delivery-verification.yml": {"platform", "image"},
+             "integration-verification.yml": {"evidence"},
+             "principle-verification.yml": {"test-quality"}}
+for workflow in (REPO / ".github/workflows").glob("*.yml"):
+    jobs = re.split(r"(?m)^  (?=[\w-]+:$)", workflow.read_text(encoding="utf-8").split("\njobs:\n", 1)[1])
+    skipping = {job.split(":", 1)[0] for job in jobs
+                if re.search(r"(?m)^    if: .*" + re.escape(SKIPS_DEV), job)}
+    expect(skipping == LONG_JOBS.get(workflow.name, set()),
+           f"{workflow.name}: a push to dev must skip {LONG_JOBS.get(workflow.name, set())}, not {skipping}")
 quality = (REPO / ".github/workflows/centralized-quality.yml").read_text(encoding="utf-8")
 expect("(!vars.SONAR_BRANCH || github.ref_name == vars.SONAR_BRANCH)" in quality,
-       "The SonarQube job must run on every pushed branch unless SONAR_BRANCH names one")
+       "The SonarQube job must run on every pushed branch but dev unless SONAR_BRANCH names one")
 for check in all_checks:
     for part in [p for p in check.command if p.startswith("scripts/")] + \
             [t for t in check.triggers if "*" not in t and "?" not in t]:
@@ -376,6 +388,6 @@ with tempfile.TemporaryDirectory(prefix="kbi hooks ") as temporary:
     subprocess.run([str(clone / "scripts/install-hooks.sh"), "--uninstall"], check=True, capture_output=True)
     expect(subprocess.run(["git", "-C", str(clone), "config", "core.hooksPath"]).returncode == 1, "uninstall")
 
-print("Hook checks passed: warning mode without a history (DEC-012), CI parity on every branch, references, path selection, failure reporting, fast and slow tiers, "
+print("Hook checks passed: warning mode without a history (DEC-012), CI parity on every branch, long jobs skipped on dev, references, path selection, failure reporting, fast and slow tiers, "
       "the shared service build, recorded PMD and ArchUnit results, reuse of a clean run only for the same content, hook environment removal, commit-msg, no pre-commit or push hook, the installer, and the "
       "SonarQube publishing branches.")

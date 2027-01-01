@@ -22,6 +22,8 @@ jobs:
   # The services are split into groups that run in parallel (scripts/service_groups.py); the
   # self-tests run in the first group only.
   evidence:
+    # A long job: a push to dev skips it (DEC-009, amendment 2027-01-01).
+    if: (github.event_name != 'push' || github.ref_name != 'dev')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false  # one group's failure must not cancel the checks of the others

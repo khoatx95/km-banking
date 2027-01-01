@@ -19,7 +19,8 @@ GitHub Actions stays as a backstop.
   `"warn"`; narrows the CI trigger of [DEC-007](DEC-007-integration-tests.md)
   Q4 and [DEC-004](DEC-004-standards-enforcement.md) to `main`. Amended 2026-12-24: the
   pre-commit hook is removed and CI runs on every pushed branch (see
-  [the amendment](#amendment-2026-12-24-no-pre-commit-hook))
+  [the amendment](#amendment-2026-12-24-no-pre-commit-hook)). Amended 2027-01-01: a push to `dev`
+  skips the long jobs (see [the second amendment](#amendment-2027-01-01-no-long-jobs-on-dev))
 
 ## Why
 
@@ -215,6 +216,33 @@ Consequences:
 - A check needs its secrets on GitHub: SonarQube needs `SONAR_HOST_URL` and `SONAR_TOKEN`; a
   local Keychain token is not used there.
 
+### Amendment (2027-01-01): no long jobs on dev
+
+On 2027-01-01 the user first said "Keep long ci checks only on dev and main", then interrupted and
+said "Keep long ci checks on branches excluding dev". Asked which of the two applies, the user
+answered "All except dev". A push to `dev` runs only the short jobs; a push to any other branch
+runs every job.
+
+| Workflow | Long jobs, skipped by a push to `dev` |
+|---|---|
+| Delivery verification | `image`, `platform` |
+| Integration verification | `evidence` |
+| Principle verification | `test-quality` |
+| Centralized quality | `analysis-build`, `sonarqube` (which needs it) |
+
+Chosen with this change, not the user's words: "long" means the jobs above. On commit `b7ed692`
+their slowest group took 9 to 20 minutes (`sonarqube` itself 2, after `analysis-build`), and every
+other job at most 5. Pull requests to `main`, one from `dev` included, and a manual run
+(`workflow_dispatch`), one on `dev` included, are not a push and keep the long jobs, except that
+SonarQube still leaves out pull requests.
+
+Consequences:
+
+- A push to `dev` is not checked by integration tests, image and deployed-service tests, the
+  platform test, test quality or SonarQube, although its workflows pass. A merge into `dev` gets
+  those checks only with a pull request to `main`, a push to `main` or a manual run.
+- `SONAR_BRANCH` set to `dev` publishes only from a manual run.
+
 ## Trade-offs
 
 Running the checks on GitHub keeps commits fast and applies to every clone, but a finding is reported
@@ -229,5 +257,6 @@ only after the push and each push uses runner minutes.
 ## Verification
 
 `scripts/test-hooks.py` checks that only the `commit-msg` hook exists, that every workflow runs on
-every pushed branch, and that CI and the runner run the same checks. `python3 scripts/test-commits.py`
+every pushed branch, that a push to `dev` skips the long jobs and no other, and that CI and the
+runner run the same checks. `python3 scripts/test-commits.py`
 covers the `--message` mode, and `scripts/check-docs.py` passes.
