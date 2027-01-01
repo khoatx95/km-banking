@@ -81,14 +81,17 @@ final class Issuer {
   }
 
   String step(UUID application, String audience, long seconds) {
+    // One reading of the clock: times are sent in whole seconds, so a second that starts between
+    // two readings would make the token live a second longer than asked, past the allowed limit.
+    Instant now = Instant.now();
     var claims =
         new JWTClaimsSet.Builder()
             .issuer(STEP_NAME)
             .subject("subject")
             .audience(audience)
             .claim("app", application.toString())
-            .issueTime(Date.from(Instant.now()))
-            .expirationTime(Date.from(Instant.now().plusSeconds(seconds)))
+            .issueTime(Date.from(now))
+            .expirationTime(Date.from(now.plusSeconds(seconds)))
             .build();
     try {
       SignedJWT token =
