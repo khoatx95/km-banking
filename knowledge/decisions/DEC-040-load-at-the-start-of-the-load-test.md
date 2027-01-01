@@ -88,3 +88,18 @@ the error target.
 
 After the choice: a full run of `scripts/test-load.py` that ends with every target met. For B, also a
 run that starts the full load at once.
+
+Result, 2027-01-01, on one machine with 4 CPUs and 16 GB: a full run with option A ended normally and
+met every target.
+
+| What | Measured | Target |
+|---|---|---|
+| Status requests a second | 50.0 | 50 |
+| Step request p95 at that rate | 71 ms | 500 ms |
+| Added by `gateway` and `bff`, p95 (18,449 traces) | 29 ms | 50 ms |
+| Server errors | 0 of 57,987 requests | 0.5% |
+| Accounts opened | 1,000 | 1,000 |
+| Containers restarted | 0 | 0 |
+| Console pages p95: case queue, audit search, legal holds, blocklist imports | 134, 145, 114, 237 ms | 2,000 ms |
+
+It is one run. It shows that the targets can be met, not how often they are.
