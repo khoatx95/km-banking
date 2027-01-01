@@ -8,7 +8,7 @@ name: Standards verification
 on:
   # GitHub verifies every pushed branch; no pre-commit hook runs locally (DEC-009). '**' leaves out tags.
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   push:
     branches: ['**']
   workflow_dispatch:
@@ -127,3 +127,17 @@ jobs:
           java-version: '21'
       - name: Verify the Error Prone and NullAway build configuration
         run: python3 scripts/verification_mode.py run --name "Verify the Error Prone and NullAway build configuration" -- python3 scripts/test-null-safety.py
+
+  # The status check the branch ruleset requires (config/github/README.md, DEC-009): it passes only
+  # when every job above passed. A push run has another name, so it never satisfies a pull request.
+  gate:
+    name: ${{ github.event_name == 'pull_request' && 'merge gate' || 'push result' }} (standards-verification)
+    needs: [registry, sql, docs, commits, null-safety]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job of this workflow to pass
+        if: >-
+          contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') ||
+          (github.event_name == 'pull_request' && contains(needs.*.result, 'skipped'))
+        run: exit 1

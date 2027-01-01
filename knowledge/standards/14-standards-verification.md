@@ -100,15 +100,17 @@ problem-details responses are correct at run time.
 
 ### CI and the local hook
 
-The workflows run on pull requests to `main`, on every pushed branch, and by hand; the long
-jobs run only for `dev` and `main`, where a pull request counts as its source branch. No
+The workflows run on pull requests to `dev` and `main`, on every pushed branch, and by hand; the
+long jobs run only on those pull requests (SonarQube again after the merge). The
+[branch ruleset](../../config/github/README.md) blocks a merge until every check passes. No
 pre-commit hook runs them locally ([DEC-009](../decisions/DEC-009-local-verification-hooks.md));
 `scripts/verify-local.py` runs them by hand, and the `commit-msg` hook checks Conventional
 Commits.
 
 `enforced` keeps meaning "fails CI". Hook verifiers (`git-hooks`) never gate.
 `scripts/test-hooks.py` fails when CI and the runner do not run the same checks, or when a
-workflow does not run on every pushed branch or the jobs limited to `dev` and `main` are not exactly the long ones.
+workflow does not run on every pushed branch, the limited jobs are not exactly the long ones, or the
+ruleset does not require every workflow's gate.
 
 ### Coverage
 

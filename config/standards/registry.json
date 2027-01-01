@@ -2329,7 +2329,7 @@
           "check": ".github/workflows/delivery-verification.yml"
         }
       ],
-      "unverified": "Each service's end-to-end tests (classes named *E2E) run against its deployed image: by delivery before it deploys, and by CI for dev and main only (DEC-009, DEC-013 K25). Which workflows are critical is a review question."
+      "unverified": "Each service's end-to-end tests (classes named *E2E) run against its deployed image: by delivery before it deploys, and by CI on pull requests to dev and main (DEC-009, DEC-013 K25). Which workflows are critical is a review question."
     },
     {
       "id": "STD-TEST-05",
@@ -3277,7 +3277,7 @@
           "check": "scripts/verify-local.py"
         }
       ],
-      "manualReview": "Whether these workflows are required status checks for merging; branch protection is a GitHub setting outside the repository files. The workflows run on pull requests to main and on every pushed branch, but the long jobs run only for dev and main; no check runs before a commit, so a finding is seen only after the push (DEC-009)."
+      "manualReview": "Whether config/github/branch-ruleset.json, which requires these checks for merging into dev and main, is imported and active; a ruleset is a GitHub setting outside the repository files. The long jobs run only on pull requests to dev and main; no check runs before a commit, so a finding is seen only after the push (DEC-009)."
     },
     {
       "id": "STD-DEP-09",

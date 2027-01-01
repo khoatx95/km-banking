@@ -84,7 +84,8 @@ code in this repository, including tests, scripts, and build configuration.
    Fix introduced violations; report unavailable or failing checks accurately.
    Do not run the pre-commit verification locally (`scripts/verify-local.py pre-commit`): no
    pre-commit hook exists, and GitHub Actions runs every check on each pushed branch, except that
-   the long jobs run only for `dev` and `main`
+   the long jobs run only on pull requests to `dev` and `main`, which change only through a pull
+   request ([config/github](config/github/README.md))
    ([DEC-009](knowledge/decisions/DEC-009-local-verification-hooks.md)). The targeted checks this
    step names still apply. Install the `commit-msg` hook once per clone with
    `./scripts/install-hooks.sh`. After a push, read the workflow results, warnings included.

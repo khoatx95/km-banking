@@ -1,0 +1,73 @@
+{
+  "name": "dev and main: pull requests with passing checks",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": {
+      "include": [
+        "refs/heads/dev",
+        "refs/heads/main"
+      ],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": false,
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": false
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": false,
+        "required_status_checks": [
+          {
+            "context": "merge gate (architectural-responsibility)",
+            "integration_id": 15368
+          },
+          {
+            "context": "merge gate (centralized-quality)",
+            "integration_id": 15368
+          },
+          {
+            "context": "merge gate (delivery-verification)",
+            "integration_id": 15368
+          },
+          {
+            "context": "merge gate (integration-verification)",
+            "integration_id": 15368
+          },
+          {
+            "context": "merge gate (pattern-verification)",
+            "integration_id": 15368
+          },
+          {
+            "context": "merge gate (principle-verification)",
+            "integration_id": 15368
+          },
+          {
+            "context": "merge gate (standards-verification)",
+            "integration_id": 15368
+          },
+          {
+            "context": "merge gate (structural-responsibility)",
+            "integration_id": 15368
+          }
+        ]
+      }
+    }
+  ]
+}

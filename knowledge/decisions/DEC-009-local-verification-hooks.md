@@ -22,7 +22,10 @@ GitHub Actions stays as a backstop.
   [the amendment](#amendment-2026-12-24-no-pre-commit-hook)). Amended 2027-01-01: the long
   jobs run only for `dev` and `main` (see
   [the third amendment](#second-amendment-2027-01-01-long-jobs-only-on-dev-and-main), which replaces
-  [the second](#amendment-2027-01-01-no-long-jobs-on-dev) of the same day)
+  [the second](#amendment-2027-01-01-no-long-jobs-on-dev) of the same day). Amended again 2027-01-01:
+  the long jobs run for pull requests to `dev` and `main`, and those branches change only through a
+  pull request whose checks pass (see
+  [the latest amendment](#third-amendment-2027-01-01-long-jobs-only-on-pull-requests-merging-only-when-checks-pass))
 
 ## Why
 
@@ -273,6 +276,46 @@ Consequences:
   making it a required status check does not change that.
 - `SONAR_BRANCH` must be `dev` or `main`; with another name nothing is published.
 
+### Third amendment (2027-01-01): long jobs only on pull requests, merging only when checks pass
+
+Later on 2027-01-01 the user said "Only keep long ci checks on mr to dev and main. Forbid merging
+once checks are not done", then "Force Code only go in dev and main via mr". This replaces the event
+table of the second amendment.
+
+SonarQube never ran on a pull request, so that its token was not sent to pull request code. Asked
+how it should work now, the user chose "PR check + publish" over running only after the merge.
+
+| Event | Long jobs that run |
+|---|---|
+| Pull request to `dev` or `main`, from any branch | all |
+| Push to `dev` or `main` (a merge) | `analysis-build` and `sonarqube`, which publish the branch |
+| Any other push, and a manual run (`workflow_dispatch`) | none |
+
+- A repository ruleset ([config/github](../../config/github/README.md)) allows changes to `dev` and
+  `main` only through a pull request, blocks the merge until the checks pass, and forbids force
+  pushes and deletion, for administrators too.
+- Each workflow ends in a `gate` job that needs every other job. The ruleset requires those eight
+  `merge gate (<workflow>)` checks, not the job names, which repeat between workflows and change with
+  the number of service groups. On a push the job has another name, so it cannot satisfy a pull
+  request.
+
+Chosen with this change, not the user's words: no approval is required, because the repository has
+one owner; a branch need not be up to date with its base before the merge; and workflows run on pull
+requests to `dev` as well as `main`.
+
+Consequences:
+
+- The ruleset applies only after an administrator imports it in GitHub. Until then nothing blocks a
+  merge or a direct push.
+- `SONAR_TOKEN` is available to the pull request code of every branch in this repository. GitHub
+  withholds it from forks, so a pull request from a fork cannot pass.
+- A feature branch gets the long checks only once it has a pull request to `dev` or `main`.
+- Integration tests block every pull request to `dev` and `main` again, which restores
+  [DEC-007](DEC-007-integration-tests.md) Q4.
+- SonarQube still needs `SONAR_BRANCH` unset, or `dev` or `main`, to publish after a merge. A
+  Community Build cannot analyze pull requests, so the gate fails there
+  ([DEC-013](DEC-013-factory-rules.md) K18 selects SonarQube Cloud).
+
 ## Trade-offs
 
 Running the checks on GitHub keeps commits fast and applies to every clone, but a finding is reported
@@ -287,6 +330,8 @@ only after the push and each push uses runner minutes.
 ## Verification
 
 `scripts/test-hooks.py` checks that only the `commit-msg` hook exists, that every workflow runs on
-every pushed branch, that the long jobs and no other are limited to `dev` and `main`, and that CI and the
-runner run the same checks. `python3 scripts/test-commits.py`
+every pushed branch and on pull requests to `dev` and `main`, that the long jobs and no other have the
+conditions of the third amendment, that the ruleset file requires exactly the gate job of every
+workflow, and that CI and the runner run the same checks. Whether GitHub enforces the ruleset is
+checked in GitHub: **Settings → Rules → Rulesets**. `python3 scripts/test-commits.py`
 covers the `--message` mode, and `scripts/check-docs.py` passes.
