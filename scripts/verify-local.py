@@ -178,6 +178,8 @@ SLOW = (
     self_test("test-sonarqube.py", "scripts/check-quality.py", "scripts/sonar_reports.py", "config/sonarqube/*",
               "scripts/prebuilt_services.py"),
     self_test("test-performance.py", "scripts/check-performance.sh", "config/k6/*"),
+    self_test("test-service-groups.py", "scripts/service_groups.py", "scripts/analysis_builds.py",
+              "scripts/prebuilt_services.py", ".github/workflows/*"),
 )
 
 

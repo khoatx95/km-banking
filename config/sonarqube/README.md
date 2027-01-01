@@ -221,6 +221,13 @@ branch project. No token is used on PR events. Other branches retain the existin
 PMD/ArchUnit checks; native Sonar analysis of PRs is not configured here. Require
 the PMD and ArchUnit checks before merge and the publishing job before release.
 
+In CI the services are built before the publishing job, in parallel `analysis-build` jobs
+([service groups](../verification/README.md#parallel-groups-in-ci)). Each runs the architecture and
+coverage builds of its services and packs the classes, dependency libraries and JaCoCo reports
+([analysis_builds.py](../../scripts/analysis_builds.py)). The publishing job unpacks them and runs
+the preparation on those builds, which rejects a class or report older than the build that packed it.
+A failed build skips the publishing job, so nothing is published.
+
 GitHub-hosted runners cannot reach a SonarQube instance bound to your laptop's
 localhost. Use a reachable shared server, or a controlled runner on the server's
 network. Missing connection settings fail the publishing job once applications

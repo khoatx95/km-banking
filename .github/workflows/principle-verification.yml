@@ -147,18 +147,30 @@ jobs:
           path: build/reports/dependencies/
           if-no-files-found: ignore
 
+  # The services are split into groups that run in parallel (scripts/service_groups.py).
   test-quality:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false  # one group's failure must not cancel the checks of the others
+      matrix:
+        group: [1, 2, 3, 4]
+    env:
+      GROUP: ${{ matrix.group }}/${{ strategy.job-total }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            services/*/pom.xml
+            tools/archunit/pom.xml
       - name: Verify runner behavior
+        if: matrix.group == 1
         run: python3 scripts/verification_mode.py run --name "Verify runner behavior" -- python3 scripts/test-test-quality.py
       - name: JaCoCo and PIT (report-only unless a service decides thresholds)
-        run: python3 scripts/verification_mode.py run --name "JaCoCo and PIT (report-only unless a service decides thresholds)" -- python3 scripts/check-test-quality.py
+        run: python3 scripts/verification_mode.py run --name "JaCoCo and PIT (report-only unless a service decides thresholds)" -- python3 scripts/check-test-quality.py --group "$GROUP"
 
   performance:
     runs-on: ubuntu-latest

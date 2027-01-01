@@ -17,6 +17,24 @@ third amendment).
 No history of results is kept (DEC-012, amended 2026-12-16): a warning appears in the hook's or
 runner's output, as a GitHub Actions annotation and in the delivery output, and nowhere else.
 
+## Parallel groups in CI
+
+The slow checks that work service by service run in parallel jobs, each on one group of the services
+([service_groups.py](../../scripts/service_groups.py)):
+
+| Workflow | Job | Groups |
+|---|---|---|
+| Delivery verification | `image`: image checks and deployed-service tests | 6 |
+| Integration verification | `evidence`: integration evidence and SBOMs | 4 |
+| Principle verification | `test-quality`: JaCoCo and PIT | 4 |
+| Centralized quality | `analysis-build`: builds for the one SonarQube analysis | 4 |
+
+The services, sorted by name, are dealt out in turn, so a new service joins a group without a
+change to any workflow. To change the number of groups of a job, edit its `matrix.group` list,
+numbered from 1. Without `--group` a check covers every service, as in a run by hand. A failed group
+does not cancel the others. Job names carry the group, for example `image (3)`, so a required status
+check names each group.
+
 ## Switching back
 
 Set `"mode": "block"` in [mode.json](mode.json) with a decision that supersedes DEC-012, and fix
@@ -29,4 +47,5 @@ python3 scripts/test-verification-mode.py      # the mode, results and the CI wr
 python3 scripts/test-hooks.py                   # the hooks in both modes
 python3 scripts/test-deliver-local.py           # delivery in both modes
 python3 scripts/test-restore-drill.py           # the restore drill delivery runs
+python3 scripts/test-service-groups.py          # the parallel CI groups and the analysis builds
 ```

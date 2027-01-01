@@ -4,7 +4,9 @@ scripts/verify-local.py builds a service once (its architecture build, which cle
 test-quality build) and names the result in KBI_PREBUILT_SERVICES: a JSON file with the build's
 start time and the service directories it built. The ArchUnit, integration evidence, test quality
 and SonarQube checks then skip their own build for those services, and every report they read
-must be newer than that start time. Without the variable, as in CI, each check builds itself.
+must be newer than that start time. Without the variable, each check builds itself, as CI's checks
+do except SonarQube's: its parallel build jobs hand their builds over the same way
+(scripts/analysis_builds.py).
 
 The hook also records the exit code and reports of its PMD and ArchUnit checks in a results file
 named by KBI_HOOK_RESULTS. The SonarQube check reuses them instead of running both again, when the

@@ -19,7 +19,8 @@ Exit codes: 0 every required rule passed, or no service declares integration tes
 1 a required rule has no passing evidence; 2 an invalid declaration, a failed build or missing
 reports (no evidence).
 
-Usage: python3 scripts/check-integration-tests.py [services-directory]
+Usage: python3 scripts/check-integration-tests.py [--group INDEX/COUNT] [services-directory]
+--group checks one group of the services (scripts/service_groups.py), as CI does in parallel.
 """
 import importlib.util
 from pathlib import Path
@@ -30,6 +31,7 @@ import xml.etree.ElementTree as ET
 
 import integration_tests
 import prebuilt_services
+import service_groups
 
 REPO = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("services_inventory", Path(__file__).with_name("services-inventory.py"))
@@ -97,14 +99,19 @@ def check_service(service, catalog):
 
 
 def main(argv):
+    try:
+        argv, group = service_groups.take_option(argv)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
     if len(argv) > 2:
-        print(f"Usage: {argv[0]} [services-directory]", file=sys.stderr)
+        print(f"Usage: {argv[0]} [--group INDEX/COUNT] [services-directory]", file=sys.stderr)
         return 2
     root = Path(argv[1] if len(argv) == 2 else REPO / "services").resolve()
     if not root.is_dir():
         print(f"Services directory does not exist: {root}", file=sys.stderr)
         return 2
-    services = sorted(p.parent for p in root.glob("*/integration-tests.json"))
+    services = service_groups.members(root, "integration-tests.json", group)
     if not services:
         print(f"SKIP: No services with integration-tests.json under {root}.")
         return 0

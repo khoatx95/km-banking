@@ -102,7 +102,7 @@ subprocess.run(["javac", "--release", "21", "-d", "target/classes", *map(str, Pa
         self.config["buildCommand"] = [sys.executable, "-c", "raise SystemExit(7)"]
         self.configure()
         stamp = self.root / "prebuilt.json"
-        for offset, status, text in ((-60, 0, "Reusing the hook's build of demo"),
+        for offset, status, text in ((-60, 0, "Reusing the earlier build of demo"),
                                      (3600, 1, "older than the hook's build")):
             stamp.write_text(json.dumps({"started": time.time() + offset, "services": [str(self.service)]}))
             self.run_check(status, text, KBI_PREBUILT_SERVICES=str(stamp))

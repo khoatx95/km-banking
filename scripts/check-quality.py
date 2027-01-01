@@ -79,7 +79,7 @@ def coverage_reports(repo, sources):
         coverage = sonar_config(service)["coverage"]
         started = prebuilt_services.started(service)
         if started is not None:
-            print(f"Reusing the pre-commit hook's build of {service.name} for coverage (DEC-009)")
+            print(f"Reusing the earlier build of {service.name} for coverage")
         else:
             started = time.time()
             if subprocess.run(coverage["buildCommand"], cwd=service).returncode != 0:

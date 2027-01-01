@@ -24,6 +24,7 @@ import xml.etree.ElementTree as ET
 
 import decision_records
 import prebuilt_services
+import service_groups
 
 REPO = Path(__file__).resolve().parents[1]
 METRICS = ("lineCoverage", "branchCoverage", "mutationScore")
@@ -125,14 +126,19 @@ def check_service(service):
 
 
 def main(argv):
+    try:
+        argv, group = service_groups.take_option(argv)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
     if len(argv) > 2:
-        print(f"Usage: {argv[0]} [services-directory]", file=sys.stderr)
+        print(f"Usage: {argv[0]} [--group INDEX/COUNT] [services-directory]", file=sys.stderr)
         return 2
     root = Path(argv[1] if len(argv) == 2 else REPO / "services").resolve()
     if not root.is_dir():
         print(f"Services directory does not exist: {root}", file=sys.stderr)
         return 2
-    services = sorted(p.parent for p in root.glob("*/test-quality.json"))
+    services = service_groups.members(root, "test-quality.json", group)
     if not services:
         print(f"SKIP: No services with test-quality.json under {root}.")
         return 0

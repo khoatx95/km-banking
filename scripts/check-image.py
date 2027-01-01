@@ -8,7 +8,7 @@ For services/<name>/Dockerfile:
    the same gate as the dependency check. The Java libraries in the image come from the Maven
    build, which check-dependencies.sh already scans, so this scan covers what that one cannot see.
 
-Usage: check-image.py [--image REF] [service...]
+Usage: check-image.py [--image REF] [--group INDEX/COUNT] [service...]
 Exit codes: 0 every check passed, or no service has a Dockerfile (skip); 1 a check failed;
 2 a usage, build or tool error.
 """
@@ -16,6 +16,8 @@ import argparse
 from pathlib import Path
 import subprocess
 import sys
+
+import service_groups
 
 REPO = Path(__file__).resolve().parents[1]
 REPORTS = REPO / "build/reports/image"
@@ -61,9 +63,16 @@ def check(service, image):
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--image", help="check this image instead of building one (needs exactly one service)")
+    parser.add_argument("--group", help="check one group of the services (scripts/service_groups.py)")
     parser.add_argument("services", nargs="*")
     args = parser.parse_args(argv)
-    services = args.services or sorted(p.parent.name for p in (REPO / "services").glob("*/Dockerfile"))
+    if args.group and args.services:
+        parser.error("--group chooses the services itself")
+    try:
+        services = args.services or [service.name for service in
+                                     service_groups.members(REPO / "services", "Dockerfile", args.group)]
+    except ValueError as error:
+        parser.error(str(error))
     if not services:
         print("SKIP: no service has a Dockerfile.")
         return 0

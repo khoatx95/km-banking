@@ -11,12 +11,14 @@ approved Spring Boot parent). The check fails when:
 - a component lacks a name, version or package URL.
 Signing and provenance wait for a release (SEC-16, DEC-013 K1).
 
-Usage: python3 scripts/check-sbom.py [services-directory]
+Usage: python3 scripts/check-sbom.py [--group INDEX/COUNT] [services-directory]
 """
 from pathlib import Path
 import json
 import re
 import sys
+
+import service_groups
 
 SBOM = Path("target/classes/META-INF/sbom/application.cdx.json")
 DEPENDENCIES = Path("target/dependency")
@@ -80,8 +82,13 @@ def check(service):
 
 
 def main():
-    root = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "services")
-    services = sorted(pom.parent for pom in root.glob("*/pom.xml"))
+    try:
+        argv, group = service_groups.take_option(sys.argv)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
+    root = Path(argv[1] if len(argv) > 1 else Path(__file__).resolve().parents[1] / "services")
+    services = service_groups.members(root, "pom.xml", group)
     errors = [error for service in services for error in check(service)]
     for error in errors:
         print(f"ERROR: {error}")

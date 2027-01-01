@@ -85,7 +85,7 @@ def run(services_root):
         built = prebuilt_services.started(service)
         if built is not None:
             # The pre-commit hook built this service from clean (DEC-009); its bytecode must be that build's.
-            print(f"Reusing the hook's build of {service.name} for architecture verification", flush=True)
+            print(f"Reusing the earlier build of {service.name} for architecture verification", flush=True)
             for directory in directories:
                 classes = sorted(directory.rglob("*.class")) if directory.is_dir() else []
                 prebuilt_services.require_fresh(classes or [directory], built, f"{service.name} bytecode")

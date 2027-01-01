@@ -62,8 +62,16 @@ jobs:
               bash -c 'cd "$1" && npm ci --no-audit --no-fund && npm run check' _ "$directory"
           done
 
+  # The services are split into groups that run in parallel (scripts/service_groups.py). Each test
+  # builds the images of the services it depends on, so a group needs no other group's images.
   image:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false  # one group's failure must not cancel the checks of the others
+      matrix:
+        group: [1, 2, 3, 4, 5, 6]
+    env:
+      GROUP: ${{ matrix.group }}/${{ strategy.job-total }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -83,14 +91,13 @@ jobs:
             services/*/pom.xml
             tools/archunit/pom.xml
       - name: Build each service image, test its structure and gate its vulnerabilities
-        run: python3 scripts/verification_mode.py run --name "Build each service image, test its structure and gate its vulnerabilities" -- python3 scripts/check-image.py
+        run: python3 scripts/verification_mode.py run --name "Build each service image, test its structure and gate its vulnerabilities" -- python3 scripts/check-image.py --group "$GROUP"
       # DEC-013 K25: a throwaway Compose stack with generated secrets, without signing; end-to-end tests,
       # contract fuzzing and the ZAP API scan against the image built above.
       - name: Test each deployed service
         run: |
-          for dockerfile in services/*/Dockerfile; do
-            [[ -f "$dockerfile" ]] || continue
-            name="$(basename "$(dirname "$dockerfile")")"
+          names="$(python3 scripts/service_groups.py "$GROUP" Dockerfile)"
+          for name in $names; do
             python3 scripts/verification_mode.py run --name "Test the deployed service $name" -- \
               python3 scripts/test-deployed.py "$name" --image "kbi-check/$name:latest" --all
           done
@@ -98,7 +105,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: image-reports
+          name: image-reports-${{ matrix.group }}
           path: |
             build/reports/image/
             build/reports/deployed/

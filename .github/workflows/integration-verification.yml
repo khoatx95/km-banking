@@ -19,34 +19,48 @@ permissions:
   contents: read
 
 jobs:
+  # The services are split into groups that run in parallel (scripts/service_groups.py); the
+  # self-tests run in the first group only.
   evidence:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false  # one group's failure must not cancel the checks of the others
+      matrix:
+        group: [1, 2, 3, 4]
+    env:
+      GROUP: ${{ matrix.group }}/${{ strategy.job-total }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            services/*/pom.xml
+            tools/archunit/pom.xml
       - name: Verify the evidence gate, including a real Spring Boot Failsafe build
+        if: matrix.group == 1
         run: python3 scripts/verification_mode.py run --name "Verify the evidence gate, including a real Spring Boot Failsafe build" -- python3 scripts/test-integration-tests.py
       - name: Verify required integration rules of every service
-        run: python3 scripts/verification_mode.py run --name "Verify required integration rules of every service" -- python3 scripts/check-integration-tests.py
+        run: python3 scripts/verification_mode.py run --name "Verify required integration rules of every service" -- python3 scripts/check-integration-tests.py --group "$GROUP"
       # The build above writes each service's CycloneDX SBOM (SEC-16, DEC-013 K1).
       - name: Verify the SBOM check
+        if: matrix.group == 1
         run: python3 scripts/verification_mode.py run --name "Verify the SBOM check" -- python3 scripts/test-sbom.py
       - name: Verify every service's SBOM lists its runtime dependencies
-        run: python3 scripts/verification_mode.py run --name "Verify every service's SBOM lists its runtime dependencies" -- python3 scripts/check-sbom.py
+        run: python3 scripts/verification_mode.py run --name "Verify every service's SBOM lists its runtime dependencies" -- python3 scripts/check-sbom.py --group "$GROUP"
       - name: Upload SBOMs
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: sbom
+          name: sbom-${{ matrix.group }}
           path: services/*/target/classes/META-INF/sbom/application.cdx.json
           if-no-files-found: ignore
       - name: Upload Failsafe reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: failsafe-reports
+          name: failsafe-reports-${{ matrix.group }}
           path: services/*/target/failsafe-reports/
           if-no-files-found: ignore

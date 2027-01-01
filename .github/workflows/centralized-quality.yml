@@ -18,13 +18,46 @@ jobs:
       - uses: actions/checkout@v7
       - name: Verify SonarQube report preparation and failure handling
         run: python3 scripts/verification_mode.py run --name "Verify SonarQube report preparation and failure handling" -- python3 scripts/test-sonarqube.py
+      - name: Verify the parallel service groups and the analysis builds
+        run: python3 scripts/verification_mode.py run --name "Verify the parallel service groups and the analysis builds" -- python3 scripts/test-service-groups.py
+
+  # The analysis inputs of each service are built in parallel groups (scripts/analysis_builds.py);
+  # the sonarqube job unpacks them and analyzes the repository once.
+  analysis-build:
+    if: github.event_name != 'pull_request' && (!vars.SONAR_BRANCH || github.ref_name == vars.SONAR_BRANCH)
+    needs: integration-tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false  # one group's failure must not cancel the checks of the others
+      matrix:
+        group: [1, 2, 3, 4]
+    env:
+      GROUP: ${{ matrix.group }}/${{ strategy.job-total }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            services/*/pom.xml
+            tools/archunit/pom.xml
+      - name: Build the services and pack the analysis inputs
+        run: python3 scripts/verification_mode.py run --name "Build the services and pack the analysis inputs" -- python3 scripts/analysis_builds.py build --group "$GROUP" build/analysis
+      - uses: actions/upload-artifact@v7
+        with:
+          name: analysis-build-${{ matrix.group }}
+          path: build/analysis/
+          retention-days: 1
+          if-no-files-found: warn  # a failed build packs nothing and has already failed or warned
 
   sonarqube:
     # Every pushed branch is analyzed under its own name (DEC-009, DEC-013 K18 Q2). Pull requests are
     # left out to avoid sending tokens to PR code. Set SONAR_BRANCH to publish one branch only, which
     # Community Build needs because it has no branch analysis.
     if: github.event_name != 'pull_request' && (!vars.SONAR_BRANCH || github.ref_name == vars.SONAR_BRANCH)
-    needs: integration-tests
+    needs: analysis-build
     runs-on: ubuntu-latest
     concurrency:
       group: sonarqube-${{ github.repository }}
@@ -42,9 +75,18 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: tools/archunit/pom.xml
-      - name: Build, check responsibilities, and prepare analysis
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: analysis-build-*
+          path: build/analysis
+          merge-multiple: true
+      - name: Restore the service builds
+        run: python3 scripts/verification_mode.py run --name "Restore the service builds" -- python3 scripts/analysis_builds.py restore build/analysis build/analysis/prebuilt.json
+      - name: Check responsibilities and prepare analysis
         id: prepare
-        run: python3 scripts/verification_mode.py run --name "Build, check responsibilities, and prepare analysis" -- python3 scripts/check-quality.py --prepare
+        env:
+          KBI_PREBUILT_SERVICES: ${{ github.workspace }}/build/analysis/prebuilt.json
+        run: python3 scripts/verification_mode.py run --name "Check responsibilities and prepare analysis" -- python3 scripts/check-quality.py --prepare
       - name: Require configured SonarQube connection
         if: steps.prepare.outputs.ready == 'true'
         env:
