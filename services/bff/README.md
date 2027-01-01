@@ -34,6 +34,7 @@ The paths are those of the owner, so a step is easy to follow through the logs.
 - An uploaded file is passed on while it arrives, with its length, and is written nowhere.
 - The `Idempotency-Key` of the app is passed as received; bff repeats nothing.
 
+A consent is passed on only when it names the current text of its purpose; another version answers 422.
 The consent texts are files with version, approver and approval time under
 [resources/consent](src/main/resources/consent/consent.yaml); the service does not start when a
 purpose has no approved text. The texts of the local stack are placeholders.

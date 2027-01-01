@@ -40,6 +40,10 @@ final class RefusalAnswers {
               Refusal.UNPROCESSABLE,
               new Answer(HttpStatus.UNPROCESSABLE_CONTENT, "The content was not accepted.")),
           Map.entry(
+              Refusal.TEXT_NOT_CURRENT,
+              new Answer(
+                  HttpStatus.UNPROCESSABLE_CONTENT, "The consent text is not the current one.")),
+          Map.entry(
               Refusal.TOO_MANY, new Answer(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts.")),
           Map.entry(
               Refusal.UNAVAILABLE,

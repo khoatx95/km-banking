@@ -24,6 +24,8 @@ public enum Refusal {
   UNSUPPORTED,
   /** The content is not accepted. */
   UNPROCESSABLE,
+  /** The consent names a text that is not the current one. */
+  TEXT_NOT_CURRENT,
   /** Too many attempts. */
   TOO_MANY,
   /** A service that the step needs cannot be used now. */
