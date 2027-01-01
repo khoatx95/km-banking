@@ -611,6 +611,31 @@ expect(not any(met for *_, met in slow), f"a missed or missing measure is a targ
 expect(load_test.restarted_since({"gateway": 1, "bff": 0}, {"gateway": 2, "bff": 0, "jaeger": 0}) == ["gateway"],
        "a container that Docker restarted during the load")
 
+# The penetration test counts a defence as held only when it saw it hold (scripts/test-penetration.py).
+attack_spec = importlib.util.spec_from_file_location("test_penetration", REPO / "scripts/test-penetration.py")
+attack_test = importlib.util.module_from_spec(attack_spec)
+attack_spec.loader.exec_module(attack_test)
+
+
+def attacks_read(*lines):
+    results = attack_test.Results(out=lambda *_, **__: None)
+    attack_test.read_attacks(lines, results)
+    return results
+
+
+held = 'ATTACK {"area": "access", "name": "a", "got": [404], "why": ""}'
+broken = 'ATTACK {"area": "access", "name": "b", "got": [200], "why": "got 200"}'
+ended = 'ATTACK-RESULT {"held": 1, "broken": 0}'
+expect(not attacks_read(held, ended).broken(), "an attack that was refused is a defence that held")
+expect([entry["name"] for entry in attacks_read(held, broken, ended).broken()] == ["b"], "an attack that got through")
+expect(len(attacks_read(held).broken()) == 1, "attacks that stopped before their end have not shown anything")
+expect(attack_test.statuses(b'HTTP/1.1 400 Bad Request\r\n\r\n{}HTTP/1.1 200 OK\r\n\r\n') == [400, 200],
+       "every answer on one connection is read, so a smuggled request shows")
+expect(attack_test.statuses(b"") == [], "a closed connection has no answer")
+expect(attack_test.secrets_in(["gateway-1  | ok", "bff-1  | token=abc", "risk-1  | token=abc"],
+                              {"token": r"token=\w+", "code": r"code=\d+"}) == {"token": "bff-1"},
+       "a secret in a log names the service that wrote it first")
+
 print("Delivery checks passed: release versions from commit types and per-service tags; build once, check, "
       "sign and attest before deploying by digest; secrets only in the Keychain and never on a command line; "
       "the runtime role, a backup and its restore drill before deploying; rollback to the previous digest keeping "
