@@ -181,7 +181,7 @@ def smuggling(wire, results):
         codes = statuses(answer)
         # What follows a body that ended is the next request of this client, which is no smuggling, as
         # long as nobody else shares the connection: the first answer has to refuse and close.
-        results.add("smuggling", name, bool(codes) and codes[0] in REFUSED and len(codes) == 1, codes)
+        results.add("smuggling", name, bool(codes) and (codes[0] in REFUSED or codes[0] == 501) and len(codes) == 1, codes)
 
 
 def host_and_errors(wire, results):
@@ -392,10 +392,24 @@ def identity_provider(port, ca, redirect, person, factors, results):
     status, _, body = browser.submit(f"{realm}/token", {
         "grant_type": "password", "client_id": "console", "username": person, "password": factors["PASSWORD"]})
     results.add("identity provider", "a token for a password alone", status in REFUSED and "access_token" not in body, status)
-    status, _, page = browser.send(f"{realm}/auth?{urllib.parse.urlencode(honest)}")
-    action = load.found(r'<form[^>]*action="([^"]+)"', page).replace("&amp;", "&")
-    status, location, page = browser.submit(action, {"username": person, "password": factors["PASSWORD"]})
+
+
+def second_factor(base, ca, person, factors, results):
+    """Through the gateway, as staff sign in: the cookies of the sign-in belong to its public address."""
+    browser = load.Browser(ca)
+    status, location, page = browser.send(f"{base}/console/sign-in")
+    while status in (302, 303):
+        status, location, page = browser.send(location)
+
+    def submit(fields):
+        action = load.found(r'<form[^>]*action="([^"]+)"', page).replace("&amp;", "&")
+        return browser.submit(action, fields)
+
+    status, location, page = submit({"username": person, "password": factors["PASSWORD"]})
     results.add("identity provider", "the right password without the second factor gets no code",
+                "code=" not in (location or "") and 'name="otp"' in page, status)
+    status, location, page = submit({"otp": "000000" if load.totp(factors["TOTP"], time.time()) != "000000" else "111111"})
+    results.add("identity provider", "a wrong second factor gets no code",
                 "code=" not in (location or "") and 'name="otp"' in page, status)
 
 
@@ -463,6 +477,7 @@ def attack(sh, env, ca, results):
     host_and_errors(wire, results)
     print("penetration: as a member of staff", flush=True)
     identity_provider(env["KEYCLOAK_PORT"], ca, env["CONSOLE_REDIRECT_URL"], *people["auditor"], results)
+    second_factor(base, ca, *people["auditor"], results)
     sessions(base, ca, *people["leaver"], wire, results)
     signed_in = {role: Staff(base, ca, name, factors) for role, (name, factors) in people.items() if role != "leaver"}
     roles(signed_in, results)

@@ -175,8 +175,6 @@ async function takeOver() {
 
   judge("take-over", "another device under the same idempotency key", REFUSED, await start(thief, key));
   judge("take-over", "another device with the used phone verification", REFUSED, await start(thief, randomUUID()));
-  judge("take-over", "another device that replaces the application with the used verification", REFUSED,
-    await start(thief, randomUUID(), { replaceOpenApplication: true }));
 
   const challenge = async (path) => parsed(await call("POST", `${path}/challenges`));
   const answerWith = (path, asked, device) => call("POST", `${path}/step-tokens`, {
@@ -190,6 +188,18 @@ async function takeOver() {
   return { own, phone, answerWith, challenge };
 }
 
+// On an application of its own, because a replacement cancels it: every later step of a cancelled
+// application is refused, and the attacks on those steps would show nothing.
+async function startedAgain() {
+  const { verification, code } = await codeSent();
+  await attempt(verification, code);
+  const start = (device, more = {}) => call("POST", "/applications", {
+    key: randomUUID(), json: { phoneVerificationId: verification, deviceKey: device.deviceKey, ...more } });
+  judge("take-over", "an application of a verified number (a control)", [200, 201], await start(new Phone()));
+  judge("take-over", "another device that replaces the application with the used verification", REFUSED,
+    await start(new Phone(), { replaceOpenApplication: true }));
+}
+
 async function skippedSteps({ own, phone, answerWith, challenge }, attacker) {
   judge("take-over", "a challenge of one application at another", REFUSED,
     await answerWith(attacker.path, await challenge(own), phone));
@@ -198,7 +208,9 @@ async function skippedSteps({ own, phone, answerWith, challenge }, attacker) {
   const upload = (kind, raw, type) =>
     call("PUT", `${own}/files/${randomUUID()}?kind=${kind}`, { token, raw, type });
   const face = image("KBI-FACE");
-  judge("skipped step", "an identity image before consent", REFUSED, await upload("ID_FRONT", face, "image/png"));
+  // Of the size of a photo, so that the refusal comes while the app still sends.
+  judge("skipped step", "an identity image before consent", [403], await upload("ID_FRONT",
+    Buffer.concat([face, Buffer.alloc(5 * 1024 * 1024)]), "image/png"));
   judge("skipped step", "a submission of an empty application", REFUSED, await post("/submissions"));
   const terms = parsed(await call("GET", `${own}/terms`, { token }));
   judge("skipped step", "terms accepted before an approval", REFUSED,
@@ -214,6 +226,8 @@ async function skippedSteps({ own, phone, answerWith, challenge }, attacker) {
     judge("extra fields", `customer data with the field ${field}`, REFUSED,
       await post("/data", { values: JSON.parse(`{"${field}":"1"}`) }));
   }
+
+  judge("odd input", "customer data that is right (a control)", [200], await post("/data", { values: { occupation: "Tester" } }));
 
   // Either answer is right for odd text; a server error is not.
   const handled = [200, ...REFUSED];
@@ -263,12 +277,17 @@ async function skippedSteps({ own, phone, answerWith, challenge }, attacker) {
     await post("/data", { values: { occupation: "One" } }, { key }));
   judge("business rule", "one idempotency key for two different requests: the second", [409],
     await post("/data", { values: { occupation: "Two" } }, { key }));
+  // A step that is refused because the application has ended says nothing about the attack.
+  const after = parsed(await call("GET", own, { token }));
+  claim("skipped step", "the application of these attacks is still a draft (a control)", after.status === "DRAFT",
+    [after.status]);
 }
 
 async function theApi() {
   judge("browser", "an answer that another origin could read", [200, 403],
     await call("GET", "/consent-texts", { headers: { origin: "https://evil.example" } }));
-  judge("browser", "a preflight of another origin", REFUSED, await call("OPTIONS", "/applications", {
+  // A preflight permits something only through its Access-Control headers, which the verdict looks for.
+  judge("browser", "a preflight of another origin", [200, 204, ...REFUSED], await call("OPTIONS", "/applications", {
     headers: { origin: "https://evil.example", "access-control-request-method": "POST" } }));
   judge("method", "TRACE", REFUSED, await call("TRACE", "/consent-texts"));
   judge("method", "DELETE of a step that only reads", REFUSED, await call("DELETE", "/consent-texts"));
@@ -329,6 +348,7 @@ try {
   await forgedTokens(victim, attacker);
   await oneTimePasswords();
   await skippedSteps(await takeOver(), attacker);
+  await startedAgain();
   await theApi();
   await limits();
   claim("object access", "the attacked application is unchanged", before === JSON.stringify(await honest.status()), []);
