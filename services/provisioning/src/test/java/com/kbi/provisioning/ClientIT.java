@@ -111,6 +111,12 @@ class ClientIT extends Stack {
     var calls = others().bank("", applicant.application());
     assertThat(calls).hasSizeGreaterThanOrEqualTo(6);
     assertThat(calls.stream().map(Others.Request::connection).distinct().count())
+        .as(
+            "%s",
+            others().requests.stream()
+                .skip(Math.max(0, others().requests.size() - 12))
+                .map(call -> call.path() + " port " + call.connection() + " " + call.headers())
+                .toList())
         .isLessThan(calls.size() / 2);
   }
 

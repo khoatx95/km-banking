@@ -5,6 +5,20 @@ import java.util.Map;
 
 /** The settings of the service under test, pointing at the containers and the stubs. */
 final class Settings {
+  // TEMPORARY diagnostic: which side closes the connections that ClientIT expects to be reused.
+  static {
+    System.setProperty("jdk.httpclient.HttpClient.log", "errors,headers,channel");
+    var server = java.util.logging.Logger.getLogger("com.sun.net.httpserver");
+    server.setLevel(java.util.logging.Level.ALL);
+    var handler = new java.util.logging.ConsoleHandler();
+    handler.setLevel(java.util.logging.Level.ALL);
+    server.addHandler(handler);
+    SERVER_LOG = server;
+  }
+
+  /** Keeps the logger and its handler from being collected. */
+  static final java.util.logging.Logger SERVER_LOG;
+
   static final Issuer ISSUER = new Issuer();
   static final Others OTHERS = new Others();
 
