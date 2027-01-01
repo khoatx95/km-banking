@@ -4,11 +4,11 @@
 
 Whether a confirmed phone verification may start an application again after it has already started one.
 
-- Status: pending
+- Status: decided
 - Conflict / relationship IDs: none
 - Opened: 2027-01-01
-- Decided: pending
-- Decision maker: pending
+- Decided: 2027-01-01
+- Decision maker: user
 - Supersedes / superseded by: none
 
 ## Why
@@ -49,7 +49,14 @@ Before a launch to real customers. Review it with the document on a lost device 
 
 ### User decision
 
-Pending. Asked: which option for Q1?
+On 2027-01-01, asked whether to go with option A for DEC-043 and for all three questions of DEC-042 and then
+open a pull request to `dev`, the user answered "Go ahead for all with your suggestion".
+
+- Option A: a confirmed verification stops counting once it has started an application, and 30 minutes after
+  the code was confirmed in any case.
+- `identity` answers 409 for a confirmation older than 30 minutes. `onboarding` starts no second application with
+  a used verification, on the same device or another. A repeat of the start that made an application still
+  returns that application. Both refusals are `PHONE_NOT_VERIFIED`, so no API contract changes.
 
 ## Trade-offs
 
@@ -63,5 +70,5 @@ answer.
 
 ## Verification
 
-After the decision: the tests of `identity` and `onboarding`, and `python3 scripts/test-penetration.py`, whose attack
-"another device that replaces the application with the used verification" does not hold until then.
+The tests of `identity` and `onboarding`, and `python3 scripts/test-penetration.py` with its attack
+"another device that replaces the application with the used verification".

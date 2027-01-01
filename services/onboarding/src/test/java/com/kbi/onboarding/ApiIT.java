@@ -166,6 +166,25 @@ class ApiIT extends Stack {
   }
 
   @Test
+  void usedPhoneVerificationStartsNoOtherApplication() {
+    UUID verification = UUID.randomUUID();
+    others().subjects.put(verification.toString(), UUID.randomUUID());
+    String first = startBody(verification, DEVICE, false);
+
+    var started = api().keyed("/v1/applications", bff(), "v1", first);
+    var again = api().keyed("/v1/applications", bff(), "v2", first);
+    var replaced =
+        api().keyed("/v1/applications", bff(), "v3", startBody(verification, OTHER_DEVICE, true));
+
+    assertThat(started.status()).isEqualTo(201);
+    assertThat(again.status()).isEqualTo(200);
+    assertThat(replaced.status()).isEqualTo(409);
+    assertThat(replaced.json().get("reason").asString()).isEqualTo("PHONE_NOT_VERIFIED");
+    assertThat(status(UUID.fromString(started.json().get("applicationId").asString())))
+        .isEqualTo("DRAFT");
+  }
+
+  @Test
   void wrongExpiredAndUnknownCodesAndVerificationsAreRefused() {
     String attempts = "/v1/phone-verifications/" + UUID.randomUUID() + "/attempts";
 

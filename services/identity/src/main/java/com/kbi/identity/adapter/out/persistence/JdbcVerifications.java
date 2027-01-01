@@ -2,10 +2,12 @@ package com.kbi.identity.adapter.out.persistence;
 
 import com.kbi.identity.application.port.out.Verifications;
 import com.kbi.identity.domain.Verification;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** Verifications in PostgreSQL; the number and the unsent code are encrypted. */
@@ -60,8 +62,8 @@ public class JdbcVerifications implements Verifications {
   @Override
   public Optional<Verification> lock(UUID verificationId) {
     return jdbc.sql(
-            "select code_hash, expires_at, failures, subject_id from phone_verification where"
-                + " verification_id = :id for update")
+            "select code_hash, expires_at, failures, subject_id, confirmed_at from"
+                + " phone_verification where verification_id = :id for update")
         .param("id", verificationId)
         .query((row, number) ->
             new Verification(
@@ -69,7 +71,8 @@ public class JdbcVerifications implements Verifications {
                 row.getString("code_hash"),
                 row.getTimestamp("expires_at").toInstant(),
                 row.getInt("failures"),
-                row.getObject("subject_id", UUID.class)))
+                row.getObject("subject_id", UUID.class),
+                instant(row.getTimestamp("confirmed_at"))))
         .optional();
   }
 
@@ -83,13 +86,18 @@ public class JdbcVerifications implements Verifications {
   }
 
   @Override
-  public void confirmed(UUID verificationId, UUID subjectId) {
+  public void confirmed(UUID verificationId, UUID subjectId, Instant at) {
     jdbc.sql(
-            "update phone_verification set subject_id = :subject, code_cipher = null, updated_at"
-                + " = now() where verification_id = :id")
+            "update phone_verification set subject_id = :subject, confirmed_at = :at, code_cipher"
+                + " = null, updated_at = now() where verification_id = :id")
         .param("subject", subjectId)
+        .param("at", Columns.timestamp(at))
         .param("id", verificationId)
         .update();
+  }
+
+  private static @Nullable Instant instant(@Nullable Timestamp time) {
+    return time == null ? null : time.toInstant();
   }
 
   @Override

@@ -16,5 +16,8 @@ public final class OtpPolicy {
   /** The time in which the sends are counted. */
   public static final Duration WINDOW = Duration.ofMinutes(60);
 
+  /** How long a confirmed number can start an application (DEC-043). */
+  public static final Duration PROOF_LIFETIME = Duration.ofMinutes(30);
+
   private OtpPolicy() {}
 }

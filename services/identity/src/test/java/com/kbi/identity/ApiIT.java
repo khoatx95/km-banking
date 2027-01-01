@@ -89,6 +89,24 @@ class ApiIT extends Stack {
   }
 
   @Test
+  void theConfirmedNumberStopsCountingAfterThirtyMinutes() {
+    String number = newNumber();
+    UUID verification = verificationId(sendCode(number));
+    assertThat(attempt(verification, codeSentTo(number, 1)).status()).isEqualTo(204);
+    String path = "/v1/phone-verifications/" + verification;
+    assertThat(api().get(path, onboarding()).status()).isEqualTo(200);
+
+    owner()
+        .sql(
+            "update phone_verification set confirmed_at = now() - interval '31 minutes' where"
+                + " verification_id = :id")
+        .param("id", verification)
+        .update();
+
+    assertThat(api().get(path, onboarding()).status()).isEqualTo(409);
+  }
+
+  @Test
   @Tag("API-003")
   @Tag("ERR-001")
   void whatDoesNotExistIsNotFound() {
