@@ -51,7 +51,7 @@ PACE = load.PACE
 REFUSED = range(400, 500)
 # What the services of the core listen on; the gateway's network must not reach them.
 CORE = ["audit", "application", "onboarding", "identity", "screening", "ekyc", "risk", "review", "provisioning",
-        "notification", "document", "integration", "kafka", "openbao"]
+        "notification", "document", "integration", "kafka", "bao"]
 
 
 class Results:
@@ -424,7 +424,7 @@ def inside(sh, env):
         if container:
             addresses = sh.run(["docker", "inspect", "--format",
                                 "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}", container[0]]).stdout.split()
-            port = {"kafka": 9092, "openbao": 8200}.get(name, 8080)
+            port = {"kafka": 9092, "bao": 8200}.get(name, 8080)
             found[name] = {"address": addresses[0], "port": port}
     return found
 
