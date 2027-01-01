@@ -21,7 +21,7 @@ services declare themselves in `integration-tests.json`
 [security gate catalog](../../knowledge/standards/16-security-gates.md) of
 [DEC-008](../../knowledge/decisions/DEC-008-security-quality-gates.md): the 20 gates with
 their verifiers and states, the capabilities it adds to the integration test vocabulary
-(`security`, `password-authentication`, `encryption`), the token validation rules, and the
+(`security`, `password-authentication`, `encryption`, `oidc-client`), the token validation rules, and the
 82 rules. Test rules (`kind: test`) are checked by the integration evidence gate when a
 capability requires them, and `sameAs` names an equivalent rule whose tagged tests also
 count; static rules are Semgrep and ArchUnit rules. Its schema is

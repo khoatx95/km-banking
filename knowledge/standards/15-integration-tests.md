@@ -110,7 +110,7 @@ constants are not recognized.
 
 The behavioral rules of the [security gate catalog](16-security-gates.md) (for example
 `AUTHN-06`) use the same declaration, tags and gate. That catalog adds the capabilities
-`security`, `password-authentication` and `encryption`, and names equivalent rules whose
+`security`, `password-authentication`, `encryption` and `oidc-client`, and names equivalent rules whose
 tagged tests count for both ([DEC-008](../decisions/DEC-008-security-quality-gates.md)).
 
 ### Static rules
