@@ -37,6 +37,10 @@ server:
   port: 8080
   # The address of the connection counts, never a header of the client.
   forward-headers-strategy: none
+  tomcat:
+    # The rest of a refused upload is read and dropped, up to the largest body. Otherwise the
+    # connection closes while the caller still sends, and it never sees why it was refused.
+    max-swallow-size: 11MB
 
 # Health is on its own port, which is not published: a request from outside to it has no route.
 management:

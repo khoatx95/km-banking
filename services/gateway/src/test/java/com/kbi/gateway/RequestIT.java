@@ -23,9 +23,14 @@ class RequestIT extends Stack {
 
   /** Sends the bytes as they are and returns the first line of the answer. */
   private String raw(String head) throws IOException {
+    return raw(head, new byte[0]);
+  }
+
+  private String raw(String head, byte[] body) throws IOException {
     try (var socket = new Socket(InetAddress.getLoopbackAddress(), port)) {
       socket.setSoTimeout(10_000);
       socket.getOutputStream().write(head.getBytes(StandardCharsets.US_ASCII));
+      socket.getOutputStream().write(body);
       socket.getOutputStream().flush();
       return new BufferedReader(
               new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII))
@@ -138,6 +143,25 @@ class RequestIT extends Stack {
 
     assertThat(chunked.statusCode()).isEqualTo(411);
     assertThat(large).startsWith("HTTP/1.1 413");
+    assertThat(APP.received).isEmpty();
+  }
+
+  @Test
+  @Tag("ERR-002")
+  @Tag("INPUT-04")
+  void refusalOfWholeUploadReachesTheCallerThatStillSends() throws IOException {
+    String head =
+        String.join(
+            "\r\n",
+            "PUT /api/v1/applications/abc/files/1 HTTP/1.1",
+            "Host: localhost",
+            "Content-Type: image/jpeg",
+            "Content-Length: 10551297",
+            "Connection: close",
+            "",
+            "");
+
+    assertThat(raw(head, new byte[10_551_297])).startsWith("HTTP/1.1 413");
     assertThat(APP.received).isEmpty();
   }
 
