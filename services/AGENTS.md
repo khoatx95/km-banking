@@ -63,8 +63,8 @@ instructions, README, build files, and applicable recorded decisions as well.
   of `Thread.sleep`, and no test-managed transaction for commit and rollback rules
   ([integration tests](../knowledge/standards/15-integration-tests.md),
   [DEC-007](../knowledge/decisions/DEC-007-integration-tests.md)). Verify the security rules
-  of the declared capabilities the same way (`security`, `password-authentication` and
-  `encryption` are added to the vocabulary); token validation tests send real signed
+  of the declared capabilities the same way (`security`, `password-authentication`,
+  `encryption` and `oidc-client` are added to the vocabulary); token validation tests send real signed
   tokens, not `jwt()` or `@WithMockUser`. Keep JWT libraries in `bootstrap` and
   `adapter.in.web`, cryptography in `adapter.out`, password encoder implementations and
   environment access in `bootstrap`, and security context changes in `bootstrap` and

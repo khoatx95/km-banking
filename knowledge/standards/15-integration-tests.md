@@ -30,7 +30,7 @@ a required rule without a passing test blocks the change.
 | Service declaration | `services/<name>/integration-tests.json` ([schema](../../config/schemas/integration-tests.schema.json)) |
 | Evidence gate: required rules against Failsafe reports | `scripts/check-integration-tests.py` |
 | Static rules: declaration, Failsafe, test code | [integration.rego](../../config/conftest/policy/integration.rego) over `scripts/services-inventory.py` |
-| CI | `.github/workflows/integration-verification.yml` (`dev` and `main` only, a pull request by its source branch, blocking; [DEC-009](../decisions/DEC-009-local-verification-hooks.md)) |
+| CI | `.github/workflows/integration-verification.yml` (pull requests to `dev` and `main`, blocking; [DEC-009](../decisions/DEC-009-local-verification-hooks.md)) |
 
 Tests stay in the canonical test layout of the
 [code architecture](../architecture/01-code-architecture.md#source-structure): adapter
@@ -110,7 +110,7 @@ constants are not recognized.
 
 The behavioral rules of the [security gate catalog](16-security-gates.md) (for example
 `AUTHN-06`) use the same declaration, tags and gate. That catalog adds the capabilities
-`security`, `password-authentication` and `encryption`, and names equivalent rules whose
+`security`, `password-authentication`, `encryption` and `oidc-client`, and names equivalent rules whose
 tagged tests count for both ([DEC-008](../decisions/DEC-008-security-quality-gates.md)).
 
 ### Static rules

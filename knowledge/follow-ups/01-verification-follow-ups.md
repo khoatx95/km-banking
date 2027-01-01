@@ -55,9 +55,8 @@ For each item under the trigger that just happened, adopt the check through the
 [decision workflow](../decisions/README.md) where needed, move the registry entry to its
 new state, and regenerate this record.
 
-No service exists yet. Entries whose only verifiers would be a service's own tests are
-`not-yet-applicable`, under the trigger of the service that will bring those tests
-([DEC-013](../decisions/DEC-013-factory-rules.md#rules) K47).
+The services exist, and some triggers below have happened for them without the entry being adopted or
+reassessed. An entry leaves this list only when it names its verifiers or its review.
 
 ## How
 
@@ -68,7 +67,7 @@ No service exists yet. Entries whose only verifiers would be a service's own tes
 | Payload schema compatibility of AsyncAPI event contracts | [DEC-003](../decisions/DEC-003-architecture-fitness-functions.md), [DEC-011](../decisions/DEC-011-event-payload-checks.md) | Decided (DEC-011 Q2): payload changes that break the other side of a channel fail, classified by direction (`tools/asyncapi-diff/payload.cjs`); a changed `pattern` or another keyword fails as not provably compatible | Extend the rules when a contract uses a keyword they do not cover |
 | Vulnerabilities without a fix, and MEDIUM or lower ones | [DEC-002](../decisions/DEC-002-vulnerability-and-api-compatibility-gates.md), [DEC-008](../decisions/DEC-008-security-quality-gates.md), [DEC-013](../decisions/DEC-013-factory-rules.md#rules) K33 | Decided (DEC-013 K33 Q3): CRITICAL fails even without a fix, unless an exception expiring within 90 days accepts it; HIGH without a fix, MEDIUM and lower are reported | Revisit when the gate proves too lenient |
 | Restricted and reciprocal licenses | [DEC-008](../decisions/DEC-008-security-quality-gates.md), [DEC-013](../decisions/DEC-013-factory-rules.md#rules) K33 | Decided (DEC-013 K33 Q4): a package with only forbidden or strong copyleft (GPL without the Classpath exception) licenses fails; LGPL, Classpath-exception GPL, EPL and MPL are reported | Revisit if services are ever distributed to others |
-| Coverage and mutation thresholds | [DEC-001](../decisions/DEC-001-principle-verification-tooling.md) | Decided per service; no service exists yet | A new service sets its thresholds in its `test-quality.json` with a decided record |
+| Coverage and mutation thresholds | [DEC-001](../decisions/DEC-001-principle-verification-tooling.md) | Decided per service: each service sets its thresholds in its `test-quality.json` | A new service does the same, with a decided record |
 | Error Prone checks other than NullAway | [DEC-004](../decisions/DEC-004-standards-enforcement.md), [DEC-013](../decisions/DEC-013-factory-rules.md#rules) K22 | Decided (DEC-013 K22): Error Prone's default checks run in every service build, and `-Werror` makes every finding fail it | None; enabling further checks beyond the defaults needs a decision |
 | Schema migration tool | [DEC-004](../decisions/DEC-004-standards-enforcement.md), [DEC-013](../decisions/DEC-013-factory-rules.md#rules) K23 | Decided (DEC-013 K23 Q1): every service with a relational database migrates with Flyway; Liquibase is rejected (`dependencies.rego`) | None |
 | Release versioning | [DEC-004](../decisions/DEC-004-standards-enforcement.md), [DEC-013](../decisions/DEC-013-factory-rules.md#rules) K23 | Decided (DEC-013 K23 Q3): per-service SemVer from Conventional Commits, tagged `<service>-v<version>` (`config/commits/README.md`) | Implement with the first release pipeline (STD-DEP-01) |
@@ -95,12 +94,11 @@ No service exists yet. Entries whose only verifiers would be a service's own tes
 | [Services interact through contracts and cross-service workflows](#service-interaction) | 1 | 0 | 1 | 0 | 0 | 3 |
 | [A service serves several tenants](#multi-tenancy) | 0 | 0 | 0 | 0 | 0 | 1 |
 | [A service adds a cache](#cache) | 1 | 0 | 0 | 0 | 0 | 11 |
-| [A service is an OpenID Connect client, such as a browser login](#identity-federation) | 0 | 0 | 0 | 1 | 0 | 0 |
 | [An environment beyond this machine exists: a cluster, a GitOps controller, several environments or a log platform](#hosted-environment) | 4 | 0 | 0 | 3 | 0 | 0 |
-| [A service runs in an environment where load, benchmarks, metrics and fault injection can run](#load-environment) | 13 | 0 | 0 | 2 | 0 | 2 |
+| [A service runs in an environment where load, benchmarks, metrics and fault injection can run](#load-environment) | 13 | 0 | 0 | 1 | 0 | 2 |
 | [Services are provisioned from templates, or delivery metrics are collected](#factory-templates) | 4 | 0 | 0 | 0 | 0 | 0 |
 | [A security vulnerability in a service is fixed and needs a regression test](#security-fix) | 0 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | 28 | 1 | 2 | 8 | 1 | 78 |
+| **Total** | 28 | 1 | 2 | 6 | 1 | 78 |
 
 <a id="decision"></a>
 
@@ -232,14 +230,6 @@ No service exists yet. Entries whose only verifiers would be a service's own tes
 | `caching/negative-caching` | not-yet-applicable | Negative Caching ([08-caching-patterns.md](../../knowledge/patterns/08-caching-patterns.md)) | Assert missing result cached for configured TTL; verify creation invalidates negative entry | JUnit; fake clock/Ticker. A service uses the pattern. Tests with a fake clock assert the TTL of missing results and invalidation on creation. |
 | `caching/ttl-jitter` | not-yet-applicable | TTL Jitter ([08-caching-patterns.md](../../knowledge/patterns/08-caching-patterns.md)) | Assert TTL bounds and reproducible variation | JUnit; seeded RNG. A service uses the pattern. Tests with a seeded random source assert TTL bounds (PAT-039). |
 
-<a id="identity-federation"></a>
-
-#### A service is an OpenID Connect client, such as a browser login
-
-| ID | State | Principle, constraint, test, standard, gate or pattern | Verify | Candidate tools and next step |
-|---|---|---|---|---|
-| `STD-SEC-04` | not-yet-applicable | OpenID Connect ([04-security-standards.md](../../knowledge/standards/04-security-standards.md)) | Verify discovery, ID token validation, nonce/state for applicable flows | OpenID Foundation conformance suite; integration tests. A service is an OpenID Connect client. Its discovery, ID token and flow tests are listed here as verifiers. |
-
 <a id="hosted-environment"></a>
 
 #### An environment beyond this machine exists: a cluster, a GitOps controller, several environments or a log platform
@@ -273,7 +263,6 @@ No service exists yet. Entries whose only verifiers would be a service's own tes
 | `performance-and-scalability/tail-latency-awareness` | not-yet-applicable | Tail Latency Awareness ([06-performance-and-scalability-principles.md](../../knowledge/principles/06-performance-and-scalability-principles.md)) | p95 and p99 thresholds | k6; Prometheus |
 | `performance-and-scalability/performance-regression-prevention` | not-yet-applicable | Performance Regression Prevention ([06-performance-and-scalability-principles.md](../../knowledge/principles/06-performance-and-scalability-principles.md)) | Performance against baseline | JMH; k6; Gatling |
 | `observability/actionable-metrics` | not-yet-applicable | Actionable Metrics ([09-observability-principles.md](../../knowledge/principles/09-observability-principles.md)) | Required metric presence | Micrometer; Prometheus |
-| `STD-TEST-06` | not-yet-applicable | Performance testing ([08-testing-standards.md](../../knowledge/standards/08-testing-standards.md)) | Thresholds for p95/p99, throughput and errors on fixed workload | k6; Gatling; JMeter. A load environment exists: k6 scripts with thresholds under performance/ (config/k6/README.md). |
 | `STD-REL-06` | not-yet-applicable | Backpressure policies ([09-reliability-standards.md](../../knowledge/standards/09-reliability-standards.md)) | Demand/queue bounds and overload behavior | Reactor StepVerifier; bounded executor tests. A service queues work under load: bounded queue and overload tests. |
 | `security-observability/red-method` | not-yet-applicable | RED Method ([10-security-and-observability-patterns.md](../../knowledge/patterns/10-security-and-observability-patterns.md)) | Assert request rate/error/duration instruments and recording/alert rules using synthetic samples | Micrometer SimpleMeterRegistry; promtool test rules. A service uses the pattern. Micrometer tests assert rate, error and duration instruments; promtool tests the rules. |
 | `security-observability/use-method` | not-yet-applicable | USE Method ([10-security-and-observability-patterns.md](../../knowledge/patterns/10-security-and-observability-patterns.md)) | Assert utilization/saturation/error metric presence and rules; production coverage needs review | Micrometer; promtool test rules. A service uses the pattern. Micrometer tests assert utilization, saturation and error metrics; promtool tests the rules. |

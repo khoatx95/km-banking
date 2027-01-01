@@ -10,7 +10,7 @@ name: Integration verification
 on:
   # GitHub verifies every pushed branch; no pre-commit hook runs locally (DEC-009). '**' leaves out tags.
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   push:
     branches: ['**']
   workflow_dispatch:
@@ -22,8 +22,8 @@ jobs:
   # The services are split into groups that run in parallel (scripts/service_groups.py); the
   # self-tests run in the first group only.
   evidence:
-    # A long job: it runs only for dev and main, a pull request by its source branch (DEC-009).
-    if: contains(fromJSON('["dev", "main"]'), github.head_ref || github.ref_name)
+    # A long job: it runs only for a pull request to dev or main (DEC-009).
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false  # one group's failure must not cancel the checks of the others
@@ -66,3 +66,17 @@ jobs:
           name: failsafe-reports-${{ matrix.group }}
           path: services/*/target/failsafe-reports/
           if-no-files-found: ignore
+
+  # The status check the branch ruleset requires (config/github/README.md, DEC-009): it passes only
+  # when every job above passed. A push run has another name, so it never satisfies a pull request.
+  gate:
+    name: ${{ github.event_name == 'pull_request' && 'merge gate' || 'push result' }} (integration-verification)
+    needs: [evidence]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job of this workflow to pass
+        if: >-
+          contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') ||
+          (github.event_name == 'pull_request' && contains(needs.*.result, 'skipped'))
+        run: exit 1

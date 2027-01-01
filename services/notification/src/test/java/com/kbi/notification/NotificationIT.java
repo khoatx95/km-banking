@@ -3,12 +3,16 @@ package com.kbi.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Messages from the statuses of onboarding to the providers (PRD-001 FR-038 and FR-039). */
 class NotificationIT extends Stack {
+  private static final Pattern UUID_TEXT =
+      Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+
   @AfterEach
   void repair() {
     others().reset();
@@ -237,7 +241,8 @@ class NotificationIT extends Stack {
         .filteredOn(call -> call.body().contains(applicant.application().toString()))
         .hasSize(3)
         .allSatisfy(call ->
-            assertThat(call.body())
+            // A random ID can end in 12 digits, so the IDs are taken out first.
+            assertThat(UUID_TEXT.matcher(call.body()).replaceAll(""))
                 .doesNotContainPattern("[0-9]{12}")
                 .doesNotContainIgnoringCase("reason"));
   }

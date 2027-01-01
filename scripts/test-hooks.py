@@ -2,7 +2,8 @@
 """Verify the commit-msg hook and the check runner (scripts/verify-local.py, scripts/hooks, DEC-009).
 
 - Parity: CI and the runner run the same checks and self-tests, and every workflow runs on every
-  pushed branch, because no pre-commit hook exists. The long jobs, and only those, run for dev and main alone.
+  pushed branch, because no pre-commit hook exists. The long jobs, and only those, run for pull requests
+  to dev or main (SonarQube also after the merge), and the branch ruleset requires every gate job.
 - References: every script a hook check runs or names as a trigger exists.
 - Selection: staged paths select the expected fast and slow checks.
 - Running: a failing check fails the run and shows its output; a failing fast check skips the
@@ -15,7 +16,7 @@
 - The installer sets core.hooksPath.
 - Warning mode (DEC-012): with "warn", failed checks are reported as warnings, the slow tier still
   runs and the run passes; no history of results is written.
-- The SonarQube publishing job runs on dev and main unless SONAR_BRANCH names one; the
+- The SonarQube job publishes dev and main unless SONAR_BRANCH names one; the
   runner runs the full SonarQube check only with a complete connection (an organization for SonarQube Cloud) and a
   checked-out branch, under whose name the analysis is published (DEC-013 K18 Q2).
 """
@@ -67,22 +68,44 @@ expect("scripts/test-hooks.py" in workflows, "CI must run this self-test")
 for workflow in (REPO / ".github/workflows").glob("*.yml"):
     expect("  push:\n    branches: ['**']\n" in workflow.read_text(encoding="utf-8"),
            f"{workflow.name} must run on every pushed branch")
-# DEC-009, amendments 2027-01-01: the long jobs, and no other job, run for dev and main alone, whatever
-# the event. A pull request counts as its source branch (head_ref is empty for other events).
-DEV_AND_MAIN = "contains(fromJSON('[\"dev\", \"main\"]'), github.head_ref || github.ref_name)"
-LONG_JOBS = {"centralized-quality.yml": {"analysis-build", "sonarqube"},
-             "delivery-verification.yml": {"platform", "image"},
-             "integration-verification.yml": {"evidence"},
-             "principle-verification.yml": {"test-quality"}}
-for workflow in (REPO / ".github/workflows").glob("*.yml"):
-    jobs = re.split(r"(?m)^  (?=[\w-]+:$)", workflow.read_text(encoding="utf-8").split("\njobs:\n", 1)[1])
-    limited = {job.split(":", 1)[0] for job in jobs
-               if re.search(r"(?m)^    if: (?:.* && )?" + re.escape(DEV_AND_MAIN) + "$", job)}
-    expect(limited == LONG_JOBS.get(workflow.name, set()),
-           f"{workflow.name}: only {LONG_JOBS.get(workflow.name, set())} must be limited to dev and main, not {limited}")
-quality = (REPO / ".github/workflows/centralized-quality.yml").read_text(encoding="utf-8")
-expect("(!vars.SONAR_BRANCH || github.ref_name == vars.SONAR_BRANCH)" in quality,
-       "The SonarQube job must run on dev and main unless SONAR_BRANCH names one")
+# DEC-009, third amendment 2027-01-01: the long jobs, and no other job, are limited to pull requests to
+# dev or main; SonarQube also publishes the merged branch. The branch ruleset requires one gate job per
+# workflow, which needs every other job and has another name on a push.
+ON_PR = "github.event_name == 'pull_request'"
+PUBLISH = (ON_PR + " || (github.event_name == 'push' && contains(fromJSON('[\"dev\", \"main\"]'), github.ref_name) "
+           "&& (!vars.SONAR_BRANCH || github.ref_name == vars.SONAR_BRANCH))")
+LONG_JOBS = {"centralized-quality.yml": {"analysis-build": PUBLISH, "sonarqube": PUBLISH},
+             "delivery-verification.yml": {"platform": ON_PR, "image": ON_PR},
+             "integration-verification.yml": {"evidence": ON_PR},
+             "principle-verification.yml": {"test-quality": ON_PR}}
+gates = []
+for workflow in sorted((REPO / ".github/workflows").glob("*.yml")):
+    text = workflow.read_text(encoding="utf-8")
+    expect("  pull_request:\n    branches: [main, dev]\n" in text,
+           f"{workflow.name} must run on pull requests to dev and main")
+    jobs = dict((job.split(":", 1)[0], job) for job in
+                re.split(r"(?m)^  (?=[\w-]+:$)", text.split("\njobs:\n", 1)[1]) if re.match(r"[\w-]+:\n", job))
+    gate = jobs.pop("gate", "")
+    limited = {name: found[1] for name, job in jobs.items() if (found := re.search(r"(?m)^    if: (.+)$", job))}
+    expect(limited == LONG_JOBS.get(workflow.name, {}),
+           f"{workflow.name}: job conditions must be {LONG_JOBS.get(workflow.name, {})}, not {limited}")
+    needs = re.search(r"(?m)^    needs: \[(.+)\]$", gate)
+    expect(needs is not None and set(needs[1].split(", ")) == set(jobs),
+           f"{workflow.name}: the gate job must need every other job")
+    for part in ("    if: always()\n", "contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')",
+                 f"({ON_PR} && contains(needs.*.result, 'skipped'))", "        run: exit 1\n",
+                 f"    name: ${{{{ {ON_PR} && 'merge gate' || 'push result' }}}} ({workflow.stem})\n"):
+        expect(part in gate, f"{workflow.name}: the gate job lacks {part.strip()}")
+    gates.append(f"merge gate ({workflow.stem})")
+ruleset = json.loads((REPO / "config/github/branch-ruleset.json").read_text(encoding="utf-8"))
+rules = {rule["type"]: rule.get("parameters") for rule in ruleset["rules"]}
+expect(ruleset["enforcement"] == "active" and ruleset["bypass_actors"] == [], "The ruleset must bind everyone")
+expect(ruleset["conditions"]["ref_name"] == {"include": ["refs/heads/dev", "refs/heads/main"], "exclude": []},
+       "The ruleset must protect dev and main")
+expect({"pull_request", "required_status_checks", "non_fast_forward", "deletion"} <= set(rules),
+       f"The ruleset lacks a rule: {sorted(rules)}")
+required = [check["context"] for check in rules["required_status_checks"]["required_status_checks"]]
+expect(required == gates, f"The ruleset must require exactly the gate jobs {gates}, not {required}")
 for check in all_checks:
     for part in [p for p in check.command if p.startswith("scripts/")] + \
             [t for t in check.triggers if "*" not in t and "?" not in t]:
@@ -389,6 +412,6 @@ with tempfile.TemporaryDirectory(prefix="kbi hooks ") as temporary:
     subprocess.run([str(clone / "scripts/install-hooks.sh"), "--uninstall"], check=True, capture_output=True)
     expect(subprocess.run(["git", "-C", str(clone), "config", "core.hooksPath"]).returncode == 1, "uninstall")
 
-print("Hook checks passed: warning mode without a history (DEC-012), CI parity on every branch, long jobs on dev and main only, references, path selection, failure reporting, fast and slow tiers, "
+print("Hook checks passed: warning mode without a history (DEC-012), CI parity on every branch, long jobs on pull requests to dev and main, merge gates and ruleset, references, path selection, failure reporting, fast and slow tiers, "
       "the shared service build, recorded PMD and ArchUnit results, reuse of a clean run only for the same content, hook environment removal, commit-msg, no pre-commit or push hook, the installer, and the "
       "SonarQube publishing branches.")

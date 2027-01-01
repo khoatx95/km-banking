@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 class SignInIT extends Stack {
   @Test
   @Tag("AUTHN-006")
+  @Tag("AUTHN-16")
   void theSignInAsksForNewAuthenticationWithSecondFactor() {
     var query = start().query();
 
@@ -27,6 +28,7 @@ class SignInIT extends Stack {
 
   @Test
   @Tag("CONFIG-09")
+  @Tag("AUTHN-16")
   void completedSignInGivesSessionCookieThatNoScriptReads() {
     var started = start();
 
@@ -83,6 +85,7 @@ class SignInIT extends Stack {
   }
 
   @Test
+  @Tag("AUTHN-13")
   void stateIsUsedOnce() {
     var started = start();
     callback(started, KEYCLOAK.authorize(started.query(), login("reviewer")));
@@ -93,6 +96,7 @@ class SignInIT extends Stack {
   }
 
   @Test
+  @Tag("AUTHN-13")
   void theAnswerOfAnotherBrowsersSignInIsRefused() {
     var mine = start();
     var theirs = start();
@@ -109,6 +113,7 @@ class SignInIT extends Stack {
   }
 
   @Test
+  @Tag("AUTHN-14")
   void anIdTokenOfAnotherSignInIsRefused() {
     var started = start();
     KEYCLOAK.nonceOverride = "another";
@@ -158,12 +163,14 @@ class SignInIT extends Stack {
   @Tag("AUTHN-05")
   @Tag("AUTHN-06")
   @Tag("AUTHN-006")
-  void anIdTokenOfAnotherIssuerAudienceOrSignatureIsRefused() {
+  @Tag("AUTHN-15")
+  void anExpiredIdTokenOrOneOfAnotherIssuerAudienceOrSignatureIsRefused() {
     List<Runnable> forgeries =
         List.of(
             () -> KEYCLOAK.issuer = "https://attacker.example/realms/kbi",
             () -> KEYCLOAK.audience = "another-client",
-            () -> KEYCLOAK.unsignedByUs = true);
+            () -> KEYCLOAK.unsignedByUs = true,
+            () -> KEYCLOAK.identitySeconds = -300);
     for (Runnable forge : forgeries) {
       KEYCLOAK.reset();
       forge.run();

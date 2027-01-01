@@ -81,7 +81,13 @@ def production_annotations(sources):
     return {m.group(1) for text in sources for m in re.finditer(r"@(?:[\w$]+\.)*([A-Z][\w$]*)", text)}
 
 
-def detect_capabilities(catalog, communication, adapters, dependencies, annotations, patterns, contracts):
+def setting_names(texts):
+    """Names of the settings in application*.yaml and .properties texts: the last part of each key."""
+    return {m.group(1) for text in texts for m in re.finditer(r"^\s*(?:[\w-]+\.)*([\w-]+)\s*[:=]", text, re.M)}
+
+
+def detect_capabilities(catalog, communication, adapters, dependencies, annotations, patterns, contracts,
+                        settings=frozenset()):
     """{capability: [evidence, ...]} for each capability with evidence."""
     found = {}
     for capability, spec in catalog["capabilities"].items():
@@ -91,6 +97,7 @@ def detect_capabilities(catalog, communication, adapters, dependencies, annotati
         evidence += [f"dependency {d}" for d in detect.get("dependencies", []) if d in dependencies]
         evidence += [f"@{a}" for a in detect.get("annotations", []) if a in annotations]
         evidence += [f"pattern {p}" for p in detect.get("patterns", []) if p in patterns]
+        evidence += [f"setting {s}" for s in detect.get("settings", []) if s in settings]
         if detect.get("contracts") and contracts:
             evidence.append("contracts under api/")
         if evidence:
