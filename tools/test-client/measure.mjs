@@ -11,6 +11,15 @@ const times = (answers) => {
   return { count: sorted.length, p50: percentile(sorted, 0.5), p95: percentile(sorted, 0.95), p99: percentile(sorted, 0.99) };
 };
 
+/**
+ * How many status requests are due after `elapsed` milliseconds, when the load rises evenly from
+ * nothing to `rate` requests a second over `rise` milliseconds and then stays there (DEC-040).
+ */
+export function dueBy(elapsed, rate, rise) {
+  if (elapsed < rise) return Math.floor((rate * elapsed * elapsed) / (2000 * rise));
+  return Math.floor((rate * (elapsed - rise / 2)) / 1000);
+}
+
 /** A step request is every request but a file upload (NFR-001). */
 const isStep = (answer) => !(answer.method === "PUT" && answer.route.includes("/files/"));
 

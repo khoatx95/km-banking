@@ -6,11 +6,11 @@ The load test of PRD-004 starts 50 status requests a second at once, against ser
 started. In some runs `gateway` then answers HTTP 503 for about half a minute. Whether the test or
 the services change.
 
-- Status: pending
+- Status: decided
 - Conflict / relationship IDs: none
 - Opened: 2026-12-31
-- Decided: pending
-- Decision maker: pending
+- Decided: 2027-01-01
+- Decision maker: the repository owner (user)
 - Supersedes / superseded by: none
 
 ## Why
@@ -63,7 +63,14 @@ Question: what should change?
 
 ### User decision
 
-Pending.
+On 2027-01-01, asked whether to go with option A, run the full load test, and fix the ZAP port and the
+README at the same time, the user answered "Go ahead for all with your suggestion".
+
+- Option A: the load rises over the first minute and every answer still counts.
+- Scope: the load test of PRD-004 AC-016, `tools/test-client/load.mjs`. No target, service, limit or
+  resource changes.
+- The rate check counts from the end of the rise; the response times and server errors count every
+  answer, the rise included.
 
 ## Trade-offs
 

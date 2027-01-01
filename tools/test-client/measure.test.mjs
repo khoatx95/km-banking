@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { measure, percentile } from "./measure.mjs";
+import { dueBy, measure, percentile } from "./measure.mjs";
 
 test("a percentile is the value of the nearest rank", () => {
   const values = Array.from({ length: 100 }, (_, index) => index + 1);
@@ -24,4 +24,14 @@ test("uploads are no step requests, and only a status from 500 is a server error
   assert.equal(measured.stepsAtRate.count, 2);
   assert.equal(measured.stepsAtRate.p95, 20);
   assert.equal(measured.uploads.p95, 900);
+});
+
+test("the load rises evenly from nothing and then keeps its rate", () => {
+  const due = (seconds) => dueBy(seconds * 1000, 50, 60_000);
+  assert.equal(due(0), 0);
+  assert.equal(due(30), 375);
+  assert.equal(due(60), 1500);
+  assert.equal(due(61), 1550);
+  assert.equal(due(660), 31_500);
+  assert.equal(dueBy(2000, 50, 0), 100);
 });

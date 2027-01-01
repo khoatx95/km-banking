@@ -44,8 +44,11 @@ python3 scripts/test-load.py --journeys 100 --minutes 6 --rate-minutes 3   # a s
 
 - The generator ([load.mjs](load.mjs)) gets 150 addresses of its own on the network `edge`, so that
   each phone stays below the limits per address; no limit is raised.
-- 100 applications wait and are asked for their status 50 times a second (NFR-001) for the first 10
-  minutes, while the accounts are opened at a steady rate.
+- 100 applications wait and are asked for their status. The number rises evenly from nothing to 50
+  times a second over the first minute
+  ([DEC-040](../../knowledge/decisions/DEC-040-load-at-the-start-of-the-load-test.md)) and then stays
+  there for 10 minutes (NFR-001), while the accounts are opened at a steady rate. The answers of that
+  first minute are judged like all others.
 - Then 1,000 waiting cases are put into the review queue, two blocklists of 50,000 numbers and 20
   hold requests are made, and staff sign in and load the console's pages (NFR-003, NFR-007).
 - It exits 1 when a target is missed, or when Docker restarted a container during the run. The

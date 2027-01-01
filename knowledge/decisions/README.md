@@ -71,7 +71,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-037](DEC-037-telemetry-over-tls.md) Traces and metrics over TLS | none | Certificates for Jaeger and Prometheus, TLS-only receivers, senders that trust the local authority alone | decided |
 | [DEC-038](DEC-038-staff-console-choices.md) Waiting lists, blocklist check, export and speed of the staff console | none | `console`, legal hold operations of `audit`, blocklist operations of `screening` (PRD-004) | decided |
 | [DEC-039](DEC-039-channel-platform-choices.md) Platform choices of the onboarding channels | PC-011, PC-064, PAT-049, STC-017, STC-047 | `gateway`, `bff` and `console`: gateway product, pages, staff sessions, sign-in address, session length (PRD-004) | decided |
-| [DEC-040](DEC-040-load-at-the-start-of-the-load-test.md) The load at the start of the load test | none | Whether the load test lets its load rise or `gateway` and `bff` take full load at once (PRD-004 AC-016) | pending |
+| [DEC-040](DEC-040-load-at-the-start-of-the-load-test.md) The load at the start of the load test | none | The load test of PRD-004 AC-016 lets its load rise over the first minute; `gateway` and `bff` stay as they are | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

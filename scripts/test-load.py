@@ -4,7 +4,7 @@
 The stack is the one of scripts/test-journey.py. The load generator (tools/test-client/load.mjs) runs
 in the test client's container, on the network `edge`, with addresses of its own, so that the limits
 per address hold and are not raised. It opens --journeys accounts in --minutes while further phones
-ask for their status --rate times a second. Then 1,000 waiting cases are put into the review queue,
+ask for their status, rising over the first minute to --rate times a second (DEC-040). Then 1,000 waiting cases are put into the review queue,
 and staff sign in and load the console's pages.
 
 It judges NFR-001 (a step request within 500 ms at p95 at 50 requests a second; gateway and bff add at
