@@ -102,4 +102,12 @@ class OperationTest {
     assertThat(new ProviderFailureException(Failure.GATEWAY).getMessage())
         .isEqualTo("the provider call failed: GATEWAY");
   }
+
+  @Test
+  void theWaitThatProviderAskedForIsKept() {
+    var wait = Duration.ofSeconds(7);
+
+    assertThat(new ProviderFailureException(Failure.THROTTLED, wait).retryAfter()).isEqualTo(wait);
+    assertThat(new ProviderFailureException(Failure.THROTTLED).retryAfter()).isNull();
+  }
 }

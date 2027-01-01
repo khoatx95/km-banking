@@ -1,6 +1,7 @@
 package com.kbi.gateway.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -48,5 +49,30 @@ class ClientWindowsTest {
     assertThat(ClientKey.of("2001:db8:1:2::1"))
         .isEqualTo(ClientKey.of("2001:db8:1:2:ffff:ffff:ffff:ffff"));
     assertThat(ClientKey.of("2001:db8:1:2::1")).isNotEqualTo(ClientKey.of("2001:db8:1:3::1"));
+  }
+
+  @Test
+  void requestThatLeavesTheWindowMakesRoomForOneOnly() {
+    var windows = windows();
+    for (int second : new int[] {50, 55, 59, 110}) {
+      assertThat(windows.admit(START.plusSeconds(second), false)).isEmpty();
+    }
+
+    assertThat(windows.admit(START.plusSeconds(111), false)).contains(Duration.ofSeconds(4));
+  }
+
+  @Test
+  void limitOfOneIsTheSmallest() {
+    var one = new Limit(1, Duration.ofMinutes(1));
+    var windows = new ClientWindows(one, one);
+
+    assertThat(windows.admit(START, false)).isEmpty();
+    assertThat(windows.admit(START, false)).contains(Duration.ofMinutes(1));
+    assertThatThrownBy(() -> new Limit(0, Duration.ofMinutes(1)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new Limit(1, Duration.ZERO))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new Limit(1, Duration.ofMinutes(-1)))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }

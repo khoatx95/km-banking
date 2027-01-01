@@ -39,4 +39,10 @@ class FieldTest {
     }
     assertThatThrownBy(() -> Field.ofKey("risk")).isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void valueOfPersonIsNotWrittenByToString() {
+    assertThat(new FieldValue("012345678901", DataSource.CHIP))
+        .hasToString("FieldValue[source=CHIP]");
+  }
 }
