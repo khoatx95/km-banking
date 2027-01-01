@@ -2,7 +2,7 @@
 
 Engineering knowledge, verification tooling and applications of KM Banking.
 
-Fourteen applications exist: [gateway](services/gateway/README.md), the only way in from outside;
+Fifteen applications exist: [gateway](services/gateway/README.md), the only way in from outside;
 [bff](services/bff/README.md), the API of the app behind it; [audit](services/audit/README.md), the tamper-evident audit log of
 customer onboarding; [application](services/application/README.md), the consent and encrypted
 customer data of each onboarding application; [onboarding](services/onboarding/README.md), the
@@ -12,13 +12,13 @@ watchlist, blocklist and duplicate checks; [ekyc](services/ekyc/README.md), the 
 captured identity card and face; [risk](services/risk/README.md), the approve, review or reject
 decision; [review](services/review/README.md), case review by two people;
 [provisioning](services/provisioning/README.md), the opening and closing of accounts;
+[console](services/console/README.md), the pages of staff;
 [notification](services/notification/README.md), push, SMS and email messages about applications;
 [document](services/document/README.md), the encrypted files, read grants and signed
 terms of each application; and [integration](services/integration/README.md), the adapters to
 every outside system, which talk to [simulated providers](deploy/local/simulator/README.md). They run
-on the local Docker Compose stack with synthetic data. The staff console of
-[PRD-004](docs/prd/PRD-004-onboarding-channels.md) is not built yet, so an application that needs
-review stops there. A [test client](tools/test-client/README.md) plays the app.
+on the local Docker Compose stack with synthetic data. The mobile app is not built; a
+[test client](tools/test-client/README.md) plays it.
 
 ## Layout
 

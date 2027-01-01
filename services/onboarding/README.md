@@ -21,9 +21,8 @@ Operators list the applications in `MANUAL_RECOVERY` at `GET /v1/applications?st
 
 ## Status
 
-The services that carry most steps (`document`, `ekyc`, `screening`, `risk`, `review`,
-`provisioning`, `notification`) are not built. Starting an application is therefore off unless
-`ONBOARDING_NEW_APPLICATIONS` is `true`, and no journey runs end to end.
+Starting an application is off unless `ONBOARDING_NEW_APPLICATIONS` is `true`. The
+[journey test](../../scripts/test-journey.py) sets it and runs an application to `COMPLETED`.
 
 - Base package: `com.kbi.onboarding`
 - Java 21, Spring Boot, PostgreSQL, Kafka, Keycloak (service and operator tokens), step tokens of
@@ -46,7 +45,7 @@ One Maven module, hexagonal
 
 Contracts are in [api/openapi.yaml](api/openapi.yaml) and [api/asyncapi.yaml](api/asyncapi.yaml). The
 API of [`identity`](../identity/README.md) that this service calls follows what was fixed here, as do
-the result events read from services that are not built
+the result events read from the services that were built later
 ([DEC-025](../../knowledge/decisions/DEC-025-onboarding-orchestrator-choices.md)).
 
 ## Build and test

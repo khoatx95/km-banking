@@ -4,6 +4,9 @@ Each application, with its responsibility:
 
 | Application | Responsibility |
 |---|---|
+| [gateway](gateway/README.md) | The only way in from outside (PRD-004) |
+| [bff](bff/README.md) | The API of the app behind the gateway (PRD-004) |
+| [console](console/README.md) | The pages of staff (PRD-004) |
 | [audit](audit/README.md) | Tamper-evident audit log of customer onboarding (PRD-003) |
 | [application](application/README.md) | Consent and encrypted, versioned customer data of each onboarding application (PRD-001) |
 | [onboarding](onboarding/README.md) | The workflow and status of each onboarding application (PRD-001) |

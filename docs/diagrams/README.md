@@ -14,8 +14,8 @@ flows below.
   [C4 model](../../knowledge/architecture/c4/workspace.dsl) take precedence. No check compares the images
   with the code.
 - The diagrams mark the provisioning and notification services, the mobile app with its BFF and the
-  review console as not built. The two services have been built since; the diagrams have not been
-  redrawn. The mobile app, its BFF and the review console are still not built.
+  review console as not built. The two services, the BFF and the console have been built since; the
+  diagrams have not been redrawn. The mobile app is still not built.
 
 ## Architecture
 
