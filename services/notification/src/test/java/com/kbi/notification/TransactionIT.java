@@ -17,6 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -90,14 +92,17 @@ class TransactionIT extends Stack {
   @Tag("RESOURCE-002")
   void lockedRecordsTimeOutAsProblemsWithinThePoolLimit() throws SQLException {
     var waiting = new ArrayList<CompletableFuture<Api.Answer>>();
+    // Every request has its own thread, so that all wait at once. The common pool decides for
+    // itself how many run together, and the later ones then wait after the earlier ones.
     try (Connection blocker = administrator();
-        Statement statement = blocker.createStatement()) {
+        Statement statement = blocker.createStatement();
+        ExecutorService clients = Executors.newVirtualThreadPerTaskExecutor()) {
       statement.execute("lock table outbox_event in access exclusive mode");
       final Instant asked = Instant.now();
       for (int request = 0; request < 14; request++) {
         waiting.add(
             CompletableFuture.supplyAsync(
-                () -> api().post("/v1/dead-letter-replays", operator(), "")));
+                () -> api().post("/v1/dead-letter-replays", operator(), ""), clients));
       }
       await()
           .atMost(Duration.ofSeconds(4))
