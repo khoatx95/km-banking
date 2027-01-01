@@ -2245,11 +2245,11 @@
         {
           "tool": "pit",
           "rule": "mutation-score",
-          "gate": false,
+          "gate": true,
           "check": "scripts/check-test-quality.py"
         }
       ],
-      "unverified": "Dependency isolation is checked; test effectiveness (PIT) is report-only."
+      "unverified": "Dependency isolation is checked; test effectiveness is gated for the domain code only, at a 90% mutation score (DEC-042)."
     },
     {
       "id": "testing/test-behavior-not-implementation",
@@ -2265,16 +2265,16 @@
         "ArchUnit"
       ],
       "catalogVerification": "Behavioral assertions and restricted mocking patterns",
-      "state": "report-only",
+      "state": "enforced",
       "verifiers": [
         {
           "tool": "pit",
           "rule": "mutation-score",
-          "gate": false,
+          "gate": true,
           "check": "scripts/check-test-quality.py"
         }
       ],
-      "unverified": "Mocking patterns are not restricted."
+      "unverified": "Mocking patterns are not restricted. The 90% mutation score covers the domain code only (DEC-042)."
     },
     {
       "id": "testing/testing-pyramid",
@@ -2465,12 +2465,12 @@
         "PIT"
       ],
       "catalogVerification": "Previously specified behavior remains correct",
-      "state": "report-only",
+      "state": "enforced",
       "verifiers": [
         {
           "tool": "pit",
           "rule": "mutation-score",
-          "gate": false,
+          "gate": true,
           "check": "scripts/check-test-quality.py"
         },
         {
@@ -2486,7 +2486,7 @@
           "check": "scripts/check-test-quality.py"
         }
       ],
-      "unverified": "Report-only unless a service decides thresholds (DEC-001)."
+      "unverified": "The mutation score of the domain code is gated at 90% (DEC-042); line and branch coverage are report-only (DEC-001)."
     },
     {
       "id": "observability/observable-by-design",
@@ -3226,7 +3226,7 @@
           "check": ".github/workflows/principle-verification.yml"
         }
       ],
-      "unverified": "Coverage and mutation thresholds are not decided (DEC-001); service profiles may set them."
+      "unverified": "Coverage thresholds are not decided (DEC-001); service profiles may set them. The mutation score is gated at 90% (DEC-042)."
     },
     {
       "id": "software-factory/documentation-as-code",

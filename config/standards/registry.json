@@ -2247,7 +2247,7 @@
           "check": "scripts/check-policies.sh"
         }
       ],
-      "manualReview": "Whether the unit tests assert the behavior that matters; coverage and mutation results are report-only (DEC-001)."
+      "manualReview": "Whether the unit tests assert the behavior that matters; coverage is report-only (DEC-001) and the mutation score of the domain code is gated at 90% (DEC-042)."
     },
     {
       "id": "STD-TEST-02",
@@ -2465,6 +2465,7 @@
           "check": "scripts/check-integration-tests.py"
         }
       ],
+      "manualReview": "Before a release, run python3 scripts/test-penetration.py: every defence holds. No workflow runs it (DEC-042).",
       "unverified": "Access-control and abuse scenarios are the behavioral rules of knowledge/standards/16-security-gates.md. ZAP waits for a deployed service (SEC-13, trigger deployment). The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
@@ -2483,7 +2484,7 @@
         "JaCoCo check",
         "PIT (optional mutation testing)"
       ],
-      "state": "report-only",
+      "state": "enforced",
       "verifiers": [
         {
           "tool": "jacoco",
@@ -2500,11 +2501,11 @@
         {
           "tool": "pit",
           "rule": "mutation-score",
-          "gate": false,
+          "gate": true,
           "check": "scripts/check-test-quality.py"
         }
       ],
-      "unverified": "No factory-wide threshold is decided (DEC-001); a service may set one through a decided record."
+      "unverified": "Every service keeps a 90% mutation score of its domain code (DEC-042). No line or branch threshold is decided (DEC-001); a service may set one through a decided record."
     },
     {
       "id": "STD-TEST-09",

@@ -4,11 +4,11 @@
 
 Which mutation score a service must keep, which code is mutated, and when the penetration test runs.
 
-- Status: pending
+- Status: decided
 - Conflict / relationship IDs: none
 - Opened: 2027-01-01
-- Decided: pending
-- Decision maker: pending
+- Decided: 2027-01-01
+- Decision maker: user
 - Supersedes / superseded by: none
 
 ## Why
@@ -36,8 +36,7 @@ Facts on 2027-01-01:
 
 ## When
 
-Before a threshold or a workflow is added. Until then PIT stays report-only and the penetration test is run by
-hand. Review Q3 when a hosting environment exists.
+From 2027-01-01, in every service. Review Q3 when a hosting environment exists.
 
 ## How
 
@@ -68,7 +67,14 @@ hand. Review Q3 when a hosting environment exists.
 
 ### User decision
 
-Pending. Asked: which option for Q1, Q2 and Q3?
+On 2027-01-01, asked whether to go with option A for DEC-043 and for all three questions of DEC-042 and then
+open a pull request to `dev`, the user answered "Go ahead for all with your suggestion".
+
+- Q1, option A: each service keeps a mutation score of at least 90%, set in its `test-quality.json`.
+- Q2, option A: only the `domain` package is mutated; the PIT configuration does not change.
+- Q3, option A: the penetration test is run by hand before a release; `STD-TEST-07` names it as a manual review.
+- Conditions: review Q3 when a hosting environment exists. Line and branch coverage stay report-only
+  ([DEC-001](DEC-001-principle-verification-tooling.md)).
 
 ## Trade-offs
 

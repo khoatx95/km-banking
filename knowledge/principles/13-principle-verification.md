@@ -33,7 +33,7 @@ registry makes that explicit and keeps it accurate as principles and tools chang
 | [config/principles/registry.json](../../config/principles/registry.json) | Principle to verifier mapping, with state and unverified scope |
 | [config/schemas/principle-registry.schema.json](../../config/schemas/principle-registry.schema.json) | Registry structure |
 | `scripts/check-principles.py` | Registry validator; CI job `registry` |
-| [DEC-001](../decisions/DEC-001-principle-verification-tooling.md) | Which tools were adopted, the report-only coverage and mutation metrics, SpotBugs not adopted |
+| [DEC-001](../decisions/DEC-001-principle-verification-tooling.md) | Which tools were adopted, the coverage and mutation metrics, report-only at first, SpotBugs not adopted |
 | [DEC-002](../decisions/DEC-002-vulnerability-and-api-compatibility-gates.md) | Gates: CRITICAL vulnerabilities with a fix, and breaking API changes, fail unless a decided record accepts them |
 | `.github/workflows/principle-verification.yml` | CI jobs for the verifiers added by DEC-001 |
 | [Verification follow-ups](../follow-ups/01-verification-follow-ups.md) | Deferred and not-yet-applicable entries, grouped by the `trigger` that lets them apply |
@@ -51,7 +51,7 @@ Verifiers and their guides:
 | [Spectral and openapi-diff](../../config/spectral/README.md) | `./scripts/check-api.sh` | API First, Consistent Error Handling (RFC 9457), backward compatibility |
 | [Conftest and JSON Schema](../../config/conftest/README.md) | `./scripts/check-policies.sh` | Policy as Code, Standardization, Health Awareness, Structured Logging (DEC-013 K11) |
 | [SQLFluff and schema conventions](../../config/sql/README.md) | `./scripts/check-sql.sh` | Schema Evolution, Data Integrity (DEC-013 K11) |
-| [JaCoCo and PIT](../../config/test-quality/README.md) | `python3 scripts/check-test-quality.py` | Regression Prevention, Test Behavior (report-only) |
+| [JaCoCo and PIT](../../config/test-quality/README.md) | `python3 scripts/check-test-quality.py` | Regression Prevention, Test Behavior (mutation score gated at 90%, DEC-042; coverage report-only) |
 | [k6](../../config/k6/README.md) | `./scripts/check-performance.sh` | Capacity Awareness, Tail Latency Awareness (once services exist) |
 | [SonarQube](../../config/sonarqube/README.md) | `python3 scripts/check-quality.py` | Quality Gates |
 
