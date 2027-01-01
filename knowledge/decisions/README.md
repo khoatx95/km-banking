@@ -74,6 +74,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-040](DEC-040-load-at-the-start-of-the-load-test.md) The load at the start of the load test | none | The load test of PRD-004 AC-016 lets its load rise over the first minute; `gateway` and `bff` stay as they are | decided |
 | [DEC-041](DEC-041-console-sign-in-and-load-evidence.md) Evidence for the console's sign-in and for the load test | none | `STD-SEC-04`: required sign-in tests for OpenID Connect clients. `STD-TEST-06`: the load test stays a run by hand | decided |
 | [DEC-042](DEC-042-mutation-threshold-and-penetration-test.md) Mutation threshold, mutation scope and the place of the penetration test | none | `test-quality.json` and the PIT scope of every service; when `scripts/test-penetration.py` runs | pending |
+| [DEC-043](DEC-043-reuse-of-a-phone-verification.md) Reuse of a phone verification | none | How long and how often a confirmed phone verification starts an application, in `identity` and `onboarding` | pending |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no
