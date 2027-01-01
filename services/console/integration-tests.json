@@ -14,6 +14,7 @@
     "external-http-client",
     "jwt-authentication",
     "observability",
+    "oidc-client",
     "rbac",
     "relational-database",
     "rest-api",

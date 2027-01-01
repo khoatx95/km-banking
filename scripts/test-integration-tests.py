@@ -247,6 +247,17 @@ with tempfile.TemporaryDirectory(prefix="kbi integration ") as temporary:
                          encoding="utf-8")
     expect(services, 2, "build command failed with exit code 1")
 
+# A browser sign-in client is found by its setting names (DEC-041).
+_catalog = integration_tests.registry()
+_settings = integration_tests.setting_names(["console:\n  keycloak:\n    authorization-uri: x\n"])
+_found = integration_tests.detect_capabilities(_catalog, set(), set(), set(), set(), set(), False, _settings)
+assert _found.get("oidc-client") == ["setting authorization-uri"], _found
+assert "oidc-client" not in integration_tests.detect_capabilities(
+    _catalog, set(), set(), set(), set(), set(), False,
+    integration_tests.setting_names(["token-uri: x\n"]))
+assert {"AUTHN-13", "AUTHN-14", "AUTHN-15", "AUTHN-16"} <= set(
+    integration_tests.required_rules(_catalog, ["oidc-client"]))
+
 print("Integration test evidence checks passed: explicit skip; passing rules with class, nested and parameterized "
       "tags; missing tags, tests that did not run, failed, erroring and skipped tests; invalid not-applicable "
       "entries and capabilities; detected capabilities; missing reports and failed builds; waivers; security rules "

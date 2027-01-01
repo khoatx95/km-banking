@@ -41,7 +41,7 @@ registry drift apart.
 | [DEC-004](../decisions/DEC-004-standards-enforcement.md) | Adopted checks: links, test naming, Hibernate schema settings, Conventional Commits, NullAway, exception handling |
 | [Verification follow-ups](../follow-ups/01-verification-follow-ups.md) | Deferred and not-yet-applicable standards, grouped by trigger |
 | [config/standards/integration-tests.json](../../config/standards/integration-tests.json) | The 181 rules of the [integration test catalog](15-integration-tests.md): categories, capabilities and their detection, applicability and verification ([DEC-007](../decisions/DEC-007-integration-tests.md)) |
-| [config/standards/security-gates.json](../../config/standards/security-gates.json) | The 20 gates and 78 rules of the [security gate catalog](16-security-gates.md): verifiers, states, added capabilities and applicability ([DEC-008](../decisions/DEC-008-security-quality-gates.md)) |
+| [config/standards/security-gates.json](../../config/standards/security-gates.json) | The 20 gates and 82 rules of the [security gate catalog](16-security-gates.md): verifiers, states, added capabilities and applicability ([DEC-008](../decisions/DEC-008-security-quality-gates.md)) |
 | [config/standards/asvs.json](../../config/standards/asvs.json) | The OWASP ASVS 5.0.0 Level 1 and 2 requirements, each checked by named rules, a manual review, a recorded gap, or not applicable ([DEC-013](../decisions/DEC-013-factory-rules.md#rules) K11 Q12); validated by `scripts/check-standards-registry.py` |
 
 Checks added for the standards:

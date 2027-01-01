@@ -29,6 +29,7 @@ Static rules, scans and thresholds apply to every service. A behavioral rule app
 |---|---|---|
 | `security` | The service uses Spring Security | `spring-boot-starter-security`, `spring-boot-starter-oauth2-resource-server`, `spring-boot-starter-security-oauth2-resource-server`, `spring-boot-starter-oauth2-client`, `spring-boot-starter-security-oauth2-client`, `spring-security-config`, `spring-security-web`; `@EnableWebSecurity`, `@EnableWebFluxSecurity`, `@EnableMethodSecurity` |
 | `password-authentication` | The service verifies passwords it stores | declared only |
+| `oidc-client` | The service signs people in as an OpenID Connect client ([DEC-041](../decisions/DEC-041-console-sign-in-and-load-evidence.md)) | the setting `authorization-uri` in `application*.yaml` or `.properties`; a client configured in another way declares it |
 | `encryption` | The service encrypts data at rest | declared only |
 
 A conditional rule depends on a feature the service may not have, such as refresh tokens or CORS for browser clients. It may be listed in `notApplicable` with a reason. An unconditional rule can only be waived by a decided record, with an expiry date (DEC-008 Q2).
@@ -82,7 +83,7 @@ Decided thresholds ([DEC-008](../decisions/DEC-008-security-quality-gates.md)):
 
 A behavioral rule is verified exactly like an integration rule: an `*IT` test carries `@Tag("<RULE-ID>")`, for example `@Tag("AUTHN-06")`. When a rule names another rule in *Same as*, a passing test tagged with either ID counts for both.
 
-Token validation rules (`AUTHN-02` to `AUTHN-07`, and `AUTHN-004` to `AUTHN-006` of the integration catalog) need real signed tokens. Their test classes must not use the `jwt()`, `opaqueToken()`, `mockJwt()` or `mockOpaqueToken()` request post-processors, `@WithMockUser` or `@WithUserDetails`, or a mocked `JwtDecoder` or `OpaqueTokenIntrospector` (DEC-008 Q3).
+Token validation rules (`AUTHN-02` to `AUTHN-07`, `AUTHN-14`, `AUTHN-15`, and `AUTHN-004` to `AUTHN-006` of the integration catalog) need real signed tokens. Their test classes must not use the `jwt()`, `opaqueToken()`, `mockJwt()` or `mockOpaqueToken()` request post-processors, `@WithMockUser` or `@WithUserDetails`, or a mocked `JwtDecoder` or `OpaqueTokenIntrospector` (DEC-008 Q3).
 
 ### Static rules
 
@@ -119,6 +120,10 @@ Gates: SEC-04. Catalog tools: Spring Security Test, MockMvc, JUnit, Testcontaine
 | AUTHN-10 | Incorrect credentials | Authentication fails | always with `password-authentication` | AUTHN-002 |
 | AUTHN-11 | Refresh token replay when rotation enabled | Rejected | conditional with `jwt-authentication` | — |
 | AUTHN-12 | Password storage | Approved password hashing algorithm | always with `password-authentication` | — |
+| AUTHN-13 | Sign-in answer with a foreign or used state | Rejected, no session | always with `oidc-client` | — |
+| AUTHN-14 | ID token with the nonce of another sign-in | Rejected, no session | always with `oidc-client` | — |
+| AUTHN-15 | ID token of another issuer, audience or signature, or expired | Rejected, no session | always with `oidc-client` | — |
+| AUTHN-16 | Authorization code flow with PKCE | S256 challenge sent, verifier sent with the code | always with `oidc-client` | — |
 
 ### AUTHZ Authorization
 

@@ -990,26 +990,38 @@
     {
       "id": "V10.1.1",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No service is an OAuth or OpenID Connect client yet; revisit when one is."
+      "status": "checked",
+      "evidence": [
+        "services/console/src/test/java/com/kbi/console/SignInIT.java"
+      ],
+      "note": "console keeps the tokens in its database; the browser gets only a session cookie."
     },
     {
       "id": "V10.1.2",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No service is an OAuth or OpenID Connect client yet; revisit when one is."
+      "status": "checked",
+      "rules": [
+        "AUTHN-13",
+        "AUTHN-14",
+        "AUTHN-16"
+      ],
+      "note": "State, nonce and PKCE verifier are random, made for one sign-in and bound to it; the state is bound to the browser by a cookie."
     },
     {
       "id": "V10.2.1",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No service is an OAuth or OpenID Connect client yet; revisit when one is."
+      "status": "checked",
+      "rules": [
+        "AUTHN-13",
+        "AUTHN-16"
+      ],
+      "note": "Code flow with PKCE and a state bound to the browser."
     },
     {
       "id": "V10.2.2",
       "level": 2,
       "status": "not-applicable",
-      "note": "No service is an OAuth or OpenID Connect client yet; revisit when one is."
+      "note": "The one OpenID Connect client, console, uses one authorization server."
     },
     {
       "id": "V10.3.1",
@@ -1048,127 +1060,136 @@
       "id": "V10.4.1",
       "level": 1,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V10.4.2",
       "level": 1,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V10.4.3",
       "level": 1,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V10.4.4",
       "level": 1,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V10.4.5",
       "level": 1,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V10.4.6",
       "level": 2,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V10.4.7",
       "level": 2,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V10.4.8",
       "level": 2,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V10.4.9",
       "level": 2,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V10.4.10",
       "level": 2,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V10.4.11",
       "level": 2,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V10.5.1",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No service is an OAuth or OpenID Connect client yet; revisit when one is."
+      "status": "checked",
+      "rules": [
+        "AUTHN-14"
+      ],
+      "note": "The nonce of the ID token must be the one of the sign-in."
     },
     {
       "id": "V10.5.2",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No service is an OAuth or OpenID Connect client yet; revisit when one is."
+      "status": "checked",
+      "evidence": [
+        "services/console/src/test/java/com/kbi/console/DatabaseIT.java"
+      ],
+      "note": "A person is identified by the sub claim."
     },
     {
       "id": "V10.5.3",
       "level": 2,
       "status": "not-applicable",
-      "note": "No service is an OAuth or OpenID Connect client yet; revisit when one is."
+      "note": "The client reads no authorization server metadata: its addresses and issuer are configured."
     },
     {
       "id": "V10.5.4",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No service is an OAuth or OpenID Connect client yet; revisit when one is."
+      "status": "checked",
+      "rules": [
+        "AUTHN-15"
+      ],
+      "note": "The ID token audience must contain the client ID of console."
     },
     {
       "id": "V10.5.5",
       "level": 2,
       "status": "not-applicable",
-      "note": "No service is an OAuth or OpenID Connect client yet; revisit when one is."
+      "note": "The client does not use back-channel logout."
     },
     {
       "id": "V10.6.1",
       "level": 2,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V10.6.2",
       "level": 2,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V10.7.1",
       "level": 2,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V10.7.2",
       "level": 2,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V10.7.3",
       "level": 2,
       "status": "manual",
-      "note": "No authorization server is chosen yet; review its configuration with the first one."
+      "note": "Keycloak is the authorization server; review its realm configuration (scripts/platform_local.py)."
     },
     {
       "id": "V11.1.1",
