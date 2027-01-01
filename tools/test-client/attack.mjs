@@ -71,11 +71,11 @@ const attempt = (verification, code) =>
 const wrong = (code) => String((Number(code) + 1) % 1_000_000).padStart(6, "0");
 
 /** Every step of a customer, with a body that the step would take from its owner. */
-function steps(phone) {
+function steps(phone, { purpose, version }) {
   const digest = "0".repeat(64);
   return [
     ["GET", "", {}],
-    ["POST", "/consents", { json: { purpose: "DATA_PROCESSING", textVersion: "1" } }],
+    ["POST", "/consents", { json: { purpose, textVersion: version } }],
     ["POST", "/data", { json: { values: { occupation: "Attacker" } } }],
     ["POST", "/passkey-options", {}],
     ["POST", "/passkeys", { json: phone.register("x".repeat(43), "localhost", ORIGIN) }],
@@ -91,7 +91,9 @@ function steps(phone) {
 const title = (method, path) => `${method} ${path.replace(/[0-9a-f-]{36}/, "{id}") || "status"}`;
 
 async function otherCustomers(victim, attacker) {
-  for (const [method, path, options] of steps(attacker.phone)) {
+  // A consent to a text that is not the current one is refused before anyone looks at the owner.
+  const { texts } = parsed(await call("GET", "/consent-texts"));
+  for (const [method, path, options] of steps(attacker.phone, texts[0])) {
     const key = method === "POST" ? randomUUID() : undefined;
     judge("object access", `${title(method, path)} of another customer`, NOT_MINE,
       await call(method, victim.path + path, { ...options, key, token: attacker.token }));
