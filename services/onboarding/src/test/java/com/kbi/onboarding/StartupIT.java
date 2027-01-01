@@ -48,6 +48,13 @@ class StartupIT extends Stack {
   @Test
   @Tag("START-002")
   void restartOfTheListenersDoesNotStartTheReplay() {
+    // A listener that is stopped while it joins its group can take long to leave it, and the
+    // group then gives no partitions to the next one for that long.
+    var consumer = listeners.getListenerContainer("results");
+    await()
+        .atMost(Duration.ofSeconds(30))
+        .untilAsserted(() -> assertThat(consumer.getAssignedPartitions()).isNotEmpty());
+
     listeners.stop();
     listeners.start();
 
