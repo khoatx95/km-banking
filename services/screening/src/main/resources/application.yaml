@@ -1,0 +1,99 @@
+# Screening of applicants (PRD-001 FR-026 to FR-028, SAD-001). Secrets and addresses come from the
+# environment.
+spring:
+  application:
+    name: screening
+  # No operation takes a file. A multipart request is then not parsed at all.
+  servlet:
+    multipart:
+      enabled: false
+  threads:
+    virtual:
+      enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  jackson:
+    deserialization:
+      # A value that the service does not know is refused, not silently dropped.
+      fail-on-unknown-properties: true
+  datasource:
+    url: ${SCREENING_DB_URL:jdbc:postgresql://localhost:5432/screening}
+    username: ${SCREENING_DB_RUNTIME_USERNAME:screening_app}
+    password: ${SCREENING_DB_RUNTIME_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+      # No statement of the service waits for ever: not for a lock, and not in total.
+      connection-init-sql: set lock_timeout = '5s'; set statement_timeout = '10s'
+  flyway:
+    url: ${spring.datasource.url}
+    user: ${SCREENING_DB_USERNAME:screening}
+    password: ${SCREENING_DB_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${SCREENING_KAFKA_SERVERS:localhost:9092}
+    consumer:
+      group-id: screening
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 8
+    listener:
+      ack-mode: record
+    producer:
+      acks: all
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  shutdown: graceful
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  tracing:
+    sampling:
+      probability: 1.0
+  # Names and buckets the SLO rules read (slo.yaml).
+  opentelemetry:
+    resource-attributes:
+      service.namespace: kbi
+  otlp:
+    metrics:
+      export:
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 500ms
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+screening:
+  callers:
+    checks: risk,review
+  security:
+    issuer: ${SCREENING_TOKEN_ISSUER:https://localhost:18443/realms/kbi}
+    jwk-set-uri: ${SCREENING_TOKEN_KEYS_URI:https://localhost:18443/realms/kbi/protocol/openid-connect/certs}
+  services:
+    token-uri: ${SCREENING_TOKEN_URL:https://localhost:18443/realms/kbi/protocol/openid-connect/token}
+    client-id: screening
+    client-secret: ${SCREENING_CLIENT_SECRET:}
+    application: ${SCREENING_APPLICATION_URL:https://localhost:18202}
+    integration: ${SCREENING_INTEGRATION_URL:https://localhost:18203}
+  keys:
+    hash: ${SCREENING_HASH_KEY:}
+  # Approved thresholds; another file is another version (SAD-001 Versioned policies).
+  policy: ${SCREENING_POLICY:classpath:policy/screening-policy.yaml}

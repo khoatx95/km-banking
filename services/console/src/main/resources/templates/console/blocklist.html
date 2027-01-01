@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{console/layout :: head('Blocklist', false)}"></head>
+<body>
+<header th:replace="~{console/layout :: header}"></header>
+<main>
+  <h1>Blocklist</h1>
+  <p>A list is a text file with one identity number of 12 digits a line, at most 50,000. The console passes
+    it on and keeps nothing of it.</p>
+  <h2>Waiting for approval</h2>
+  <p>The second person uploads their own copy of the list. It takes effect only if both hold the same numbers.</p>
+  <p th:if="${page.items().isEmpty()}">No list waits.</p>
+  <table th:unless="${page.items().isEmpty()}">
+    <thead><tr><th>Proposed by</th><th>Proposed</th><th>Numbers</th><th>Added</th><th>Removed</th><th>Approval</th></tr></thead>
+    <tbody>
+    <tr th:each="i : ${page.items()}">
+      <td th:text="${i.proposedBy() == staff.person().subject()} ? 'you' : ${i.proposedBy()}">person</td>
+      <td th:text="${times.at(i.proposedAt())}">time</td>
+      <td th:text="${i.entries()}">0</td>
+      <td th:text="${i.additions()}">0</td>
+      <td th:text="${i.removals()}">0</td>
+      <td>
+        <form method="post" enctype="multipart/form-data" th:if="${i.proposedBy() != staff.person().subject()}"
+              th:action="@{/console/blocklist/{id}/approval(id=${i.importId()})}">
+          <label>Your copy <input type="file" name="file" accept="text/plain,.txt,.csv" required></label>
+          <button type="submit">Approve</button>
+        </form>
+        <span th:if="${i.proposedBy() == staff.person().subject()}">waits for a second person</span>
+      </td>
+    </tr>
+    </tbody>
+  </table>
+  <p th:if="${page.nextCursor() != null}">
+    <a th:href="@{/console/blocklist(cursor=${page.nextCursor()})}">Next page</a>
+  </p>
+  <h2>Propose a new list</h2>
+  <p>It replaces the whole list in force once it is approved.</p>
+  <form method="post" enctype="multipart/form-data" th:action="@{/console/blocklist}" class="fields">
+    <input type="hidden" name="importId" th:value="${importId}">
+    <label>List <input type="file" name="file" accept="text/plain,.txt,.csv" required></label>
+    <button type="submit">Propose</button>
+  </form>
+</main>
+</body>
+</html>

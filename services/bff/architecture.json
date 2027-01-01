@@ -1,0 +1,22 @@
+{
+  "basePackage": "com.kbi.bff",
+  "buildCommand": [
+    "./mvnw",
+    "--batch-mode",
+    "clean",
+    "compile"
+  ],
+  "classDirectories": [
+    "target/classes"
+  ],
+  "communication": [
+    "request-response"
+  ],
+  "data": [],
+  "patterns": [
+    "microservice/backend-for-frontend-bff",
+    "resilience/circuit-breaker",
+    "resilience/timeout",
+    "security-observability/health-probes"
+  ]
+}

@@ -1,0 +1,1130 @@
+openapi: 3.1.0
+info:
+  title: bff
+  version: 1.0.0
+  description: 'The one API for the app (PRD-004 FR-004, SAD-004). bff keeps the paths of the owning service and
+    relays
+
+    each step there once: with its own service token for the five steps before the app has a step token,
+
+    and with the step token of the app for everything else (FR-005). The gateway serves these paths under
+
+    /api. An error keeps the status of the owner and a listed reason code, never its text (FR-009). With
+
+    the journey switched off every operation answers 503.
+
+    '
+  contact:
+    name: Repository owner
+servers:
+- url: /
+tags:
+- name: start
+  description: Before the app has a step token
+- name: application
+  description: Steps of an application
+- name: device
+  description: What the device sends
+- name: texts
+  description: What the customer agrees to
+paths:
+  /v1/phone-verifications:
+    post:
+      tags:
+      - start
+      operationId: sendCode
+      summary: Send a one-time password
+      description: Send a one-time password. Relayed to onboarding.
+      x-idempotency: repeatable
+      x-idempotency-reason: Another password is sent; onboarding limits how many a number gets.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneNumber'
+      responses:
+        '201':
+          description: The code is sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeSent'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/phone-verifications/{verificationId}/attempts:
+    post:
+      tags:
+      - start
+      operationId: confirmCode
+      summary: Confirm the one-time password
+      description: Confirm the one-time password. Relayed to onboarding.
+      x-idempotency: natural-key
+      x-idempotency-reason: The verification is confirmed once; a repeat changes nothing.
+      security: []
+      parameters:
+      - name: verificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Code'
+      responses:
+        '204':
+          description: The phone number is verified.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications:
+    post:
+      tags:
+      - start
+      operationId: startApplication
+      summary: Start an application or return the open one
+      description: Start an application or return the open one. Relayed to onboarding.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: bff passes the key of the app unchanged; a repeat returns the first response.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Start'
+      responses:
+        '200':
+          description: The open application of this phone number and device.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '201':
+          description: A new application in DRAFT.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/challenges:
+    post:
+      tags:
+      - start
+      operationId: createChallenge
+      summary: A challenge for the bound device
+      description: A challenge for the bound device. Relayed to identity.
+      x-idempotency: repeatable
+      x-idempotency-reason: Each request makes another challenge, which is used once.
+      security: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '201':
+          description: Sign its bytes with the device key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Challenge'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/step-tokens:
+    post:
+      tags:
+      - start
+      operationId: createStepToken
+      summary: A step token for a signed challenge
+      description: A step token for a signed challenge. Relayed to identity.
+      x-idempotency: natural-key
+      x-idempotency-reason: A challenge is used once; a repeat gets 409 or 410.
+      security: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Signature'
+      responses:
+        '201':
+          description: Valid for five minutes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StepToken'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}:
+    get:
+      tags:
+      - application
+      operationId: getStatus
+      summary: The status and the next action
+      description: The status and the next action. Relayed to onboarding.
+      security:
+      - customerStep: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Where the application is.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/consents:
+    post:
+      tags:
+      - application
+      operationId: recordConsent
+      summary: Record a consent
+      description: Record a consent. Relayed to onboarding.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: bff passes the key of the app unchanged; onboarding returns the first response for a
+        repeat.
+      security:
+      - customerStep: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Consent'
+      responses:
+        '200':
+          description: The status and the next action after the step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/data:
+    post:
+      tags:
+      - application
+      operationId: enterData
+      summary: Enter customer data
+      description: Enter customer data. Relayed to onboarding.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: bff passes the key of the app unchanged; onboarding returns the first response for a
+        repeat.
+      security:
+      - customerStep: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerData'
+      responses:
+        '200':
+          description: The status and the next action after the step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/passkeys:
+    post:
+      tags:
+      - application
+      operationId: registerPasskey
+      summary: Register the passkey
+      description: Register the passkey. Relayed to onboarding.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: bff passes the key of the app unchanged; onboarding returns the first response for a
+        repeat.
+      security:
+      - customerStep: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebAuthnObject'
+      responses:
+        '200':
+          description: The status and the next action after the step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/submissions:
+    post:
+      tags:
+      - application
+      operationId: submit
+      summary: Submit the application
+      description: Submit the application. Relayed to onboarding.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: bff passes the key of the app unchanged; onboarding returns the first response for a
+        repeat.
+      security:
+      - customerStep: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The status and the next action after the step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/terms-acceptances:
+    post:
+      tags:
+      - application
+      operationId: acceptTerms
+      summary: Accept the terms
+      description: Accept the terms. Relayed to onboarding.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: bff passes the key of the app unchanged; onboarding returns the first response for a
+        repeat.
+      security:
+      - customerStep: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Terms'
+      responses:
+        '200':
+          description: The status and the next action after the step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/cancellations:
+    post:
+      tags:
+      - application
+      operationId: cancel
+      summary: Cancel the application
+      description: Cancel the application. Relayed to onboarding.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: bff passes the key of the app unchanged; onboarding returns the first response for a
+        repeat.
+      security:
+      - customerStep: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The status and the next action after the step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/passkey-options:
+    post:
+      tags:
+      - application
+      operationId: passkeyOptions
+      summary: The options to create a passkey with
+      description: The options to create a passkey with. Relayed to onboarding.
+      x-idempotency: repeatable
+      x-idempotency-reason: Each request returns options; only the passkey registered with them counts.
+      security:
+      - customerStep: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The options.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebAuthnObject'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/files/{fileId}:
+    put:
+      tags:
+      - device
+      operationId: uploadFile
+      summary: Upload a file of the application
+      description: Upload a file of the application. Relayed to document.
+      security:
+      - customerStep: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: kind
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - ID_FRONT
+          - ID_BACK
+          - SELFIE
+          - PORTRAIT
+          - CHIP
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              contentMediaType: application/octet-stream
+              maxLength: 10485760
+          image/png:
+            schema:
+              type: string
+              contentMediaType: application/octet-stream
+              maxLength: 10485760
+          application/json:
+            schema:
+              type: string
+              contentMediaType: application/octet-stream
+              maxLength: 10485760
+      responses:
+        '200':
+          description: The stored file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/File'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/push-target:
+    put:
+      tags:
+      - device
+      operationId: setPushTarget
+      summary: Where push messages of the application go
+      description: Where push messages of the application go. Relayed to notification.
+      security:
+      - customerStep: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushTarget'
+      responses:
+        '204':
+          description: Stored.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/messages/{messageId}/receipt:
+    post:
+      tags:
+      - device
+      operationId: confirmReceipt
+      summary: The app received a push message
+      description: The app received a push message. Relayed to notification.
+      x-idempotency: natural-key
+      x-idempotency-reason: A receipt is recorded once for a message.
+      security:
+      - customerStep: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Recorded.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/terms:
+    get:
+      tags:
+      - texts
+      operationId: getTerms
+      summary: The terms to accept now, with their text
+      description: Version and digest from onboarding, the text from document. The text is returned only when its
+        SHA-256 is that digest.
+      security:
+      - customerStep: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The text that will be signed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermsText'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/consent-texts:
+    get:
+      tags:
+      - texts
+      operationId: getConsentTexts
+      summary: The current consent texts
+      description: Public text, one for each purpose, with the version that the app sends with its consent.
+      security: []
+      responses:
+        '200':
+          description: One text for each purpose.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentTexts'
+        '503':
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    customerStep:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The step token of identity; the owner of the step checks it.
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Chosen by the app, one for each new request.
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9._:-]{1,100}$
+  responses:
+    Problem:
+      description: Refused, with a reason code.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Application:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - status
+      - nextAction
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - EKYC_PENDING
+          - SCREENING_PENDING
+          - DECISION_PENDING
+          - IN_REVIEW
+          - SIGNING_PENDING
+          - PROVISIONING
+          - MANUAL_RECOVERY
+          - COMPENSATING
+          - COMPLETED
+          - REJECTED
+          - EXPIRED
+          - CANCELLED
+          - FAILED
+        nextAction:
+          type: string
+          enum:
+          - GIVE_CONSENT
+          - REGISTER_PASSKEY
+          - CAPTURE_AND_SUBMIT
+          - SIGN_TERMS
+          - WAIT
+          - NONE
+        reasonCode:
+          type: string
+          enum:
+          - CAPTURE_AGAIN
+          - INFORMATION_NEEDED
+          - TRY_AGAIN
+          - NOT_APPROVED
+          - EXPIRED
+          - CANCELLED
+          - NOT_COMPLETED
+    Challenge:
+      type: object
+      additionalProperties: false
+      required:
+      - challengeId
+      - challenge
+      - expiresAt
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        challenge:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{40,64}$
+        expiresAt:
+          type: string
+          format: date-time
+    Code:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      properties:
+        code:
+          type: string
+          pattern: ^[0-9]{6}$
+    CodeSent:
+      type: object
+      additionalProperties: false
+      required:
+      - verificationId
+      - expiresAt
+      properties:
+        verificationId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+    Consent:
+      type: object
+      additionalProperties: false
+      required:
+      - purpose
+      - textVersion
+      properties:
+        purpose:
+          type: string
+          enum:
+          - DATA_PROCESSING
+          - IDENTITY_DOCUMENT
+          - BIOMETRIC
+          - NATIONAL_ID_DATA
+        textVersion:
+          type: string
+          pattern: ^[A-Za-z0-9_.-]{1,40}$
+    ConsentTexts:
+      type: object
+      additionalProperties: false
+      required:
+      - texts
+      properties:
+        texts:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - purpose
+            - version
+            - digest
+            - text
+            properties:
+              purpose:
+                type: string
+                enum:
+                - DATA_PROCESSING
+                - IDENTITY_DOCUMENT
+                - BIOMETRIC
+                - NATIONAL_ID_DATA
+              version:
+                type: string
+                pattern: ^[A-Za-z0-9_.-]{1,40}$
+              digest:
+                type: string
+                pattern: ^[0-9a-f]{64}$
+              text:
+                type: string
+                maxLength: 100000
+    CustomerData:
+      type: object
+      additionalProperties: false
+      required:
+      - values
+      properties:
+        values:
+          type: object
+          description: The fields that the application service accepts; only the given ones change.
+          minProperties: 1
+          maxProperties: 30
+          additionalProperties:
+            type: string
+            maxLength: 500
+    File:
+      type: object
+      additionalProperties: false
+      required:
+      - fileId
+      - kind
+      - contentType
+      - sha256
+      - size
+      - uploadedAt
+      properties:
+        fileId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - ID_FRONT
+          - ID_BACK
+          - SELFIE
+          - PORTRAIT
+          - CHIP
+          - SIGNED_TERMS
+          - SIGNATURE_EVIDENCE
+        contentType:
+          type: string
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        size:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+        uploadedAt:
+          type: string
+          format: date-time
+    PhoneNumber:
+      type: object
+      additionalProperties: false
+      required:
+      - phoneNumber
+      properties:
+        phoneNumber:
+          type: string
+          pattern: ^\+[1-9][0-9]{7,14}$
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        reason:
+          type: string
+          pattern: ^[A-Z_]{1,40}$
+    PushTarget:
+      type: object
+      additionalProperties: false
+      required:
+      - deviceToken
+      properties:
+        deviceToken:
+          type: string
+          pattern: ^[A-Za-z0-9:_-]{1,300}$
+    Signature:
+      type: object
+      additionalProperties: false
+      required:
+      - challengeId
+      - signature
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        signature:
+          type: string
+          pattern: ^[A-Za-z0-9+/]{40,200}={0,2}$
+    Start:
+      type: object
+      additionalProperties: false
+      required:
+      - phoneVerificationId
+      - deviceKey
+      properties:
+        phoneVerificationId:
+          type: string
+          format: uuid
+        deviceKey:
+          type: string
+          description: The public key of the device, Base64 of its SubjectPublicKeyInfo.
+          pattern: ^[A-Za-z0-9+/]{40,600}={0,2}$
+        replaceOpenApplication:
+          type:
+          - boolean
+          - 'null'
+          description: Cancel an open application that is bound to another device.
+    StepToken:
+      type: object
+      additionalProperties: false
+      required:
+      - token
+      - expiresAt
+      properties:
+        token:
+          type: string
+          maxLength: 4000
+        expiresAt:
+          type: string
+          format: date-time
+    Terms:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      - digest
+      properties:
+        version:
+          type: string
+          pattern: ^[A-Za-z0-9_.-]{1,40}$
+        digest:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+    TermsText:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      - digest
+      - text
+      properties:
+        version:
+          type: string
+          pattern: ^[A-Za-z0-9_.-]{1,40}$
+        digest:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        text:
+          type: string
+          maxLength: 100000
+    WebAuthnObject:
+      type: object
+      description: A WebAuthn structure that only the device and the identity service read.

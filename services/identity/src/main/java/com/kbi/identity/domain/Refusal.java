@@ -1,0 +1,25 @@
+package com.kbi.identity.domain;
+
+/** Why a request is refused; the web adapter turns each into one answer. */
+public enum Refusal {
+  /** More codes were asked for than the number may get (PRD-001 FR-016). */
+  TOO_MANY_CODES,
+  /** No verification, application or challenge with this ID. */
+  UNKNOWN,
+  /** The code is older than three minutes or was entered wrongly five times. */
+  CODE_EXPIRED,
+  /** The entered code is not the sent one. */
+  CODE_WRONG,
+  /** The phone number was not verified. */
+  NOT_VERIFIED,
+  /** The application is bound to another device or customer. */
+  DEVICE_CONFLICT,
+  /** The challenge was used or is too old. */
+  CHALLENGE_SPENT,
+  /** The signature is not one of the bound device. */
+  SIGNATURE_WRONG,
+  /** The passkey does not pass its verification (PRD-001 FR-019). */
+  PASSKEY_REFUSED,
+  /** A service that is needed cannot be used now. */
+  UNAVAILABLE
+}

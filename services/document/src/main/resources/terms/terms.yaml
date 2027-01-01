@@ -1,0 +1,7 @@
+# The terms that applicants sign, one entry for each version with who approved it (PRD-001 FR-041).
+# The local stack and tests use a placeholder text; the bank's legal text replaces it.
+versions:
+  - version: local-1
+    file: local-1.txt
+    approver: DEC-029 local stack
+    approvedAt: "2026-12-29T00:00:00Z"

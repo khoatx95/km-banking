@@ -1,0 +1,49 @@
+{
+  "buildCommand": [
+    "./mvnw",
+    "--batch-mode",
+    "verify"
+  ],
+  "failsafeReports": [
+    "target/failsafe-reports"
+  ],
+  "capabilities": [
+    "api-contract",
+    "configuration-properties",
+    "connection-pool",
+    "encryption",
+    "jwt-authentication",
+    "messaging",
+    "observability",
+    "rbac",
+    "relational-database",
+    "rest-api",
+    "scheduled-job",
+    "security",
+    "transactional-outbox"
+  ],
+  "notApplicable": {
+    "ABUSE-02": "No requirement limits concurrent requests of this internal service; a request that waits times out as a 503 (tested: ERR-006)",
+    "API-005": "Deny by default refuses a method without a rule with 403 before it is dispatched (CONFIG-07)",
+    "AUDIT-03": "Roles and clients are granted in Keycloak; this service changes no permission",
+    "AUTHN-007": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived (SAD-003)",
+    "AUTHN-008": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived (SAD-003)",
+    "AUTHN-08": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived (SAD-003)",
+    "AUTHN-11": "The service only validates access tokens: it holds no refresh token, session or revocation list; tokens are short-lived (SAD-003)",
+    "AUTHZ-003": "Authorization is by request rules only; there is no method security",
+    "AUTHZ-004": "No record belongs to a caller: the allowed services act for any application; which may do what is the client allow-list (tested: AUTHZ-005)",
+    "AUTHZ-03": "No record belongs to a caller: the allowed services act for any application; which may do what is the client allow-list (tested: AUTHZ-005)",
+    "AUTHZ-05": "Authorization is by request rules only; there is no method security",
+    "CFG-005": "The service has no @Profile (DEC-013)",
+    "CFG-006": "The service has no conditional bean and no feature flag",
+    "CFG-007": "The service has no conditional bean and no feature flag",
+    "CON-004": "No optimistic locking: writers lock the application row",
+    "DB-011": "No optimistic locking: writers lock the application row",
+    "ERR-007": "No requirement asks for a correlation ID in a response; logs carry the W3C trace ID",
+    "INPUT-07": "The service runs no operating system command",
+    "INPUT-08": "No input is evaluated as an expression",
+    "MIG-007": "This is the first version; there is no previous one to stay compatible with",
+    "RESOURCE-004": "The service has no worker pool of its own",
+    "TX-007": "No transaction timeout is configured; waits are bounded by the lock and statement timeouts (tested: ERR-006)"
+  }
+}

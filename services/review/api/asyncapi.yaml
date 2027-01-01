@@ -1,0 +1,350 @@
+asyncapi: 3.0.0
+info:
+  title: review events
+  version: 1.0.0
+  description: CloudEvents 1.0 in structured JSON mode (DEC-010). review answers the review commands of onboarding
+    and follows the status of each application, the closing of accounts and legal holds. No schema has a field for
+    a name, an identity number or a phone number (PRD-001 NFR-008).
+  contact:
+    name: Repository owner
+  license:
+    name: Proprietary
+  tags:
+  - name: review
+    description: Results and commands.
+servers:
+  local:
+    host: kafka:9092
+    protocol: kafka-secure
+    description: The local stack.
+defaultContentType: application/cloudevents+json
+channels:
+  reviewCaseDecided:
+    address: review.case-decided.v1
+    description: The decision of two reviewers.
+    messages:
+      reviewCaseDecided:
+        $ref: '#/components/messages/reviewCaseDecided'
+  reviewAuditRecorded:
+    address: review.audit-recorded.v1
+    description: Audit events of the service.
+    messages:
+      reviewAuditRecorded:
+        $ref: '#/components/messages/reviewAuditRecorded'
+  reviewAuditCheckpointed:
+    address: review.audit-checkpointed.v1
+    description: Its highest committed audit number, each minute.
+    messages:
+      reviewAuditCheckpointed:
+        $ref: '#/components/messages/reviewAuditCheckpointed'
+  onboardingReviewRequested:
+    address: onboarding.review-requested.v1
+    description: Open a case for the application.
+    messages:
+      onboardingReviewRequested:
+        $ref: '#/components/messages/onboardingReviewRequested'
+  onboardingStatusChanged:
+    address: onboarding.status-changed.v1
+    description: Status of an application.
+    messages:
+      onboardingStatusChanged:
+        $ref: '#/components/messages/onboardingStatusChanged'
+  provisioningAccountClosed:
+    address: provisioning.account-closed.v1
+    description: Closing date of an account.
+    messages:
+      provisioningAccountClosed:
+        $ref: '#/components/messages/provisioningAccountClosed'
+  auditLegalHoldChanged:
+    address: audit.legal-hold-changed.v1
+    description: A confirmed change of a legal hold.
+    messages:
+      auditLegalHoldChanged:
+        $ref: '#/components/messages/auditLegalHoldChanged'
+operations:
+  sendReviewCaseDecided:
+    action: send
+    channel:
+      $ref: '#/channels/reviewCaseDecided'
+    summary: The decision of two reviewers.
+    description: The decision of two reviewers.
+  sendReviewAuditRecorded:
+    action: send
+    channel:
+      $ref: '#/channels/reviewAuditRecorded'
+    summary: Audit events of the service.
+    description: Audit events of the service.
+  sendReviewAuditCheckpointed:
+    action: send
+    channel:
+      $ref: '#/channels/reviewAuditCheckpointed'
+    summary: Its highest committed audit number, each minute.
+    description: Its highest committed audit number, each minute.
+  receiveOnboardingReviewRequested:
+    action: receive
+    channel:
+      $ref: '#/channels/onboardingReviewRequested'
+    summary: Open a case for the application.
+    description: Open a case for the application.
+  receiveOnboardingStatusChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/onboardingStatusChanged'
+    summary: Status of an application.
+    description: Status of an application.
+  receiveProvisioningAccountClosed:
+    action: receive
+    channel:
+      $ref: '#/channels/provisioningAccountClosed'
+    summary: Closing date of an account.
+    description: Closing date of an account.
+  receiveAuditLegalHoldChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/auditLegalHoldChanged'
+    summary: A confirmed change of a legal hold.
+    description: A confirmed change of a legal hold.
+components:
+  messages:
+    reviewCaseDecided:
+      name: com.kbi.review.case-decided.v1
+      summary: The decision of two reviewers.
+      payload:
+        $ref: '#/components/schemas/ReviewCaseDecided'
+    reviewAuditRecorded:
+      name: com.kbi.review.audit-recorded.v1
+      summary: Audit events of the service.
+      payload:
+        $ref: '#/components/schemas/AuditRecorded'
+    reviewAuditCheckpointed:
+      name: com.kbi.review.audit-checkpointed.v1
+      summary: Its highest committed audit number, each minute.
+      payload:
+        $ref: '#/components/schemas/AuditCheckpointed'
+    onboardingReviewRequested:
+      name: com.kbi.onboarding.review-requested.v1
+      summary: Open a case for the application.
+      payload:
+        $ref: '#/components/schemas/ReviewRequested'
+    onboardingStatusChanged:
+      name: com.kbi.onboarding.status-changed.v1
+      summary: Status of an application.
+      payload:
+        $ref: '#/components/schemas/StatusChanged'
+    provisioningAccountClosed:
+      name: com.kbi.provisioning.account-closed.v1
+      summary: Closing date of an account.
+      payload:
+        $ref: '#/components/schemas/AccountClosed'
+    auditLegalHoldChanged:
+      name: com.kbi.audit.legal-hold-changed.v1
+      summary: A confirmed change of a legal hold.
+      payload:
+        $ref: '#/components/schemas/LegalHoldChanged'
+  schemas:
+    Envelope:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - datacontenttype
+      - sequence
+      - data
+      properties:
+        specversion:
+          const: '1.0'
+        id:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        source:
+          type: string
+          pattern: ^/[a-z]{1,40}$
+        type:
+          type: string
+          maxLength: 120
+        time:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$
+        datacontenttype:
+          const: application/json
+        applicationid:
+          type: string
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        sequence:
+          type: integer
+          minimum: 1
+        traceparent:
+          type: string
+          pattern: ^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$
+        data:
+          type: object
+    ReviewCaseDecided:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            required:
+            - commandId
+            - outcome
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              outcome:
+                enum:
+                - APPROVE
+                - REJECT
+                - MORE_INFORMATION
+              reasonCodes:
+                type: array
+                maxItems: 16
+                items:
+                  type: string
+                  pattern: ^[A-Za-z0-9_.-]{1,60}$
+    AuditRecorded:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - actor
+            - action
+            - outcome
+            - reasonCodes
+            properties:
+              actor:
+                type: string
+                pattern: ^[A-Za-z0-9._:-]{1,100}$
+              action:
+                type: string
+                pattern: ^[a-z0-9-]{1,60}$
+              outcome:
+                type: string
+                pattern: ^[A-Z0-9_-]{1,40}$
+              reasonCodes:
+                type: array
+                maxItems: 16
+                items:
+                  type: string
+                  pattern: ^[A-Za-z0-9_.-]{1,60}$
+              ruleVersion:
+                type: string
+                pattern: ^[A-Za-z0-9_.:-]{1,60}$
+              reference:
+                type: string
+                pattern: ^[A-Za-z0-9_.:-]{1,100}$
+    AuditCheckpointed:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - highestSequence
+            properties:
+              highestSequence:
+                type: integer
+                minimum: 0
+    ReviewRequested:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - commandId
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              decisionId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+    StatusChanged:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - status
+            - decisionMade
+            properties:
+              status:
+                type: string
+                pattern: ^[A-Z_]{1,40}$
+              decisionMade:
+                type: boolean
+              reasonCode:
+                type: string
+                pattern: ^[A-Z_]{1,40}$
+    AccountClosed:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            required:
+            - closedOn
+            properties:
+              closedOn:
+                type: string
+                format: date
+                pattern: ^\d{4}-\d{2}-\d{2}$
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+    LegalHoldChanged:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - requestId
+            - change
+            - changedAt
+            properties:
+              requestId:
+                type: string
+                format: uuid
+              change:
+                enum:
+                - PLACE
+                - LIFT
+              changedAt:
+                type: string
+                format: date-time

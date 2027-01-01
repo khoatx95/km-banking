@@ -1,0 +1,564 @@
+openapi: 3.1.0
+info:
+  title: Identity API
+  version: 1.0.0
+  description: Phone verification, device binding, passkeys and step tokens (PRD-001 FR-016 to FR-019).
+    Each operation takes a token of one caller.
+  contact:
+    name: Repository owner
+  license:
+    name: Proprietary
+    url: https://example.invalid/proprietary
+servers:
+- url: https://identity.kbi.internal:8080
+  description: The local stack.
+tags:
+- name: phone
+  description: Proving the phone number.
+- name: registration
+  description: Binding the device and registering the passkey.
+- name: step-tokens
+  description: Tokens of the customer.
+- name: contact
+  description: What other services read.
+- name: dead-letters
+  description: Events that could not be processed.
+security:
+- keycloak: []
+paths:
+  /v1/phone-verifications:
+    post:
+      tags:
+      - phone
+      operationId: sendCode
+      summary: Send a one-time password
+      description: onboarding only. The answer is the same whether or not the number is known.
+      x-idempotency: repeatable
+      x-idempotency-reason: A repeat sends another code, within five a number and hour.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneNumber'
+      responses:
+        '201':
+          description: The code will be sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeSent'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '429':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/phone-verifications/{verificationId}/attempts:
+    parameters:
+    - $ref: '#/components/parameters/VerificationId'
+    post:
+      tags:
+      - phone
+      operationId: confirmCode
+      summary: Confirm the one-time password
+      description: onboarding only.
+      x-idempotency: repeatable
+      x-idempotency-reason: A confirmed number stays confirmed; a wrong entry counts against the limit
+        of the code.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Code'
+      responses:
+        '204':
+          description: The number is verified.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/phone-verifications/{verificationId}:
+    parameters:
+    - $ref: '#/components/parameters/VerificationId'
+    get:
+      tags:
+      - phone
+      operationId: getVerification
+      summary: The customer of a confirmed number
+      description: onboarding only.
+      responses:
+        '200':
+          description: The customer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subject'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/device-binding:
+    parameters:
+    - $ref: '#/components/parameters/ApplicationId'
+    put:
+      tags:
+      - registration
+      operationId: bindDevice
+      summary: Bind the application to a device key
+      description: onboarding only.
+      x-idempotency: repeatable
+      x-idempotency-reason: The same customer and key leave the binding as it is.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceBinding'
+      responses:
+        '204':
+          description: Bound.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/passkey-options:
+    parameters:
+    - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags:
+      - registration
+      operationId: passkeyOptions
+      summary: Creation options of a passkey
+      description: onboarding only.
+      x-idempotency: repeatable
+      x-idempotency-reason: Each repeat gives a new challenge and replaces nothing that works.
+      responses:
+        '200':
+          description: WebAuthn creation options.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreationOptions'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/passkeys:
+    parameters:
+    - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags:
+      - registration
+      operationId: registerPasskey
+      summary: Register the passkey
+      description: onboarding only. The body is the registration response of the authenticator as WebAuthn
+        gives it.
+      x-idempotency: repeatable
+      x-idempotency-reason: A repeat finds no open challenge and is refused without effect.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credential'
+      responses:
+        '204':
+          description: Stored as inactive.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/challenges:
+    parameters:
+    - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags:
+      - step-tokens
+      operationId: createChallenge
+      summary: A challenge for the bound device
+      description: BFF only.
+      x-idempotency: repeatable
+      x-idempotency-reason: Each repeat gives a new challenge.
+      responses:
+        '201':
+          description: Sign its bytes with the device key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Challenge'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/step-tokens:
+    parameters:
+    - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags:
+      - step-tokens
+      operationId: createStepToken
+      summary: A step token for a signed challenge
+      description: BFF only. A challenge allows one attempt.
+      x-idempotency: repeatable
+      x-idempotency-reason: A challenge is used once, so a repeat is refused without effect.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Signature'
+      responses:
+        '201':
+          description: Valid for five minutes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StepToken'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/phone-owner-check:
+    parameters:
+    - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags:
+      - contact
+      operationId: getPhoneOwnerCheck
+      summary: Result of the number owner check
+      description: risk only.
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerCheck'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/contact:
+    parameters:
+    - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags:
+      - contact
+      operationId: getContact
+      summary: The verified number
+      description: notification only.
+      responses:
+        '200':
+          description: The number.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhoneNumber'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/keys:
+    get:
+      tags:
+      - step-tokens
+      operationId: getKeys
+      summary: Public keys of the step tokens
+      description: Open to all.
+      security: []
+      responses:
+        '200':
+          description: A JSON Web Key Set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeySet'
+        '400':
+          $ref: '#/components/responses/Problem'
+  /v1/dead-letter-replays:
+    post:
+      tags:
+      - dead-letters
+      operationId: replayDeadLetters
+      summary: Process the dead letters again
+      description: Operator role. The replay runs in the background and stops when nothing is left.
+      x-idempotency: repeatable
+      x-idempotency-reason: An event already processed is ignored.
+      responses:
+        '202':
+          description: The replay has started.
+        '401':
+          description: No valid token.
+        '403':
+          description: The role does not allow it.
+components:
+  securitySchemes:
+    keycloak:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access tokens of Keycloak.
+  parameters:
+    VerificationId:
+      name: verificationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ApplicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Problem:
+      description: A problem detail (RFC 9457).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    PhoneNumber:
+      type: object
+      additionalProperties: false
+      required:
+      - phoneNumber
+      properties:
+        phoneNumber:
+          type: string
+          pattern: ^\+[1-9][0-9]{7,14}$
+    Code:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      properties:
+        code:
+          type: string
+          pattern: ^[0-9]{6}$
+    CodeSent:
+      type: object
+      additionalProperties: false
+      required:
+      - verificationId
+      - expiresAt
+      properties:
+        verificationId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+    Subject:
+      type: object
+      additionalProperties: false
+      required:
+      - subjectId
+      properties:
+        subjectId:
+          type: string
+          format: uuid
+    DeviceBinding:
+      type: object
+      additionalProperties: false
+      required:
+      - subjectId
+      - deviceKey
+      properties:
+        subjectId:
+          type: string
+          format: uuid
+        deviceKey:
+          type: string
+          pattern: ^[A-Za-z0-9+/]{40,1000}={0,2}$
+    CreationOptions:
+      type: object
+      description: PublicKeyCredentialCreationOptions of WebAuthn.
+    Credential:
+      type: object
+      description: RegistrationResponseJSON of WebAuthn.
+    Challenge:
+      type: object
+      additionalProperties: false
+      required:
+      - challengeId
+      - challenge
+      - expiresAt
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        challenge:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{40,64}$
+        expiresAt:
+          type: string
+          format: date-time
+    Signature:
+      type: object
+      additionalProperties: false
+      required:
+      - challengeId
+      - signature
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        signature:
+          type: string
+          pattern: ^[A-Za-z0-9+/]{40,200}={0,2}$
+    StepToken:
+      type: object
+      additionalProperties: false
+      required:
+      - token
+      - expiresAt
+      properties:
+        token:
+          type: string
+          maxLength: 4000
+        expiresAt:
+          type: string
+          format: date-time
+    OwnerCheck:
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      properties:
+        outcome:
+          type: string
+          enum:
+          - MATCH
+          - MISMATCH
+          - UNAVAILABLE
+    KeySet:
+      type: object
+      required:
+      - keys
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        reason:
+          type: string
+          pattern: ^[A-Z_]{1,40}$

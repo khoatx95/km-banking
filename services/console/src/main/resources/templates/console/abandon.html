@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{console/layout :: head('Abandon an application', false)}"></head>
+<body>
+<header th:replace="~{console/layout :: header}"></header>
+<main>
+  <h1>Abandon the application?</h1>
+  <p>What was created for it is undone. This cannot be reversed.</p>
+  <p th:text="${applicationId}">id</p>
+  <form class="step" method="post" th:action="@{/console/applications/{id}/abandon(id=${applicationId})}">
+    <button type="submit">Abandon</button>
+  </form>
+  <a href="/console/applications">Cancel</a>
+</main>
+</body>
+</html>

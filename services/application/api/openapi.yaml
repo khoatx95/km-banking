@@ -1,0 +1,394 @@
+openapi: 3.1.0
+info:
+  title: Application data API
+  version: 1.0.0
+  description: >-
+    Consent, customer data and its versions for one application (PRD-001 FR-013 to FR-015, PRD-003
+    FR-001 to FR-004, FR-015). Only onboarding services call it, each with its own service token; the
+    client of the token decides which operations and which data sources it may use. The replay of
+    dead letters takes the token of an operator.
+  contact:
+    name: Repository owner
+  license:
+    name: Proprietary
+    url: https://example.invalid/proprietary
+servers:
+  - url: https://application.kbi.internal:8080
+    description: The local stack.
+tags:
+  - name: consents
+    description: What the customer agreed to.
+  - name: customer-data
+    description: The data of the customer and its versions.
+  - name: dead-letters
+    description: Events that could not be processed.
+security:
+  - keycloak: []
+paths:
+  /v1/applications/{applicationId}/consents:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [consents]
+      operationId: recordConsent
+      summary: Record the consent of the customer
+      description: Callers that may record consent only. The first consent creates the application.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key and content returns the consent already recorded.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentRequest'
+      responses:
+        '200':
+          description: The key was used before for this request; the consent recorded then.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consent'
+        '201':
+          description: The consent is recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consent'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not record consent.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+    get:
+      tags: [consents]
+      operationId: listConsents
+      summary: The consents of an application, oldest first
+      description: Callers that may read the data only.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of consents.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not read this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/data-versions:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [customer-data]
+      operationId: changeCustomerData
+      summary: Change customer data, making a new version
+      description: >-
+        CHIP and OCR values come from the document checks, CUSTOMER values from the customer. A value
+        read from the chip cannot be changed by the customer, and a value read by OCR does not replace
+        one the customer or the chip gave.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key and content returns the version made then.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DataChange'
+      responses:
+        '200':
+          description: Nothing changed, or the key was used before for this request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataVersion'
+        '201':
+          description: A new version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataVersion'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not write values of this source.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+    get:
+      tags: [customer-data]
+      operationId: listDataVersions
+      summary: The history of the customer data, oldest first
+      description: Callers that may read the history only. Each read is itself recorded.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of versions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataVersionPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not read this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/data:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags: [customer-data]
+      operationId: getCustomerData
+      summary: The current customer data
+      description: Callers that may read the data only. Each read is itself recorded.
+      responses:
+        '200':
+          description: The newest version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataVersion'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not read this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/dead-letter-replays:
+    post:
+      tags: [dead-letters]
+      operationId: replayDeadLetters
+      summary: Process the dead letters again
+      description: Operator role. The replay runs in the background and stops when nothing is left.
+      x-idempotency: repeatable
+      x-idempotency-reason: An event already processed is ignored.
+      responses:
+        '202':
+          description: The replay has started.
+        '401':
+          description: No valid token.
+        '403':
+          description: The role does not allow it.
+components:
+  securitySchemes:
+    keycloak:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ApplicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Chosen by the caller, one for each new request.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9._:-]{1,100}$'
+    Cursor:
+      name: cursor
+      in: query
+      description: The nextCursor of the page before.
+      schema:
+        type: string
+        pattern: '^[0-9]{1,18}$'
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+  responses:
+    Problem:
+      description: A problem, without internal details.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      required: [title, status]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+    ConsentRequest:
+      type: object
+      additionalProperties: false
+      required: [purpose, textVersion]
+      properties:
+        purpose:
+          $ref: '#/components/schemas/Purpose'
+        textVersion:
+          type: string
+          description: The version of the text the customer saw.
+          pattern: '^[A-Za-z0-9_.-]{1,40}$'
+    Purpose:
+      type: string
+      enum: [DATA_PROCESSING, IDENTITY_DOCUMENT, BIOMETRIC, NATIONAL_ID_DATA]
+    Consent:
+      type: object
+      additionalProperties: false
+      required: [consentId, purpose, textVersion, recordedAt]
+      properties:
+        consentId:
+          type: string
+          format: uuid
+        purpose:
+          $ref: '#/components/schemas/Purpose'
+        textVersion:
+          type: string
+        recordedAt:
+          type: string
+          format: date-time
+    ConsentPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Consent'
+        nextCursor:
+          type: string
+    Source:
+      type: string
+      enum: [CHIP, OCR, CUSTOMER]
+    DataChange:
+      type: object
+      additionalProperties: false
+      required: [source, values]
+      properties:
+        source:
+          $ref: '#/components/schemas/Source'
+        values:
+          $ref: '#/components/schemas/DataValues'
+    DataValues:
+      type: object
+      additionalProperties: false
+      description: Only the given values change.
+      minProperties: 1
+      properties:
+        fullName:
+          type: string
+          maxLength: 200
+        identityNumber:
+          type: string
+          pattern: '^[0-9]{12}$'
+        dateOfBirth:
+          type: string
+          format: date
+        sex:
+          type: string
+          enum: [F, M, X]
+        nationality:
+          type: string
+          maxLength: 3
+        permanentAddress:
+          type: string
+          maxLength: 400
+        currentAddress:
+          type: string
+          maxLength: 400
+        email:
+          type: string
+          maxLength: 256
+        occupation:
+          type: string
+          maxLength: 100
+    SourcedValue:
+      type: object
+      additionalProperties: false
+      required: [value, source]
+      properties:
+        value:
+          type: string
+        source:
+          $ref: '#/components/schemas/Source'
+    DataVersion:
+      type: object
+      additionalProperties: false
+      required: [version, source, recordedAt, values]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        source:
+          $ref: '#/components/schemas/Source'
+        recordedAt:
+          type: string
+          format: date-time
+        values:
+          type: object
+          description: The value of each field and where it came from.
+          additionalProperties:
+            $ref: '#/components/schemas/SourcedValue'
+    DataVersionPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/DataVersion'
+        nextCursor:
+          type: string

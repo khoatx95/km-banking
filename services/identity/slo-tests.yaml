@@ -1,0 +1,96 @@
+rule_files:
+  - slo-rules.yaml
+evaluation_interval: 1m
+tests:
+  # One request in ten fails: the availability budget burns fast.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="kbi/identity",uri="/v1/phone-verifications/{verificationId}",status="200"}'
+        values: '0+540x300'
+      - series: 'http_server_requests_seconds_count{job="kbi/identity",uri="/v1/phone-verifications/{verificationId}",status="500"}'
+        values: '0+60x300'
+      - series: 'http_server_requests_seconds_bucket{job="kbi/identity",uri="/v1/phone-verifications/{verificationId}",status="200",le="0.5"}'
+        values: '0+600x300'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: IdentityHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              alertname: IdentityHighErrorRate
+              owner: kbi
+              sloth_id: identity-requests-availability
+              sloth_service: identity
+              sloth_slo: requests-availability
+              category: availability
+              severity: page
+              sloth_severity: page
+            exp_annotations:
+              summary: "identity answers too many requests with a server error."
+              title: "(page) identity requests-availability SLO error budget burn rate is too fast."
+          - exp_labels:
+              alertname: IdentityHighErrorRate
+              owner: kbi
+              sloth_id: identity-requests-availability
+              sloth_service: identity
+              sloth_slo: requests-availability
+              category: availability
+              severity: ticket
+              sloth_severity: ticket
+            exp_annotations:
+              summary: "identity answers too many requests with a server error."
+              title: "(ticket) identity requests-availability SLO error budget burn rate is too fast."
+      - eval_time: 80m
+        alertname: IdentitySlowRequests
+        exp_alerts: []
+  # Every request is slower than 500 ms: the latency budget burns fast.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="kbi/identity",uri="/v1/phone-verifications/{verificationId}",status="200"}'
+        values: '0+600x300'
+      - series: 'http_server_requests_seconds_bucket{job="kbi/identity",uri="/v1/phone-verifications/{verificationId}",status="200",le="0.5"}'
+        values: '0+0x300'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: IdentityHighErrorRate
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: IdentitySlowRequests
+        exp_alerts:
+          - exp_labels:
+              alertname: IdentitySlowRequests
+              owner: kbi
+              sloth_id: identity-requests-latency
+              sloth_service: identity
+              sloth_slo: requests-latency
+              category: latency
+              severity: page
+              sloth_severity: page
+            exp_annotations:
+              summary: "identity answers too many requests slower than 500 ms."
+              title: "(page) identity requests-latency SLO error budget burn rate is too fast."
+          - exp_labels:
+              alertname: IdentitySlowRequests
+              owner: kbi
+              sloth_id: identity-requests-latency
+              sloth_service: identity
+              sloth_slo: requests-latency
+              category: latency
+              severity: ticket
+              sloth_severity: ticket
+            exp_annotations:
+              summary: "identity answers too many requests slower than 500 ms."
+              title: "(ticket) identity requests-latency SLO error budget burn rate is too fast."
+  # Fast and successful requests stay quiet.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="kbi/identity",uri="/v1/phone-verifications/{verificationId}",status="200"}'
+        values: '0+600x300'
+      - series: 'http_server_requests_seconds_bucket{job="kbi/identity",uri="/v1/phone-verifications/{verificationId}",status="200",le="0.5"}'
+        values: '0+600x300'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: IdentityHighErrorRate
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: IdentitySlowRequests
+        exp_alerts: []

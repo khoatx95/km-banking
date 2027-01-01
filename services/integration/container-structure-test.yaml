@@ -1,0 +1,29 @@
+# What the integration image must and must not hold (DEC-013 K24 Q1, K34 Q1).
+schemaVersion: 2.0.0
+metadataTest:
+  user: nonroot
+  entrypoint: ["/opt/java/bin/java", "-XX:MaxRAMPercentage=70", "-XX:+ExitOnOutOfMemoryError", "-jar", "/app/integration.jar"]
+fileExistenceTests:
+  - name: integration
+    path: /app/integration.jar
+    shouldExist: true
+  - name: software bill of materials
+    path: /app/META-INF/sbom/application.cdx.json
+    shouldExist: true
+  - name: health probe
+    path: /probe/HealthProbe.class
+    shouldExist: true
+  - name: no shell
+    path: /bin/sh
+    shouldExist: false
+  - name: no provider simulator (PRD-002 FR-023)
+    path: /app/simulator.py
+    shouldExist: false
+  - name: nothing that could run the simulator
+    path: /usr/bin/python3
+    shouldExist: false
+commandTests:
+  - name: Java 21
+    command: /opt/java/bin/java
+    args: ["-version"]
+    expectedError: ['version "21']

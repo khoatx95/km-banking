@@ -1,0 +1,98 @@
+# The pages of staff (PRD-004 FR-013 to FR-018, SAD-004). Secrets and addresses come from the
+# environment.
+spring:
+  application:
+    name: console
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  # Only the blocklist pages take a file. It stays in memory: nothing is written to the disk below
+  # the size of the largest request.
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 1040KB
+      max-request-size: 1040KB
+      file-size-threshold: 1040KB
+  mvc:
+    formcontent:
+      filter:
+        enabled: false
+  thymeleaf:
+    prefix: classpath:/templates/
+  datasource:
+    url: ${CONSOLE_DB_URL:jdbc:postgresql://localhost:5432/console}
+    username: ${CONSOLE_DB_RUNTIME_USERNAME:console_app}
+    password: ${CONSOLE_DB_RUNTIME_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+      # No statement of the service waits for ever: not for a lock, and not in total.
+      connection-init-sql: set lock_timeout = '5s'; set statement_timeout = '10s'
+  flyway:
+    url: ${spring.datasource.url}
+    user: ${CONSOLE_DB_USERNAME:console}
+    password: ${CONSOLE_DB_PASSWORD:}
+
+server:
+  shutdown: graceful
+  port: 8080
+  tomcat:
+    max-http-form-post-size: 16KB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  tracing:
+    sampling:
+      probability: 1.0
+  # Names and buckets the SLO rules read (slo.yaml).
+  opentelemetry:
+    resource-attributes:
+      service.namespace: kbi
+  otlp:
+    metrics:
+      export:
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 500ms
+        http.client.requests: 500ms
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+console:
+  sessions:
+    idle: PT15M
+    total: PT8H
+  session-key: ${CONSOLE_SESSION_KEY:}
+  keycloak:
+    # The browser signs in at the public address; the console calls Keycloak on its own network.
+    issuer: ${CONSOLE_TOKEN_ISSUER:https://localhost:18443/realms/kbi}
+    authorization-uri: ${CONSOLE_AUTHORIZATION_URL:https://localhost:18443/realms/kbi/protocol/openid-connect/auth}
+    token-uri: ${CONSOLE_TOKEN_URL:https://localhost:18443/realms/kbi/protocol/openid-connect/token}
+    logout-uri: ${CONSOLE_LOGOUT_URL:https://localhost:18443/realms/kbi/protocol/openid-connect/logout}
+    jwk-set-uri: ${CONSOLE_TOKEN_KEYS_URI:https://localhost:18443/realms/kbi/protocol/openid-connect/certs}
+    redirect-uri: ${CONSOLE_REDIRECT_URL:https://127.0.0.1:18300/console/callback}
+    client-id: console
+    client-secret: ${CONSOLE_CLIENT_SECRET:}
+  services:
+    review: ${CONSOLE_REVIEW_URL:https://localhost:18210}
+    onboarding: ${CONSOLE_ONBOARDING_URL:https://localhost:18204}
+    audit: ${CONSOLE_AUDIT_URL:https://localhost:18201}
+    screening: ${CONSOLE_SCREENING_URL:https://localhost:18206}

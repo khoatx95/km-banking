@@ -1,0 +1,23 @@
+# The consent texts that the app shows, one for each purpose, with who approved it (SAD-004 Texts).
+# The local stack and tests use placeholder texts; the bank's legal texts replace them.
+texts:
+  - purpose: DATA_PROCESSING
+    version: local-1
+    file: data-processing-local-1.txt
+    approver: DEC-039 local stack
+    approvedAt: "2026-12-31T00:00:00Z"
+  - purpose: IDENTITY_DOCUMENT
+    version: local-1
+    file: identity-document-local-1.txt
+    approver: DEC-039 local stack
+    approvedAt: "2026-12-31T00:00:00Z"
+  - purpose: BIOMETRIC
+    version: local-1
+    file: biometric-local-1.txt
+    approver: DEC-039 local stack
+    approvedAt: "2026-12-31T00:00:00Z"
+  - purpose: NATIONAL_ID_DATA
+    version: local-1
+    file: national-id-data-local-1.txt
+    approver: DEC-039 local stack
+    approvedAt: "2026-12-31T00:00:00Z"

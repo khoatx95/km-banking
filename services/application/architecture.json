@@ -1,0 +1,37 @@
+{
+  "basePackage": "com.kbi.application",
+  "buildCommand": [
+    "./mvnw",
+    "--batch-mode",
+    "clean",
+    "compile"
+  ],
+  "classDirectories": [
+    "target/classes"
+  ],
+  "communication": [
+    "request-response",
+    "event-driven"
+  ],
+  "data": [
+    "crud"
+  ],
+  "patterns": [
+    "distributed-transaction/transactional-outbox",
+    "distributed-transaction/transactional-inbox",
+    "distributed-transaction/idempotent-consumer",
+    "distributed-transaction/change-data-capture-cdc",
+    "messaging/dead-letter-queue",
+    "persistence/audit-trail",
+    "persistence/cursor-pagination",
+    "resilience/retry",
+    "resilience/timeout",
+    "security-observability/rbac"
+  ],
+  "patternDecisions": [
+    {
+      "relationship": "PAT-021",
+      "decision": "knowledge/decisions/DEC-023-application-service-choices.md"
+    }
+  ]
+}

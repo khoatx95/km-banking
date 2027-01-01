@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{console/layout :: head('Stopped applications', false)}"></head>
+<body>
+<header th:replace="~{console/layout :: header}"></header>
+<main>
+  <h1>Applications that stopped</h1>
+  <p th:if="${page.items().isEmpty()}">No application waits.</p>
+  <table th:unless="${page.items().isEmpty()}">
+    <thead><tr><th>Application</th><th>Since</th><th>Reason</th><th>Steps</th></tr></thead>
+    <tbody>
+    <tr th:each="a : ${page.items()}">
+      <td th:text="${a.applicationId()}">id</td>
+      <td th:text="${times.at(a.since())}">time</td>
+      <td th:text="${a.reasonCode() ?: '–'}">code</td>
+      <td>
+        <form class="step" method="post" th:action="@{/console/applications/{id}/retry(id=${a.applicationId()})}">
+          <button type="submit">Retry</button>
+        </form>
+        <a th:href="@{/console/applications/{id}/abandon(id=${a.applicationId()})}">Abandon…</a>
+      </td>
+    </tr>
+    </tbody>
+  </table>
+  <p th:if="${page.nextCursor() != null}">
+    <a th:href="@{/console/applications(cursor=${page.nextCursor()})}">Next page</a>
+  </p>
+</main>
+</body>
+</html>

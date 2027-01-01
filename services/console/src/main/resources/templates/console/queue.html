@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{console/layout :: head('Cases', true)}"></head>
+<body>
+<header th:replace="~{console/layout :: header}"></header>
+<main>
+  <h1>Cases that wait</h1>
+  <p th:if="${page.items().isEmpty()}">No case waits.</p>
+  <table th:unless="${page.items().isEmpty()}">
+    <thead><tr><th>Case</th><th>Priority</th><th>Status</th><th>Opened</th><th>Due</th><th>Held by</th></tr></thead>
+    <tbody>
+    <tr th:each="c : ${page.items()}">
+      <td><a th:href="@{/console/cases/{id}(id=${c.caseId()})}" th:text="${c.caseId()}">case</a></td>
+      <td th:text="${c.priority()}">NORMAL</td>
+      <td th:text="${c.status()}">OPEN</td>
+      <td th:text="${times.at(c.openedAt())}">time</td>
+      <td>
+        <span th:text="${times.at(c.dueAt())}">time</span>
+        <span class="late" th:if="${c.late(now)}">late</span>
+      </td>
+      <td th:text="${c.mine() ? 'you' : (c.assigned() ? 'someone else' : 'nobody')}">nobody</td>
+    </tr>
+    </tbody>
+  </table>
+  <p th:if="${page.nextCursor() != null}">
+    <a th:href="@{/console/cases(cursor=${page.nextCursor()})}">Next page</a>
+  </p>
+</main>
+</body>
+</html>

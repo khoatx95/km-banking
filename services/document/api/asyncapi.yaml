@@ -1,0 +1,468 @@
+asyncapi: 3.0.0
+info:
+  title: Document events
+  version: 1.0.0
+  description: CloudEvents 1.0 in structured JSON mode (DEC-010). document answers the signing and voiding commands of onboarding
+    and follows the result of each signing, the status of each application, the closing of accounts and legal holds. No schema
+    has a field for a name, an identity number or a phone number (PRD-001 NFR-008).
+  contact:
+    name: Repository owner
+  license:
+    name: Proprietary
+  tags:
+  - name: document
+    description: Results and commands.
+servers:
+  local:
+    host: kafka:9092
+    protocol: kafka-secure
+    description: The local stack.
+defaultContentType: application/cloudevents+json
+channels:
+  documentTermsSigned:
+    address: document.terms-signed.v1
+    description: The customer signed the terms.
+    messages:
+      documentTermsSigned:
+        $ref: '#/components/messages/documentTermsSigned'
+  documentTermsVoided:
+    address: document.terms-voided.v1
+    description: The signed terms are marked as void.
+    messages:
+      documentTermsVoided:
+        $ref: '#/components/messages/documentTermsVoided'
+  documentAuditRecorded:
+    address: document.audit-recorded.v1
+    description: Audit events of the service.
+    messages:
+      documentAuditRecorded:
+        $ref: '#/components/messages/documentAuditRecorded'
+  documentAuditCheckpointed:
+    address: document.audit-checkpointed.v1
+    description: Its highest committed audit number, each minute.
+    messages:
+      documentAuditCheckpointed:
+        $ref: '#/components/messages/documentAuditCheckpointed'
+  onboardingSigningRequested:
+    address: onboarding.signing-requested.v1
+    description: Have the customer sign the terms.
+    messages:
+      onboardingSigningRequested:
+        $ref: '#/components/messages/onboardingSigningRequested'
+  onboardingTermsVoidRequested:
+    address: onboarding.terms-void-requested.v1
+    description: Mark the signed terms as void.
+    messages:
+      onboardingTermsVoidRequested:
+        $ref: '#/components/messages/onboardingTermsVoidRequested'
+  integrationESignatureCompleted:
+    address: integration.e-signature-completed.v1
+    description: The answer of the e-signature provider.
+    messages:
+      integrationESignatureCompleted:
+        $ref: '#/components/messages/integrationESignatureCompleted'
+  onboardingStatusChanged:
+    address: onboarding.status-changed.v1
+    description: Status of an application.
+    messages:
+      onboardingStatusChanged:
+        $ref: '#/components/messages/onboardingStatusChanged'
+  provisioningAccountClosed:
+    address: provisioning.account-closed.v1
+    description: Closing date of an account.
+    messages:
+      provisioningAccountClosed:
+        $ref: '#/components/messages/provisioningAccountClosed'
+  auditLegalHoldChanged:
+    address: audit.legal-hold-changed.v1
+    description: A confirmed change of a legal hold.
+    messages:
+      auditLegalHoldChanged:
+        $ref: '#/components/messages/auditLegalHoldChanged'
+operations:
+  sendDocumentTermsSigned:
+    action: send
+    channel:
+      $ref: '#/channels/documentTermsSigned'
+    summary: The customer signed the terms.
+    description: The customer signed the terms.
+  sendDocumentTermsVoided:
+    action: send
+    channel:
+      $ref: '#/channels/documentTermsVoided'
+    summary: The signed terms are marked as void.
+    description: The signed terms are marked as void.
+  sendDocumentAuditRecorded:
+    action: send
+    channel:
+      $ref: '#/channels/documentAuditRecorded'
+    summary: Audit events of the service.
+    description: Audit events of the service.
+  sendDocumentAuditCheckpointed:
+    action: send
+    channel:
+      $ref: '#/channels/documentAuditCheckpointed'
+    summary: Its highest committed audit number, each minute.
+    description: Its highest committed audit number, each minute.
+  receiveOnboardingSigningRequested:
+    action: receive
+    channel:
+      $ref: '#/channels/onboardingSigningRequested'
+    summary: Have the customer sign the terms.
+    description: Have the customer sign the terms.
+  receiveOnboardingTermsVoidRequested:
+    action: receive
+    channel:
+      $ref: '#/channels/onboardingTermsVoidRequested'
+    summary: Mark the signed terms as void.
+    description: Mark the signed terms as void.
+  receiveIntegrationESignatureCompleted:
+    action: receive
+    channel:
+      $ref: '#/channels/integrationESignatureCompleted'
+    summary: The answer of the e-signature provider.
+    description: The answer of the e-signature provider.
+  receiveOnboardingStatusChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/onboardingStatusChanged'
+    summary: Status of an application.
+    description: Status of an application.
+  receiveProvisioningAccountClosed:
+    action: receive
+    channel:
+      $ref: '#/channels/provisioningAccountClosed'
+    summary: Closing date of an account.
+    description: Closing date of an account.
+  receiveAuditLegalHoldChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/auditLegalHoldChanged'
+    summary: A confirmed change of a legal hold.
+    description: A confirmed change of a legal hold.
+components:
+  messages:
+    documentTermsSigned:
+      name: com.kbi.document.terms-signed.v1
+      summary: The customer signed the terms.
+      payload:
+        $ref: '#/components/schemas/TermsSigned'
+    documentTermsVoided:
+      name: com.kbi.document.terms-voided.v1
+      summary: The signed terms are marked as void.
+      payload:
+        $ref: '#/components/schemas/TermsVoided'
+    documentAuditRecorded:
+      name: com.kbi.document.audit-recorded.v1
+      summary: Audit events of the service.
+      payload:
+        $ref: '#/components/schemas/AuditRecorded'
+    documentAuditCheckpointed:
+      name: com.kbi.document.audit-checkpointed.v1
+      summary: Its highest committed audit number, each minute.
+      payload:
+        $ref: '#/components/schemas/AuditCheckpointed'
+    onboardingSigningRequested:
+      name: com.kbi.onboarding.signing-requested.v1
+      summary: Have the customer sign the terms.
+      payload:
+        $ref: '#/components/schemas/SigningRequested'
+    onboardingTermsVoidRequested:
+      name: com.kbi.onboarding.terms-void-requested.v1
+      summary: Mark the signed terms as void.
+      payload:
+        $ref: '#/components/schemas/TermsVoidRequested'
+    integrationESignatureCompleted:
+      name: com.kbi.integration.e-signature-completed.v1
+      summary: The answer of the e-signature provider.
+      payload:
+        $ref: '#/components/schemas/SigningCompleted'
+    onboardingStatusChanged:
+      name: com.kbi.onboarding.status-changed.v1
+      summary: Status of an application.
+      payload:
+        $ref: '#/components/schemas/StatusChanged'
+    provisioningAccountClosed:
+      name: com.kbi.provisioning.account-closed.v1
+      summary: Closing date of an account.
+      payload:
+        $ref: '#/components/schemas/AccountClosed'
+    auditLegalHoldChanged:
+      name: com.kbi.audit.legal-hold-changed.v1
+      summary: A confirmed change of a legal hold.
+      payload:
+        $ref: '#/components/schemas/LegalHoldChanged'
+  schemas:
+    Envelope:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - datacontenttype
+      - sequence
+      - data
+      properties:
+        specversion:
+          const: '1.0'
+        id:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        source:
+          type: string
+          pattern: ^/[a-z]{1,40}$
+        type:
+          type: string
+          maxLength: 120
+        time:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$
+        datacontenttype:
+          const: application/json
+        applicationid:
+          type: string
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        sequence:
+          type: integer
+          minimum: 1
+        traceparent:
+          type: string
+          pattern: ^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$
+        data:
+          type: object
+    AuditRecorded:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - actor
+            - action
+            - outcome
+            - reasonCodes
+            properties:
+              actor:
+                type: string
+                pattern: ^[A-Za-z0-9._:-]{1,100}$
+              action:
+                type: string
+                pattern: ^[a-z0-9-]{1,60}$
+              outcome:
+                type: string
+                pattern: ^[A-Z0-9_-]{1,40}$
+              reasonCodes:
+                type: array
+                maxItems: 16
+                items:
+                  type: string
+                  pattern: ^[A-Za-z0-9_.-]{1,60}$
+              ruleVersion:
+                type: string
+                pattern: ^[A-Za-z0-9_.:-]{1,60}$
+              reference:
+                type: string
+                pattern: ^[A-Za-z0-9_.:-]{1,100}$
+    AuditCheckpointed:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - highestSequence
+            properties:
+              highestSequence:
+                type: integer
+                minimum: 0
+    StatusChanged:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - status
+            - decisionMade
+            properties:
+              status:
+                type: string
+                pattern: ^[A-Z_]{1,40}$
+              decisionMade:
+                type: boolean
+              reasonCode:
+                type: string
+                pattern: ^[A-Z_]{1,40}$
+    AccountClosed:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            required:
+            - closedOn
+            properties:
+              closedOn:
+                type: string
+                format: date
+                pattern: ^\d{4}-\d{2}-\d{2}$
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+    LegalHoldChanged:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - requestId
+            - change
+            - changedAt
+            properties:
+              requestId:
+                type: string
+                format: uuid
+              change:
+                enum:
+                - PLACE
+                - LIFT
+              changedAt:
+                type: string
+                format: date-time
+    SigningRequested:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - commandId
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              termsVersion:
+                type: string
+                pattern: ^[A-Za-z0-9_.-]{1,40}$
+              termsDigest:
+                type: string
+                pattern: ^[0-9a-f]{64}$
+    TermsVoidRequested:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - commandId
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+    TermsSigned:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            required:
+            - commandId
+            - termsDigest
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              termsDigest:
+                type: string
+                pattern: ^[0-9a-f]{64}$
+              reasonCodes:
+                type: array
+                maxItems: 16
+                items:
+                  type: string
+                  pattern: ^[A-Za-z0-9_.-]{1,60}$
+    TermsVoided:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            required:
+            - commandId
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              reasonCodes:
+                type: array
+                maxItems: 16
+                items:
+                  type: string
+                  pattern: ^[A-Za-z0-9_.-]{1,60}$
+    SigningCompleted:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - operationId
+            - outcome
+            - reasonCodes
+            properties:
+              operationId:
+                type: string
+                format: uuid
+              outcome:
+                enum:
+                - SUCCEEDED
+                - DECLINED
+              reasonCodes:
+                type: array
+                maxItems: 16
+                items:
+                  type: string
+                  pattern: ^[a-z0-9-]{1,60}$

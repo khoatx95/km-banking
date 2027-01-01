@@ -1,0 +1,23 @@
+{
+  "basePackage": "com.kbi.gateway",
+  "buildCommand": [
+    "./mvnw",
+    "--batch-mode",
+    "clean",
+    "compile"
+  ],
+  "classDirectories": [
+    "target/classes"
+  ],
+  "communication": [
+    "request-response"
+  ],
+  "data": [],
+  "patterns": [
+    "microservice/api-gateway",
+    "resilience/circuit-breaker",
+    "resilience/timeout",
+    "resilience/rate-limiter",
+    "security-observability/health-probes"
+  ]
+}

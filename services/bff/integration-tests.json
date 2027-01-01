@@ -1,0 +1,41 @@
+{
+  "buildCommand": [
+    "./mvnw",
+    "--batch-mode",
+    "verify"
+  ],
+  "failsafeReports": [
+    "target/failsafe-reports"
+  ],
+  "capabilities": [
+    "api-contract",
+    "configuration-properties",
+    "external-http-client",
+    "observability",
+    "rest-api"
+  ],
+  "notApplicable": {
+    "ABUSE-02": "No requirement limits requests at once; a slow owner is bounded by its time limit and breaker (tested: EXT-007, RES-006)",
+    "ABUSE-03": "bff has no operation that returns a list of records; the four consent texts are a fixed set",
+    "API-003": "bff keeps no resource; the owner of a step decides that nothing is there (tested: AUTHZ-004)",
+    "API-004": "bff creates no resource; the owner detects a repeat",
+    "API-008": "bff has no operation that returns pages",
+    "API-009": "bff has no operation that filters or sorts",
+    "CFG-005": "The service has no @Profile (DEC-013)",
+    "CFG-006": "The service has no conditional bean",
+    "CON-002": "The service has no database",
+    "CON-004": "The service has no database",
+    "CON-005": "The service has no database",
+    "CON-008": "The service has no database",
+    "ERR-007": "No requirement asks for a correlation ID in a response; logs carry the W3C trace ID",
+    "INPUT-05": "bff binds no request body: it passes it to the owner, which refuses unknown properties",
+    "INPUT-07": "The service runs no operating system command",
+    "INPUT-08": "No input is evaluated as an expression",
+    "INPUT-10": "A body of a step is passed on as bytes; bff deserializes only answers of the owners",
+    "RES-001": "bff repeats nothing: the app repeats a step with its Idempotency-Key (PRD-004 FR-006)",
+    "RES-003": "bff repeats nothing (PRD-004 FR-006)",
+    "RES-004": "bff repeats nothing (PRD-004 FR-006)",
+    "RES-007": "No bulkhead: a call is bounded by its time limit and the breaker of its owner (SAD-004)",
+    "RES-009": "No fallback: without an answer of the owner bff answers 503"
+  }
+}

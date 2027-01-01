@@ -1,0 +1,579 @@
+asyncapi: 3.0.0
+info:
+  title: Audit events and legal holds
+  version: 1.0.0
+  description: >-
+    CloudEvents 1.0 in structured JSON mode (DEC-010). The audit service reads the audit events and
+    checkpoints of every onboarding service and the end of an application's lifecycle, and publishes
+    changes of legal holds. No schema has a field for a name, an identity number, a phone number, an
+    image or a score (PRD-003 FR-007).
+  contact:
+    name: Repository owner
+  license:
+    name: Proprietary
+  tags:
+    - name: audit
+      description: Audit evidence.
+    - name: retention
+      description: Record periods and legal holds.
+servers:
+  local:
+    host: kafka:9092
+    protocol: kafka-secure
+    description: The local stack.
+defaultContentType: application/cloudevents+json
+channels:
+  onboardingAuditRecorded:
+    address: onboarding.audit-recorded.v1
+    description: Audit events of the service.
+    messages:
+      onboardingAuditRecorded:
+        $ref: '#/components/messages/onboardingAuditRecorded'
+  onboardingAuditCheckpointed:
+    address: onboarding.audit-checkpointed.v1
+    description: Its highest committed audit number, each minute.
+    messages:
+      onboardingAuditCheckpointed:
+        $ref: '#/components/messages/onboardingAuditCheckpointed'
+  applicationAuditRecorded:
+    address: application.audit-recorded.v1
+    description: Audit events of the service.
+    messages:
+      applicationAuditRecorded:
+        $ref: '#/components/messages/applicationAuditRecorded'
+  applicationAuditCheckpointed:
+    address: application.audit-checkpointed.v1
+    description: Its highest committed audit number, each minute.
+    messages:
+      applicationAuditCheckpointed:
+        $ref: '#/components/messages/applicationAuditCheckpointed'
+  identityAuditRecorded:
+    address: identity.audit-recorded.v1
+    description: Audit events of the service.
+    messages:
+      identityAuditRecorded:
+        $ref: '#/components/messages/identityAuditRecorded'
+  identityAuditCheckpointed:
+    address: identity.audit-checkpointed.v1
+    description: Its highest committed audit number, each minute.
+    messages:
+      identityAuditCheckpointed:
+        $ref: '#/components/messages/identityAuditCheckpointed'
+  documentAuditRecorded:
+    address: document.audit-recorded.v1
+    description: Audit events of the service.
+    messages:
+      documentAuditRecorded:
+        $ref: '#/components/messages/documentAuditRecorded'
+  documentAuditCheckpointed:
+    address: document.audit-checkpointed.v1
+    description: Its highest committed audit number, each minute.
+    messages:
+      documentAuditCheckpointed:
+        $ref: '#/components/messages/documentAuditCheckpointed'
+  ekycAuditRecorded:
+    address: ekyc.audit-recorded.v1
+    description: Audit events of the service.
+    messages:
+      ekycAuditRecorded:
+        $ref: '#/components/messages/ekycAuditRecorded'
+  ekycAuditCheckpointed:
+    address: ekyc.audit-checkpointed.v1
+    description: Its highest committed audit number, each minute.
+    messages:
+      ekycAuditCheckpointed:
+        $ref: '#/components/messages/ekycAuditCheckpointed'
+  screeningAuditRecorded:
+    address: screening.audit-recorded.v1
+    description: Audit events of the service.
+    messages:
+      screeningAuditRecorded:
+        $ref: '#/components/messages/screeningAuditRecorded'
+  screeningAuditCheckpointed:
+    address: screening.audit-checkpointed.v1
+    description: Its highest committed audit number, each minute.
+    messages:
+      screeningAuditCheckpointed:
+        $ref: '#/components/messages/screeningAuditCheckpointed'
+  riskAuditRecorded:
+    address: risk.audit-recorded.v1
+    description: Audit events of the service.
+    messages:
+      riskAuditRecorded:
+        $ref: '#/components/messages/riskAuditRecorded'
+  riskAuditCheckpointed:
+    address: risk.audit-checkpointed.v1
+    description: Its highest committed audit number, each minute.
+    messages:
+      riskAuditCheckpointed:
+        $ref: '#/components/messages/riskAuditCheckpointed'
+  reviewAuditRecorded:
+    address: review.audit-recorded.v1
+    description: Audit events of the service.
+    messages:
+      reviewAuditRecorded:
+        $ref: '#/components/messages/reviewAuditRecorded'
+  reviewAuditCheckpointed:
+    address: review.audit-checkpointed.v1
+    description: Its highest committed audit number, each minute.
+    messages:
+      reviewAuditCheckpointed:
+        $ref: '#/components/messages/reviewAuditCheckpointed'
+  provisioningAuditRecorded:
+    address: provisioning.audit-recorded.v1
+    description: Audit events of the service.
+    messages:
+      provisioningAuditRecorded:
+        $ref: '#/components/messages/provisioningAuditRecorded'
+  provisioningAuditCheckpointed:
+    address: provisioning.audit-checkpointed.v1
+    description: Its highest committed audit number, each minute.
+    messages:
+      provisioningAuditCheckpointed:
+        $ref: '#/components/messages/provisioningAuditCheckpointed'
+  notificationAuditRecorded:
+    address: notification.audit-recorded.v1
+    description: Audit events of the service.
+    messages:
+      notificationAuditRecorded:
+        $ref: '#/components/messages/notificationAuditRecorded'
+  notificationAuditCheckpointed:
+    address: notification.audit-checkpointed.v1
+    description: Its highest committed audit number, each minute.
+    messages:
+      notificationAuditCheckpointed:
+        $ref: '#/components/messages/notificationAuditCheckpointed'
+  integrationAuditRecorded:
+    address: integration.audit-recorded.v1
+    description: Audit events of the service.
+    messages:
+      integrationAuditRecorded:
+        $ref: '#/components/messages/integrationAuditRecorded'
+  integrationAuditCheckpointed:
+    address: integration.audit-checkpointed.v1
+    description: Its highest committed audit number, each minute.
+    messages:
+      integrationAuditCheckpointed:
+        $ref: '#/components/messages/integrationAuditCheckpointed'
+  onboardingStatusChanged:
+    address: onboarding.status-changed.v1
+    description: Status of an application.
+    messages:
+      onboardingStatusChanged:
+        $ref: '#/components/messages/onboardingStatusChanged'
+  provisioningAccountClosed:
+    address: provisioning.account-closed.v1
+    description: Closing date of an account.
+    messages:
+      provisioningAccountClosed:
+        $ref: '#/components/messages/provisioningAccountClosed'
+  auditLegalHoldChanged:
+    address: audit.legal-hold-changed.v1
+    description: A confirmed change of a legal hold.
+    messages:
+      auditLegalHoldChanged:
+        $ref: '#/components/messages/auditLegalHoldChanged'
+operations:
+  receiveOnboardingAuditRecorded:
+    action: receive
+    channel:
+      $ref: '#/channels/onboardingAuditRecorded'
+    summary: Append the event to the hash chain.
+    description: Append the event to the hash chain.
+  receiveOnboardingAuditCheckpointed:
+    action: receive
+    channel:
+      $ref: '#/channels/onboardingAuditCheckpointed'
+    summary: Compare the received numbers with the checkpoint.
+    description: Compare the received numbers with the checkpoint.
+  receiveApplicationAuditRecorded:
+    action: receive
+    channel:
+      $ref: '#/channels/applicationAuditRecorded'
+    summary: Append the event to the hash chain.
+    description: Append the event to the hash chain.
+  receiveApplicationAuditCheckpointed:
+    action: receive
+    channel:
+      $ref: '#/channels/applicationAuditCheckpointed'
+    summary: Compare the received numbers with the checkpoint.
+    description: Compare the received numbers with the checkpoint.
+  receiveIdentityAuditRecorded:
+    action: receive
+    channel:
+      $ref: '#/channels/identityAuditRecorded'
+    summary: Append the event to the hash chain.
+    description: Append the event to the hash chain.
+  receiveIdentityAuditCheckpointed:
+    action: receive
+    channel:
+      $ref: '#/channels/identityAuditCheckpointed'
+    summary: Compare the received numbers with the checkpoint.
+    description: Compare the received numbers with the checkpoint.
+  receiveDocumentAuditRecorded:
+    action: receive
+    channel:
+      $ref: '#/channels/documentAuditRecorded'
+    summary: Append the event to the hash chain.
+    description: Append the event to the hash chain.
+  receiveDocumentAuditCheckpointed:
+    action: receive
+    channel:
+      $ref: '#/channels/documentAuditCheckpointed'
+    summary: Compare the received numbers with the checkpoint.
+    description: Compare the received numbers with the checkpoint.
+  receiveEkycAuditRecorded:
+    action: receive
+    channel:
+      $ref: '#/channels/ekycAuditRecorded'
+    summary: Append the event to the hash chain.
+    description: Append the event to the hash chain.
+  receiveEkycAuditCheckpointed:
+    action: receive
+    channel:
+      $ref: '#/channels/ekycAuditCheckpointed'
+    summary: Compare the received numbers with the checkpoint.
+    description: Compare the received numbers with the checkpoint.
+  receiveScreeningAuditRecorded:
+    action: receive
+    channel:
+      $ref: '#/channels/screeningAuditRecorded'
+    summary: Append the event to the hash chain.
+    description: Append the event to the hash chain.
+  receiveScreeningAuditCheckpointed:
+    action: receive
+    channel:
+      $ref: '#/channels/screeningAuditCheckpointed'
+    summary: Compare the received numbers with the checkpoint.
+    description: Compare the received numbers with the checkpoint.
+  receiveRiskAuditRecorded:
+    action: receive
+    channel:
+      $ref: '#/channels/riskAuditRecorded'
+    summary: Append the event to the hash chain.
+    description: Append the event to the hash chain.
+  receiveRiskAuditCheckpointed:
+    action: receive
+    channel:
+      $ref: '#/channels/riskAuditCheckpointed'
+    summary: Compare the received numbers with the checkpoint.
+    description: Compare the received numbers with the checkpoint.
+  receiveReviewAuditRecorded:
+    action: receive
+    channel:
+      $ref: '#/channels/reviewAuditRecorded'
+    summary: Append the event to the hash chain.
+    description: Append the event to the hash chain.
+  receiveReviewAuditCheckpointed:
+    action: receive
+    channel:
+      $ref: '#/channels/reviewAuditCheckpointed'
+    summary: Compare the received numbers with the checkpoint.
+    description: Compare the received numbers with the checkpoint.
+  receiveProvisioningAuditRecorded:
+    action: receive
+    channel:
+      $ref: '#/channels/provisioningAuditRecorded'
+    summary: Append the event to the hash chain.
+    description: Append the event to the hash chain.
+  receiveProvisioningAuditCheckpointed:
+    action: receive
+    channel:
+      $ref: '#/channels/provisioningAuditCheckpointed'
+    summary: Compare the received numbers with the checkpoint.
+    description: Compare the received numbers with the checkpoint.
+  receiveNotificationAuditRecorded:
+    action: receive
+    channel:
+      $ref: '#/channels/notificationAuditRecorded'
+    summary: Append the event to the hash chain.
+    description: Append the event to the hash chain.
+  receiveNotificationAuditCheckpointed:
+    action: receive
+    channel:
+      $ref: '#/channels/notificationAuditCheckpointed'
+    summary: Compare the received numbers with the checkpoint.
+    description: Compare the received numbers with the checkpoint.
+  receiveIntegrationAuditRecorded:
+    action: receive
+    channel:
+      $ref: '#/channels/integrationAuditRecorded'
+    summary: Append the event to the hash chain.
+    description: Append the event to the hash chain.
+  receiveIntegrationAuditCheckpointed:
+    action: receive
+    channel:
+      $ref: '#/channels/integrationAuditCheckpointed'
+    summary: Compare the received numbers with the checkpoint.
+    description: Compare the received numbers with the checkpoint.
+  receiveOnboardingStatusChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/onboardingStatusChanged'
+    summary: Note when the record period of an ended application starts.
+    description: Note when the record period of an ended application starts.
+  receiveProvisioningAccountClosed:
+    action: receive
+    channel:
+      $ref: '#/channels/provisioningAccountClosed'
+    summary: Note when the record period of an approved application starts.
+    description: Note when the record period of an approved application starts.
+  sendAuditLegalHoldChanged:
+    action: send
+    channel:
+      $ref: '#/channels/auditLegalHoldChanged'
+    summary: Tell every service to keep or release the records.
+    description: Tell every service to keep or release the records.
+components:
+  messages:
+    onboardingAuditRecorded:
+      name: com.kbi.onboarding.audit-recorded.v1
+      summary: Audit events of the service.
+      payload:
+        $ref: '#/components/schemas/AuditRecorded'
+    onboardingAuditCheckpointed:
+      name: com.kbi.onboarding.audit-checkpointed.v1
+      summary: Its highest committed audit number, each minute.
+      payload:
+        $ref: '#/components/schemas/AuditCheckpointed'
+    applicationAuditRecorded:
+      name: com.kbi.application.audit-recorded.v1
+      summary: Audit events of the service.
+      payload:
+        $ref: '#/components/schemas/AuditRecorded'
+    applicationAuditCheckpointed:
+      name: com.kbi.application.audit-checkpointed.v1
+      summary: Its highest committed audit number, each minute.
+      payload:
+        $ref: '#/components/schemas/AuditCheckpointed'
+    identityAuditRecorded:
+      name: com.kbi.identity.audit-recorded.v1
+      summary: Audit events of the service.
+      payload:
+        $ref: '#/components/schemas/AuditRecorded'
+    identityAuditCheckpointed:
+      name: com.kbi.identity.audit-checkpointed.v1
+      summary: Its highest committed audit number, each minute.
+      payload:
+        $ref: '#/components/schemas/AuditCheckpointed'
+    documentAuditRecorded:
+      name: com.kbi.document.audit-recorded.v1
+      summary: Audit events of the service.
+      payload:
+        $ref: '#/components/schemas/AuditRecorded'
+    documentAuditCheckpointed:
+      name: com.kbi.document.audit-checkpointed.v1
+      summary: Its highest committed audit number, each minute.
+      payload:
+        $ref: '#/components/schemas/AuditCheckpointed'
+    ekycAuditRecorded:
+      name: com.kbi.ekyc.audit-recorded.v1
+      summary: Audit events of the service.
+      payload:
+        $ref: '#/components/schemas/AuditRecorded'
+    ekycAuditCheckpointed:
+      name: com.kbi.ekyc.audit-checkpointed.v1
+      summary: Its highest committed audit number, each minute.
+      payload:
+        $ref: '#/components/schemas/AuditCheckpointed'
+    screeningAuditRecorded:
+      name: com.kbi.screening.audit-recorded.v1
+      summary: Audit events of the service.
+      payload:
+        $ref: '#/components/schemas/AuditRecorded'
+    screeningAuditCheckpointed:
+      name: com.kbi.screening.audit-checkpointed.v1
+      summary: Its highest committed audit number, each minute.
+      payload:
+        $ref: '#/components/schemas/AuditCheckpointed'
+    riskAuditRecorded:
+      name: com.kbi.risk.audit-recorded.v1
+      summary: Audit events of the service.
+      payload:
+        $ref: '#/components/schemas/AuditRecorded'
+    riskAuditCheckpointed:
+      name: com.kbi.risk.audit-checkpointed.v1
+      summary: Its highest committed audit number, each minute.
+      payload:
+        $ref: '#/components/schemas/AuditCheckpointed'
+    reviewAuditRecorded:
+      name: com.kbi.review.audit-recorded.v1
+      summary: Audit events of the service.
+      payload:
+        $ref: '#/components/schemas/AuditRecorded'
+    reviewAuditCheckpointed:
+      name: com.kbi.review.audit-checkpointed.v1
+      summary: Its highest committed audit number, each minute.
+      payload:
+        $ref: '#/components/schemas/AuditCheckpointed'
+    provisioningAuditRecorded:
+      name: com.kbi.provisioning.audit-recorded.v1
+      summary: Audit events of the service.
+      payload:
+        $ref: '#/components/schemas/AuditRecorded'
+    provisioningAuditCheckpointed:
+      name: com.kbi.provisioning.audit-checkpointed.v1
+      summary: Its highest committed audit number, each minute.
+      payload:
+        $ref: '#/components/schemas/AuditCheckpointed'
+    notificationAuditRecorded:
+      name: com.kbi.notification.audit-recorded.v1
+      summary: Audit events of the service.
+      payload:
+        $ref: '#/components/schemas/AuditRecorded'
+    notificationAuditCheckpointed:
+      name: com.kbi.notification.audit-checkpointed.v1
+      summary: Its highest committed audit number, each minute.
+      payload:
+        $ref: '#/components/schemas/AuditCheckpointed'
+    integrationAuditRecorded:
+      name: com.kbi.integration.audit-recorded.v1
+      summary: Audit events of the service.
+      payload:
+        $ref: '#/components/schemas/AuditRecorded'
+    integrationAuditCheckpointed:
+      name: com.kbi.integration.audit-checkpointed.v1
+      summary: Its highest committed audit number, each minute.
+      payload:
+        $ref: '#/components/schemas/AuditCheckpointed'
+    onboardingStatusChanged:
+      name: com.kbi.onboarding.status-changed.v1
+      summary: Status of an application.
+      payload:
+        $ref: '#/components/schemas/StatusChanged'
+    provisioningAccountClosed:
+      name: com.kbi.provisioning.account-closed.v1
+      summary: Closing date of an account.
+      payload:
+        $ref: '#/components/schemas/AccountClosed'
+    auditLegalHoldChanged:
+      name: com.kbi.audit.legal-hold-changed.v1
+      summary: A confirmed change of a legal hold.
+      payload:
+        $ref: '#/components/schemas/LegalHoldChanged'
+  schemas:
+    Envelope:
+      type: object
+      required: [specversion, id, source, type, time, datacontenttype, sequence, data]
+      properties:
+        specversion:
+          const: '1.0'
+        id:
+          type: string
+          format: uuid
+          pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+        source:
+          type: string
+          pattern: '^/[a-z]{1,40}$'
+        type:
+          type: string
+          maxLength: 120
+        time:
+          type: string
+          format: date-time
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$'
+        datacontenttype:
+          const: application/json
+        applicationid:
+          type: string
+          pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+        sequence:
+          type: integer
+          minimum: 1
+        traceparent:
+          type: string
+          pattern: '^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$'
+        data:
+          type: object
+    AuditRecorded:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              additionalProperties: false
+              required: [actor, action, outcome, reasonCodes]
+              properties:
+                actor:
+                  type: string
+                  pattern: '^[A-Za-z0-9._:-]{1,100}$'
+                action:
+                  type: string
+                  pattern: '^[a-z0-9-]{1,60}$'
+                outcome:
+                  type: string
+                  pattern: '^[A-Z0-9_-]{1,40}$'
+                reasonCodes:
+                  type: array
+                  maxItems: 16
+                  items:
+                    type: string
+                    pattern: '^[A-Za-z0-9_.-]{1,60}$'
+                ruleVersion:
+                  type: string
+                  pattern: '^[A-Za-z0-9_.:-]{1,60}$'
+                reference:
+                  type: string
+                  pattern: '^[A-Za-z0-9_.:-]{1,100}$'
+    AuditCheckpointed:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              additionalProperties: false
+              required: [highestSequence]
+              properties:
+                highestSequence:
+                  type: integer
+                  minimum: 0
+    StatusChanged:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [applicationid]
+          properties:
+            data:
+              type: object
+              required: [status, decisionMade]
+              properties:
+                status:
+                  type: string
+                  pattern: '^[A-Z_]{1,40}$'
+                decisionMade:
+                  type: boolean
+    AccountClosed:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [applicationid]
+          properties:
+            data:
+              type: object
+              required: [closedOn]
+              properties:
+                closedOn:
+                  type: string
+                  format: date
+                  pattern: '^\d{4}-\d{2}-\d{2}$'
+    LegalHoldChanged:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [applicationid]
+          properties:
+            data:
+              type: object
+              additionalProperties: false
+              required: [requestId, change, changedAt]
+              properties:
+                requestId:
+                  type: string
+                  format: uuid
+                change:
+                  enum: [PLACE, LIFT]
+                changedAt:
+                  type: string
+                  format: date-time

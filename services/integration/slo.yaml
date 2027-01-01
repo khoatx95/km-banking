@@ -1,0 +1,43 @@
+version: "prometheus/v1"
+service: "integration"
+labels:
+  owner: "kbi"
+slos:
+  - name: "requests-availability"
+    objective: 99.5
+    description: "99.5% of requests are answered without a server error of the service itself, over 30 days. An outcome that a provider caused does not count (PRD-002 NFR-002)."
+    sli:
+      events:
+        error_query: 'clamp_min((sum(rate(http_server_requests_seconds_count{job="kbi/integration",uri!~"/actuator.*",status=~"5.."}[{{.window}}])) or vector(0)) - (sum(rate(kbi_integration_calls_total{job="kbi/integration",outcome=~"UNAVAILABLE|OUTCOME_UNKNOWN"}[{{.window}}])) or vector(0)), 0)'
+        total_query: 'sum(rate(http_server_requests_seconds_count{job="kbi/integration",uri!~"/actuator.*"}[{{.window}}]))'
+    alerting:
+      name: IntegrationHighErrorRate
+      labels:
+        category: "availability"
+      annotations:
+        summary: "integration answers too many requests with a server error."
+      page_alert:
+        labels:
+          severity: "page"
+      ticket_alert:
+        labels:
+          severity: "ticket"
+  - name: "operations-latency"
+    objective: 95
+    description: "95% of provider operations end within 5 s, over 30 days."
+    sli:
+      events:
+        error_query: '(sum(rate(kbi_integration_calls_duration_seconds_count{job="kbi/integration"}[{{.window}}])) - sum(rate(kbi_integration_calls_duration_seconds_bucket{job="kbi/integration",le="5.0"}[{{.window}}])))'
+        total_query: 'sum(rate(kbi_integration_calls_duration_seconds_count{job="kbi/integration"}[{{.window}}]))'
+    alerting:
+      name: IntegrationSlowOperations
+      labels:
+        category: "latency"
+      annotations:
+        summary: "integration has too many provider operations slower than 5 s."
+      page_alert:
+        labels:
+          severity: "page"
+      ticket_alert:
+        labels:
+          severity: "ticket"

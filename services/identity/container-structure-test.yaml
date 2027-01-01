@@ -1,0 +1,23 @@
+# What the application image must and must not hold (DEC-013 K24 Q1, K34 Q1).
+schemaVersion: 2.0.0
+metadataTest:
+  user: nonroot
+  entrypoint: ["/opt/java/bin/java", "-XX:MaxRAMPercentage=70", "-XX:+ExitOnOutOfMemoryError", "-jar", "/app/identity.jar"]
+fileExistenceTests:
+  - name: application
+    path: /app/identity.jar
+    shouldExist: true
+  - name: software bill of materials
+    path: /app/META-INF/sbom/application.cdx.json
+    shouldExist: true
+  - name: health probe
+    path: /probe/HealthProbe.class
+    shouldExist: true
+  - name: no shell
+    path: /bin/sh
+    shouldExist: false
+commandTests:
+  - name: Java 21
+    command: /opt/java/bin/java
+    args: ["-version"]
+    expectedError: ['version "21']

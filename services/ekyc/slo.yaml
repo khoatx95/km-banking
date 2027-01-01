@@ -1,0 +1,43 @@
+version: "prometheus/v1"
+service: "ekyc"
+labels:
+  owner: "kbi"
+slos:
+  - name: "requests-availability"
+    objective: 99.5
+    description: "99.5% of API requests are answered without a server error (5xx), over 30 days."
+    sli:
+      events:
+        error_query: '(sum(rate(http_server_requests_seconds_count{job="kbi/ekyc",uri!~"/actuator.*",status=~"5.."}[{{.window}}])) or vector(0))'
+        total_query: 'sum(rate(http_server_requests_seconds_count{job="kbi/ekyc",uri!~"/actuator.*"}[{{.window}}]))'
+    alerting:
+      name: EkycHighErrorRate
+      labels:
+        category: "availability"
+      annotations:
+        summary: "ekyc answers too many requests with a server error."
+      page_alert:
+        labels:
+          severity: "page"
+      ticket_alert:
+        labels:
+          severity: "ticket"
+  - name: "requests-latency"
+    objective: 95
+    description: "95% of API requests are answered within 500 ms, over 30 days."
+    sli:
+      events:
+        error_query: '(sum(rate(http_server_requests_seconds_count{job="kbi/ekyc",uri!~"/actuator.*"}[{{.window}}])) - sum(rate(http_server_requests_seconds_bucket{job="kbi/ekyc",uri!~"/actuator.*",le="0.5"}[{{.window}}])))'
+        total_query: 'sum(rate(http_server_requests_seconds_count{job="kbi/ekyc",uri!~"/actuator.*"}[{{.window}}]))'
+    alerting:
+      name: EkycSlowRequests
+      labels:
+        category: "latency"
+      annotations:
+        summary: "ekyc answers too many requests slower than 500 ms."
+      page_alert:
+        labels:
+          severity: "page"
+      ticket_alert:
+        labels:
+          severity: "ticket"

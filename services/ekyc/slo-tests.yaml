@@ -1,0 +1,96 @@
+rule_files:
+  - slo-rules.yaml
+evaluation_interval: 1m
+tests:
+  # One request in ten fails: the availability budget burns fast.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="kbi/ekyc",uri="/v1/checks/{checkId}",status="200"}'
+        values: '0+540x300'
+      - series: 'http_server_requests_seconds_count{job="kbi/ekyc",uri="/v1/checks/{checkId}",status="500"}'
+        values: '0+60x300'
+      - series: 'http_server_requests_seconds_bucket{job="kbi/ekyc",uri="/v1/checks/{checkId}",status="200",le="0.5"}'
+        values: '0+600x300'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: EkycHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              alertname: EkycHighErrorRate
+              owner: kbi
+              sloth_id: ekyc-requests-availability
+              sloth_service: ekyc
+              sloth_slo: requests-availability
+              category: availability
+              severity: page
+              sloth_severity: page
+            exp_annotations:
+              summary: "ekyc answers too many requests with a server error."
+              title: "(page) ekyc requests-availability SLO error budget burn rate is too fast."
+          - exp_labels:
+              alertname: EkycHighErrorRate
+              owner: kbi
+              sloth_id: ekyc-requests-availability
+              sloth_service: ekyc
+              sloth_slo: requests-availability
+              category: availability
+              severity: ticket
+              sloth_severity: ticket
+            exp_annotations:
+              summary: "ekyc answers too many requests with a server error."
+              title: "(ticket) ekyc requests-availability SLO error budget burn rate is too fast."
+      - eval_time: 80m
+        alertname: EkycSlowRequests
+        exp_alerts: []
+  # Every request is slower than 500 ms: the latency budget burns fast.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="kbi/ekyc",uri="/v1/checks/{checkId}",status="200"}'
+        values: '0+600x300'
+      - series: 'http_server_requests_seconds_bucket{job="kbi/ekyc",uri="/v1/checks/{checkId}",status="200",le="0.5"}'
+        values: '0+0x300'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: EkycHighErrorRate
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: EkycSlowRequests
+        exp_alerts:
+          - exp_labels:
+              alertname: EkycSlowRequests
+              owner: kbi
+              sloth_id: ekyc-requests-latency
+              sloth_service: ekyc
+              sloth_slo: requests-latency
+              category: latency
+              severity: page
+              sloth_severity: page
+            exp_annotations:
+              summary: "ekyc answers too many requests slower than 500 ms."
+              title: "(page) ekyc requests-latency SLO error budget burn rate is too fast."
+          - exp_labels:
+              alertname: EkycSlowRequests
+              owner: kbi
+              sloth_id: ekyc-requests-latency
+              sloth_service: ekyc
+              sloth_slo: requests-latency
+              category: latency
+              severity: ticket
+              sloth_severity: ticket
+            exp_annotations:
+              summary: "ekyc answers too many requests slower than 500 ms."
+              title: "(ticket) ekyc requests-latency SLO error budget burn rate is too fast."
+  # Fast and successful requests stay quiet.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="kbi/ekyc",uri="/v1/checks/{checkId}",status="200"}'
+        values: '0+600x300'
+      - series: 'http_server_requests_seconds_bucket{job="kbi/ekyc",uri="/v1/checks/{checkId}",status="200",le="0.5"}'
+        values: '0+600x300'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: EkycHighErrorRate
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: EkycSlowRequests
+        exp_alerts: []

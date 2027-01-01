@@ -1,0 +1,239 @@
+asyncapi: 3.0.0
+info:
+  title: Customer data events
+  version: 1.0.0
+  description: >-
+    CloudEvents 1.0 in structured JSON mode (DEC-010). The application service publishes audit events
+    and checkpoints and reads the end of an application's lifecycle and changes of legal holds. No
+    schema has a field for a name, an identity number, a phone number, an image or a score
+    (PRD-003 FR-007).
+  contact:
+    name: Repository owner
+  license:
+    name: Proprietary
+  tags:
+    - name: audit
+      description: Audit evidence.
+    - name: retention
+      description: Record periods and legal holds.
+servers:
+  local:
+    host: kafka:9092
+    protocol: kafka-secure
+    description: The local stack.
+defaultContentType: application/cloudevents+json
+channels:
+  applicationAuditRecorded:
+    address: application.audit-recorded.v1
+    description: Audit events of the service.
+    messages:
+      applicationAuditRecorded:
+        $ref: '#/components/messages/applicationAuditRecorded'
+  applicationAuditCheckpointed:
+    address: application.audit-checkpointed.v1
+    description: Its highest committed audit number, each minute.
+    messages:
+      applicationAuditCheckpointed:
+        $ref: '#/components/messages/applicationAuditCheckpointed'
+  onboardingStatusChanged:
+    address: onboarding.status-changed.v1
+    description: Status of an application.
+    messages:
+      onboardingStatusChanged:
+        $ref: '#/components/messages/onboardingStatusChanged'
+  provisioningAccountClosed:
+    address: provisioning.account-closed.v1
+    description: Closing date of an account.
+    messages:
+      provisioningAccountClosed:
+        $ref: '#/components/messages/provisioningAccountClosed'
+  auditLegalHoldChanged:
+    address: audit.legal-hold-changed.v1
+    description: A confirmed change of a legal hold.
+    messages:
+      auditLegalHoldChanged:
+        $ref: '#/components/messages/auditLegalHoldChanged'
+operations:
+  sendApplicationAuditRecorded:
+    action: send
+    channel:
+      $ref: '#/channels/applicationAuditRecorded'
+    summary: Publish the audit event.
+    description: Publish the audit event.
+  sendApplicationAuditCheckpointed:
+    action: send
+    channel:
+      $ref: '#/channels/applicationAuditCheckpointed'
+    summary: Publish the checkpoint.
+    description: Publish the checkpoint.
+  receiveOnboardingStatusChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/onboardingStatusChanged'
+    summary: Note when the record period of an ended application starts.
+    description: Note when the record period of an ended application starts.
+  receiveProvisioningAccountClosed:
+    action: receive
+    channel:
+      $ref: '#/channels/provisioningAccountClosed'
+    summary: Note when the record period of an approved application starts.
+    description: Note when the record period of an approved application starts.
+  receiveAuditLegalHoldChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/auditLegalHoldChanged'
+    summary: Keep or release the records of the application.
+    description: Keep or release the records of the application.
+components:
+  messages:
+    applicationAuditRecorded:
+      name: com.kbi.application.audit-recorded.v1
+      summary: Audit events of the service.
+      payload:
+        $ref: '#/components/schemas/AuditRecorded'
+    applicationAuditCheckpointed:
+      name: com.kbi.application.audit-checkpointed.v1
+      summary: Its highest committed audit number, each minute.
+      payload:
+        $ref: '#/components/schemas/AuditCheckpointed'
+    onboardingStatusChanged:
+      name: com.kbi.onboarding.status-changed.v1
+      summary: Status of an application.
+      payload:
+        $ref: '#/components/schemas/StatusChanged'
+    provisioningAccountClosed:
+      name: com.kbi.provisioning.account-closed.v1
+      summary: Closing date of an account.
+      payload:
+        $ref: '#/components/schemas/AccountClosed'
+    auditLegalHoldChanged:
+      name: com.kbi.audit.legal-hold-changed.v1
+      summary: A confirmed change of a legal hold.
+      payload:
+        $ref: '#/components/schemas/LegalHoldChanged'
+  schemas:
+    Envelope:
+      type: object
+      required: [specversion, id, source, type, time, datacontenttype, sequence, data]
+      properties:
+        specversion:
+          const: '1.0'
+        id:
+          type: string
+          format: uuid
+          pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+        source:
+          type: string
+          pattern: '^/[a-z]{1,40}$'
+        type:
+          type: string
+          maxLength: 120
+        time:
+          type: string
+          format: date-time
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$'
+        datacontenttype:
+          const: application/json
+        applicationid:
+          type: string
+          pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+        sequence:
+          type: integer
+          minimum: 1
+        traceparent:
+          type: string
+          pattern: '^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$'
+        data:
+          type: object
+    AuditRecorded:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              additionalProperties: false
+              required: [actor, action, outcome, reasonCodes]
+              properties:
+                actor:
+                  type: string
+                  pattern: '^[A-Za-z0-9._:-]{1,100}$'
+                action:
+                  type: string
+                  pattern: '^[a-z0-9-]{1,60}$'
+                outcome:
+                  type: string
+                  pattern: '^[A-Z0-9_-]{1,40}$'
+                reasonCodes:
+                  type: array
+                  maxItems: 16
+                  items:
+                    type: string
+                    pattern: '^[A-Za-z0-9_.-]{1,60}$'
+                ruleVersion:
+                  type: string
+                  pattern: '^[A-Za-z0-9_.:-]{1,60}$'
+                reference:
+                  type: string
+                  pattern: '^[A-Za-z0-9_.:-]{1,100}$'
+    AuditCheckpointed:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              additionalProperties: false
+              required: [highestSequence]
+              properties:
+                highestSequence:
+                  type: integer
+                  minimum: 0
+    StatusChanged:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [applicationid]
+          properties:
+            data:
+              type: object
+              required: [status, decisionMade]
+              properties:
+                status:
+                  type: string
+                  pattern: '^[A-Z_]{1,40}$'
+                decisionMade:
+                  type: boolean
+    AccountClosed:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [applicationid]
+          properties:
+            data:
+              type: object
+              required: [closedOn]
+              properties:
+                closedOn:
+                  type: string
+                  format: date
+                  pattern: '^\d{4}-\d{2}-\d{2}$'
+    LegalHoldChanged:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [applicationid]
+          properties:
+            data:
+              type: object
+              additionalProperties: false
+              required: [requestId, change, changedAt]
+              properties:
+                requestId:
+                  type: string
+                  format: uuid
+                change:
+                  enum: [PLACE, LIFT]
+                changedAt:
+                  type: string
+                  format: date-time

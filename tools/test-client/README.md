@@ -1,0 +1,63 @@
+# Test client
+
+Plays the app and its phone in place of the app, which is not built
+([PRD-004](../../docs/prd/PRD-004-onboarding-channels.md) FR-019,
+[SAD-004](../../docs/architecture/SAD-004-onboarding-channels.md)). It goes through the
+[gateway](../../services/gateway/README.md) from the phone number to `COMPLETED` (AC-001): it confirms
+the one-time password, holds a device key and signs challenges, gives the consents, registers a passkey
+with a software authenticator, uploads synthetic captures, submits, accepts the terms when the
+application asks for it and confirms push messages.
+
+## Limits
+
+- **The local stack only.** The address of the gateway, the address of the phone's messages and the
+  certificate authority are constants; no setting changes them.
+- **Synthetic data only.** The images show no person. The chip data names a made-up person with a new
+  identity number and phone number in each run.
+- It prints steps and statuses, never a code, a token or a value of the person.
+- It is a program of its own in the Compose profile `simulators`, never part of a service image. It has
+  no third-party dependency. Nothing starts it: it runs on demand.
+
+The [provider simulator](../../deploy/local/simulator/README.md) keeps the SMS and push messages, as a
+phone receives them, and serves them on the network `phone`, which only the two share.
+
+## Run
+
+One journey against a throwaway stack of every service, with fresh secrets and empty databases, removed
+afterwards ([scripts/test-journey.py](../../scripts/test-journey.py); it needs Docker and about 10 GB of
+free memory):
+
+```bash
+python3 scripts/test-journey.py
+python3 scripts/test-journey.py --terms   # with terms acceptance on
+```
+
+## Load test
+
+The load test of PRD-004 AC-016 runs the same app many times inside a throwaway stack of every
+service ([scripts/test-load.py](../../scripts/test-load.py)):
+
+```bash
+python3 scripts/test-load.py                                    # 1,000 applications in one hour
+python3 scripts/test-load.py --journeys 100 --minutes 6 --rate-minutes 3   # a shorter look
+```
+
+- The generator ([load.mjs](load.mjs)) gets 150 addresses of its own on the network `edge`, so that
+  each phone stays below the limits per address; no limit is raised.
+- 100 applications wait and are asked for their status. The number rises evenly from nothing to 50
+  times a second over the first minute
+  ([DEC-040](../../knowledge/decisions/DEC-040-load-at-the-start-of-the-load-test.md)) and then stays
+  there for 10 minutes (NFR-001), while the accounts are opened at a steady rate. The answers of that
+  first minute are judged like all others.
+- Then 1,000 waiting cases are put into the review queue, two blocklists of 50,000 numbers and 20
+  hold requests are made, and staff sign in and load the console's pages (NFR-003, NFR-007).
+- It exits 1 when a target is missed, or when Docker restarted a container during the run. The
+  numbers go to `build/reports/load/load.json`, and they hold for the machine that ran it only. It
+  needs about 12 GB of free memory and is not run by CI.
+
+Every platform setup builds its image, as `kbi-local/test-client`, because Compose needs one for each
+container that mounts a platform volume. Its own tests run in that build:
+
+```bash
+docker build -t kbi-check/test-client:latest tools/test-client
+```

@@ -1,0 +1,765 @@
+openapi: 3.1.0
+info:
+  title: Onboarding API
+  version: 1.1.0
+  description: >-
+    The workflow of an account-opening application (PRD-001). The BFF verifies the phone number and
+    starts the application with its service token; the customer's steps take the step token that the
+    identity service issues for one application; operators handle manual recovery.
+  contact:
+    name: Repository owner
+  license:
+    name: Proprietary
+    url: https://example.invalid/proprietary
+servers:
+  - url: https://onboarding.kbi.internal:8080
+    description: The local stack.
+tags:
+  - name: phone
+    description: Proving the phone number.
+  - name: applications
+    description: Starting an application.
+  - name: customer
+    description: The steps of the customer.
+  - name: operations
+    description: Manual recovery.
+  - name: dead-letters
+    description: Events that could not be processed.
+security:
+  - keycloak: []
+paths:
+  /v1/phone-verifications:
+    post:
+      tags: [phone]
+      operationId: sendCode
+      summary: Send a one-time password
+      description: BFF only. The identity service sends the code.
+      x-idempotency: repeatable
+      x-idempotency-reason: A repeat only sends another code, within the limits of the identity service per number.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneNumber'
+      responses:
+        '201':
+          description: The code is sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeSent'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+  /v1/phone-verifications/{verificationId}/attempts:
+    parameters:
+      - $ref: '#/components/parameters/VerificationId'
+    post:
+      tags: [phone]
+      operationId: confirmCode
+      summary: Confirm the one-time password
+      description: BFF only.
+      x-idempotency: repeatable
+      x-idempotency-reason: A confirmed number stays confirmed; a wrong entry counts against the limit of the code.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Code'
+      responses:
+        '204':
+          description: The phone number is verified.
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+  /v1/applications:
+    get:
+      tags: [operations]
+      operationId: listApplications
+      summary: The applications that wait for an operator
+      description: Operator role. The longest waiting first, without data about the customer (PRD-004 FR-018).
+        The only status that can be asked for is MANUAL_RECOVERY.
+      parameters:
+        - name: status
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [MANUAL_RECOVERY]
+        - name: cursor
+          in: query
+          description: The nextCursor of the page before.
+          schema:
+            type: string
+            pattern: '^[0-9]{1,18}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: One page of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryList'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+    post:
+      tags: [applications]
+      operationId: startApplication
+      summary: Start an application or return the open one
+      description: BFF only. One open application for each verified phone number (PRD-001 FR-001).
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key and content returns the first response.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Start'
+      responses:
+        '200':
+          description: The open application of this phone number and device.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '201':
+          description: A new application in DRAFT.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+  /v1/applications/{applicationId}:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags: [customer]
+      operationId: getApplication
+      summary: The status and the next action
+      description: With the step token of this application; another application is not found (PRD-001 FR-012).
+      security:
+        - customerStep: []
+      responses:
+        '200':
+          description: Where the application is.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/consents:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [customer]
+      operationId: recordConsent
+      summary: Record a consent
+      description: Recorded by the application service.
+      security:
+        - customerStep: []
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key and content returns the first response.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Consent'
+      responses:
+        '200':
+          description: The status and the next action after the step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+  /v1/applications/{applicationId}/data:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [customer]
+      operationId: enterData
+      summary: Enter customer data
+      description: Recorded by the application service as a new version.
+      security:
+        - customerStep: []
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key and content returns the first response.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerData'
+      responses:
+        '200':
+          description: The status and the next action after the step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+  /v1/applications/{applicationId}/passkey-options:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [customer]
+      operationId: passkeyOptions
+      summary: The options to create a passkey with
+      description: The WebAuthn options of the identity service, passed on unchanged.
+      security:
+        - customerStep: []
+      x-idempotency: repeatable
+      x-idempotency-reason: Asking again gives new options and changes nothing.
+      responses:
+        '200':
+          description: The options.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebAuthnObject'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+  /v1/applications/{applicationId}/passkeys:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [customer]
+      operationId: registerPasskey
+      summary: Register the passkey
+      description: The WebAuthn response of the device, passed to the identity service.
+      security:
+        - customerStep: []
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key and content returns the first response.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebAuthnObject'
+      responses:
+        '200':
+          description: The status and the next action after the step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+  /v1/applications/{applicationId}/submissions:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [customer]
+      operationId: submit
+      summary: Submit the application
+      description: Needs every consent and the passkey. The checks start.
+      security:
+        - customerStep: []
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key and content returns the first response.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The status and the next action after the step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+  /v1/applications/{applicationId}/terms:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags: [customer]
+      operationId: getTerms
+      summary: The version and digest of the terms to accept now
+      description: The accepted ones after an acceptance, else those in force (PRD-004 FR-008). The text is read
+        from the document service.
+      security:
+        - customerStep: []
+      responses:
+        '200':
+          description: The terms.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Terms'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+  /v1/applications/{applicationId}/terms-acceptances:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [customer]
+      operationId: acceptTerms
+      summary: Accept the terms
+      description: Only in SIGNING_PENDING and only with the version and digest of the terms in force; the
+        signature is asked for then (PRD-004 FR-010). The status stays, and so does the signing limit.
+      security:
+        - customerStep: []
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key and content returns the first response.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Terms'
+      responses:
+        '200':
+          description: The status and the next action after the step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+  /v1/applications/{applicationId}/cancellations:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [customer]
+      operationId: cancel
+      summary: Cancel the application
+      description: Allowed before provisioning.
+      security:
+        - customerStep: []
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key and content returns the first response.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The status and the next action after the step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+  /v1/applications/{applicationId}/retries:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [operations]
+      operationId: retryProvisioning
+      summary: Try the provisioning again
+      description: Operator role, for an application in MANUAL_RECOVERY.
+      x-idempotency: natural-key
+      x-idempotency-reason: The application has left MANUAL_RECOVERY, so a repeat is refused and changes nothing.
+      responses:
+        '200':
+          description: The status and the next action after the step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+  /v1/applications/{applicationId}/abandonments:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [operations]
+      operationId: abandonApplication
+      summary: Give the application up
+      description: Operator role. What was created is undone in reverse order (PRD-001 FR-010).
+      x-idempotency: natural-key
+      x-idempotency-reason: The application has left MANUAL_RECOVERY, so a repeat is refused and changes nothing.
+      responses:
+        '200':
+          description: The status and the next action after the step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+  /v1/dead-letter-replays:
+    post:
+      tags: [dead-letters]
+      operationId: replayDeadLetters
+      summary: Process the dead letters again
+      description: Operator role. The replay runs in the background and stops when nothing is left.
+      x-idempotency: repeatable
+      x-idempotency-reason: An event already processed is ignored.
+      responses:
+        '202':
+          description: The replay has started.
+        '401':
+          description: No valid token.
+        '403':
+          description: The role does not allow it.
+components:
+  securitySchemes:
+    keycloak:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    customerStep:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ApplicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    VerificationId:
+      name: verificationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Chosen by the caller, one for each new request.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9._:-]{1,100}$'
+  responses:
+    Problem:
+      description: A problem, without internal details.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Terms:
+      type: object
+      additionalProperties: false
+      required: [version, digest]
+      properties:
+        version:
+          type: string
+          pattern: '^[A-Za-z0-9_.-]{1,40}$'
+        digest:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+    RecoveryList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [applicationId, since]
+            properties:
+              applicationId:
+                type: string
+                format: uuid
+              since:
+                type: string
+                format: date-time
+              reasonCode:
+                type: string
+                pattern: '^[A-Z_]{1,40}$'
+        nextCursor:
+          type: [string, 'null']
+          pattern: '^[0-9]{1,18}_[0-9a-f-]{36}$'
+    Problem:
+      type: object
+      required: [title, status]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        reason:
+          type: string
+          description: Tells the refusals of one status apart.
+    PhoneNumber:
+      type: object
+      additionalProperties: false
+      required: [phoneNumber]
+      properties:
+        phoneNumber:
+          type: string
+          pattern: '^\+[1-9][0-9]{7,14}$'
+    Code:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          pattern: '^[0-9]{6}$'
+    CodeSent:
+      type: object
+      additionalProperties: false
+      required: [verificationId, expiresAt]
+      properties:
+        verificationId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+    Start:
+      type: object
+      additionalProperties: false
+      required: [phoneVerificationId, deviceKey]
+      properties:
+        phoneVerificationId:
+          type: string
+          format: uuid
+        deviceKey:
+          type: string
+          description: The public key of the device, Base64 of its SubjectPublicKeyInfo.
+          pattern: '^[A-Za-z0-9+/]{40,600}={0,2}$'
+        replaceOpenApplication:
+          type: [boolean, 'null']
+          description: Cancel an open application that is bound to another device.
+    Consent:
+      type: object
+      additionalProperties: false
+      required: [purpose, textVersion]
+      properties:
+        purpose:
+          type: string
+          enum: [DATA_PROCESSING, IDENTITY_DOCUMENT, BIOMETRIC, NATIONAL_ID_DATA]
+        textVersion:
+          type: string
+          pattern: '^[A-Za-z0-9_.-]{1,40}$'
+    CustomerData:
+      type: object
+      additionalProperties: false
+      required: [values]
+      properties:
+        values:
+          type: object
+          description: The fields that the application service accepts; only the given ones change.
+          minProperties: 1
+          maxProperties: 30
+          additionalProperties:
+            type: string
+            maxLength: 500
+    WebAuthnObject:
+      type: object
+      description: A WebAuthn structure that only the device and the identity service read.
+    Application:
+      type: object
+      additionalProperties: false
+      required: [applicationId, status, nextAction]
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [DRAFT, EKYC_PENDING, SCREENING_PENDING, DECISION_PENDING, IN_REVIEW, SIGNING_PENDING,
+                 PROVISIONING, MANUAL_RECOVERY, COMPENSATING, COMPLETED, REJECTED, EXPIRED, CANCELLED, FAILED]
+        nextAction:
+          type: string
+          enum: [GIVE_CONSENT, REGISTER_PASSKEY, CAPTURE_AND_SUBMIT, SIGN_TERMS, WAIT, NONE]
+        reasonCode:
+          type: string
+          enum: [CAPTURE_AGAIN, INFORMATION_NEEDED, TRY_AGAIN, NOT_APPROVED, EXPIRED, CANCELLED, NOT_COMPLETED]

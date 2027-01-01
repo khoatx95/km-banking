@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:fragment="head(title, clears)">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- A page with customer data replaces itself after 15 minutes, without any script. -->
+  <meta th:if="${clears}" http-equiv="refresh" content="900;url=/console/cleared">
+  <title th:text="${title} + ' – KBI console'">KBI console</title>
+  <link rel="stylesheet" href="/console/console.css">
+</head>
+<body>
+<header th:fragment="header">
+  <strong>KBI console</strong>
+  <th:block th:if="${staff != null}">
+    <nav>
+      <a th:if="${staff.reviewer()}" href="/console/cases">Cases</a>
+      <a th:if="${staff.operator()}" href="/console/applications">Stopped applications</a>
+      <a th:if="${staff.auditor()}" href="/console/audit">Audit log</a>
+      <a th:if="${staff.auditor() or staff.compliance()}" href="/console/holds">Legal holds</a>
+      <a th:if="${staff.compliance()}" href="/console/blocklist">Blocklist</a>
+    </nav>
+    <form method="post" th:action="@{/console/sign-out}">
+      <span th:text="${staff.person().name()}">name</span>
+      <button type="submit">Sign out</button>
+    </form>
+  </th:block>
+</header>
+</body>
+</html>

@@ -1,0 +1,136 @@
+openapi: 3.1.0
+info:
+  title: provisioning API
+  version: 1.0.0
+  description: The account provisioning of the onboarding core (PRD-001 FR-035 to FR-037). Its work arrives as events;
+    operators read the state of an account opening and replay dead letters.
+  contact:
+    name: Repository owner
+  license:
+    name: Proprietary
+    url: https://example.invalid/proprietary
+servers:
+- url: https://provisioning.kbi.internal:8080
+  description: The local stack.
+tags:
+- name: account-openings
+  description: Where the opening of an account stands.
+- name: dead-letters
+  description: Events that could not be processed.
+security:
+- keycloak: []
+paths:
+  /v1/applications/{applicationId}/account-opening:
+    parameters:
+    - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags:
+      - account-openings
+      operationId: getAccountOpening
+      summary: Where the account opening of an application stands
+      description: Operator role, before a retry or abandoning. Codes and counts only, never data of a person.
+      responses:
+        '200':
+          description: The account opening.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountOpening'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The role does not allow it.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/dead-letter-replays:
+    post:
+      tags:
+      - dead-letters
+      operationId: replayDeadLetters
+      summary: Process the dead letters again
+      description: Operator role. The replay runs in the background and stops when nothing is left.
+      x-idempotency: repeatable
+      x-idempotency-reason: An event already processed is ignored.
+      responses:
+        '202':
+          description: The replay has started.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The role does not allow it.
+components:
+  securitySchemes:
+    keycloak:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access tokens of Keycloak with the role of a member of staff.
+  parameters:
+    ApplicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Problem:
+      description: A problem detail (RFC 9457).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    AccountOpening:
+      type: object
+      additionalProperties: false
+      required:
+      - state
+      - tries
+      properties:
+        state:
+          type: string
+          enum:
+          - OPEN
+          - COMPLETED
+          - EXHAUSTED
+          - CLOSING
+          - CLOSED
+        tries:
+          type: integer
+          minimum: 0
+          maximum: 5
+        lastOutcome:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        lastTriedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        reason:
+          type: string
+          pattern: ^[A-Z_]{1,40}$

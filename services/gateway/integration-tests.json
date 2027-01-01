@@ -1,0 +1,44 @@
+{
+  "buildCommand": [
+    "./mvnw",
+    "--batch-mode",
+    "verify"
+  ],
+  "failsafeReports": [
+    "target/failsafe-reports"
+  ],
+  "capabilities": [
+    "api-contract",
+    "configuration-properties",
+    "external-http-client",
+    "observability",
+    "rate-limiter",
+    "rest-api"
+  ],
+  "notApplicable": {
+    "ABUSE-02": "No requirement limits requests at once; a slow service is bounded by its time limit and breaker (tested: EXT-007, RES-006)",
+    "ABUSE-03": "The gateway has no operation that returns a list",
+    "ABUSE-05": "One instance with its counters in memory (SAD-004); no requirement shares a limit between instances",
+    "API-004": "The gateway creates no resource",
+    "API-006": "The gateway reads no body; the routed service decides which media types it takes",
+    "API-008": "The gateway has no operation that returns a list",
+    "API-009": "The gateway has no operation that returns a list",
+    "CFG-005": "The service has no @Profile (DEC-013)",
+    "CFG-006": "The service has no conditional bean",
+    "CFG-007": "The service has no feature flag",
+    "CON-002": "The service has no database",
+    "CON-004": "The service has no database",
+    "CON-005": "The service has no database",
+    "CON-008": "The service has no database",
+    "ERR-007": "No requirement asks for a correlation ID in a response; logs carry the W3C trace ID",
+    "INPUT-07": "The service runs no operating system command",
+    "INPUT-08": "No input is evaluated as an expression",
+    "INPUT-10": "The service deserializes no input: it passes bodies on as bytes",
+    "RES-001": "The gateway repeats nothing: the caller repeats with its Idempotency-Key (PRD-004 FR-006)",
+    "RES-003": "The gateway repeats nothing (PRD-004 FR-006)",
+    "RES-004": "The gateway repeats nothing (PRD-004 FR-006)",
+    "RES-007": "No bulkhead: a call is bounded by its time limit and the breaker of its route (SAD-004)",
+    "RES-009": "No fallback: without an answer of the routed service the gateway answers 503",
+    "START-004": "The service has no infrastructure connection: it has no database, broker or token endpoint"
+  }
+}

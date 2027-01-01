@@ -1,0 +1,685 @@
+openapi: 3.1.0
+info:
+  title: review API
+  version: 1.0.0
+  description: Case review by two people (PRD-001 FR-032 to FR-034). The review console calls it with the
+    token of a member of staff; the subject of the token is the reviewer.
+  contact:
+    name: Repository owner
+  license:
+    name: Proprietary
+    url: https://example.invalid/proprietary
+servers:
+- url: https://review.kbi.internal:8080
+  description: The local stack.
+tags:
+- name: cases
+  description: The queue, the assignment of cases and the two steps of a decision.
+- name: openings
+  description: Opening a masked value or image, each opening audited.
+- name: dead-letters
+  description: Events that could not be processed.
+security:
+- keycloak: []
+paths:
+  /v1/cases:
+    get:
+      tags:
+      - cases
+      operationId: listCases
+      summary: The waiting cases, the most urgent and the oldest first
+      description: Reviewers only.
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Queue'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/cases/{caseId}:
+    parameters:
+    - $ref: '#/components/parameters/CaseId'
+    get:
+      tags:
+      - cases
+      operationId: getCase
+      summary: A case with what was found about its application
+      description: Reviewers only. No value of the applicant is shown.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Details'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/cases/{caseId}/assignment:
+    parameters:
+    - $ref: '#/components/parameters/CaseId'
+    post:
+      tags:
+      - cases
+      operationId: claimCase
+      summary: Take the case
+      description: Reviewers only. One reviewer holds a case at a time.
+      x-idempotency: repeatable
+      x-idempotency-reason: Taking a case that one holds changes nothing.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Case'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags:
+      - cases
+      operationId: releaseCase
+      summary: Put the case back into the queue
+      description: The reviewer who holds it.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Case'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/cases/{caseId}/proposal:
+    parameters:
+    - $ref: '#/components/parameters/CaseId'
+    post:
+      tags:
+      - cases
+      operationId: proposeOutcome
+      summary: Propose an outcome with its reason
+      description: The reviewer who holds an open case.
+      x-idempotency: natural-key
+      x-idempotency-reason: The case takes one proposal; a repeat is refused with 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Proposal'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Case'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/cases/{caseId}/confirmation:
+    parameters:
+    - $ref: '#/components/parameters/CaseId'
+    post:
+      tags:
+      - cases
+      operationId: answerProposal
+      summary: Confirm the proposal or send the case back
+      description: A reviewer who holds the case and did not propose.
+      x-idempotency: natural-key
+      x-idempotency-reason: The one waiting proposal is answered once; a repeat is refused with 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Confirmation'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Case'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/cases/{caseId}/identity-openings:
+    parameters:
+    - $ref: '#/components/parameters/CaseId'
+    post:
+      tags:
+      - openings
+      operationId: openIdentity
+      summary: Show the identity number
+      description: The reviewer who holds the case. Audited before the value is read.
+      x-idempotency: repeatable
+      x-idempotency-reason: Each opening is audited.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Identity'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/cases/{caseId}/files/{fileId}/openings:
+    parameters:
+    - $ref: '#/components/parameters/CaseId'
+    - $ref: '#/components/parameters/FileId'
+    post:
+      tags:
+      - openings
+      operationId: openFile
+      summary: Show one file
+      description: The reviewer who holds the case. Audited before the file is read.
+      x-idempotency: repeatable
+      x-idempotency-reason: Each opening is audited.
+      responses:
+        '200':
+          description: Done.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+                maxLength: 10485760
+            image/png:
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+                maxLength: 10485760
+            application/json:
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+                maxLength: 10485760
+            application/pdf:
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+                maxLength: 10485760
+            text/plain:
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+                maxLength: 10485760
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/dead-letter-replays:
+    post:
+      tags:
+      - dead-letters
+      operationId: replayDeadLetters
+      summary: Process the dead letters again
+      description: Operator role. The replay runs in the background and stops when nothing is left.
+      x-idempotency: repeatable
+      x-idempotency-reason: An event already processed is ignored.
+      responses:
+        '202':
+          description: The replay has started.
+        '401':
+          description: No valid token.
+        '403':
+          description: The role does not allow it.
+components:
+  securitySchemes:
+    keycloak:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access tokens of Keycloak with the role of a member of staff.
+  parameters:
+    CaseId:
+      name: caseId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    FileId:
+      name: fileId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+  responses:
+    Problem:
+      description: A problem detail (RFC 9457).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Case:
+      type: object
+      additionalProperties: false
+      required:
+      - caseId
+      - applicationId
+      - priority
+      - status
+      - openedAt
+      - dueAt
+      - riskReasons
+      - assigned
+      - mine
+      - proposal
+      properties:
+        caseId:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        priority:
+          type: string
+          enum:
+          - HIGH
+          - NORMAL
+        status:
+          type: string
+          enum:
+          - OPEN
+          - PROPOSED
+          - DECIDED
+          - CLOSED
+        openedAt:
+          type: string
+          format: date-time
+        dueAt:
+          type: string
+          format: date-time
+        riskReasons:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+        assigned:
+          type: boolean
+        mine:
+          type: boolean
+        proposal:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/Proposed'
+    Proposed:
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      - reason
+      - byMe
+      - proposedAt
+      properties:
+        outcome:
+          type: string
+          enum:
+          - APPROVE
+          - REJECT
+          - MORE_INFORMATION
+        reason:
+          type: string
+        byMe:
+          type: boolean
+        proposedAt:
+          type: string
+          format: date-time
+    Queue:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Case'
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          format: uuid
+    Details:
+      type: object
+      additionalProperties: false
+      required:
+      - reviewCase
+      - identityNumber
+      - risk
+      - ekyc
+      - screening
+      - files
+      properties:
+        reviewCase:
+          $ref: '#/components/schemas/Case'
+        identityNumber:
+          type: string
+          description: Always masked here.
+        risk:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/Risk'
+        ekyc:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/Ekyc'
+        screening:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/Screening'
+        files:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/FileRef'
+    Risk:
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      - score
+      - reasonCodes
+      - policyVersion
+      - ekycCheckId
+      - screeningCheckId
+      - simOwner
+      properties:
+        outcome:
+          type: string
+        score:
+          type: integer
+          minimum: 0
+        reasonCodes:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+        policyVersion:
+          type: string
+        ekycCheckId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        screeningCheckId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        simOwner:
+          type: string
+    Ekyc:
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      - reasonCodes
+      - faceMatchScore
+      - attackScore
+      - textConfidence
+      properties:
+        outcome:
+          type: string
+        reasonCodes:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+        faceMatchScore:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 1
+        attackScore:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 1
+        textConfidence:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 1
+    Screening:
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      - reasonCodes
+      - matches
+      properties:
+        outcome:
+          type: string
+        reasonCodes:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+        matches:
+          type: array
+          items:
+            $ref: '#/components/schemas/Match'
+    Match:
+      type: object
+      additionalProperties: false
+      required:
+      - source
+      - list
+      - listVersion
+      - score
+      - topic
+      properties:
+        source:
+          type: string
+        list:
+          type: string
+        listVersion:
+          type: string
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+        topic:
+          type: string
+    FileRef:
+      type: object
+      additionalProperties: false
+      required:
+      - fileId
+      - kind
+      - uploadedAt
+      properties:
+        fileId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        uploadedAt:
+          type: string
+          format: date-time
+    Identity:
+      type: object
+      additionalProperties: false
+      description: Read from the chip of the card.
+      required:
+      - identityNumber
+      - fullName
+      - dateOfBirth
+      properties:
+        identityNumber:
+          type: string
+        fullName:
+          type: string
+        dateOfBirth:
+          type: string
+    Proposal:
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      - reason
+      properties:
+        outcome:
+          type: string
+          enum:
+          - APPROVE
+          - REJECT
+          - MORE_INFORMATION
+        reason:
+          type: string
+          pattern: ^[a-z-]{1,40}$
+          enum:
+          - identity-confirmed
+          - false-positive-match
+          - number-owner-explained
+          - sanctions-match-confirmed
+          - identity-not-confirmed
+          - suspected-fraud
+          - image-unreadable
+          - information-inconsistent
+    Confirmation:
+      type: object
+      additionalProperties: false
+      required:
+      - agreed
+      properties:
+        agreed:
+          type: boolean
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        reason:
+          type: string
+          pattern: ^[A-Z_]{1,40}$
