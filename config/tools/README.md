@@ -26,7 +26,7 @@ This prints the path to the executable or jar, and installs the tool on first us
 | PMD | 7.30.0 | Installed by its own runner, `scripts/pmd.sh` | Pinned SHA-256 in that script |
 | Cosign | 3.1.6 | Binary per platform from GitHub releases | `cosign_checksums.txt` of the release, recorded on 2026-12-05 |
 | container-structure-test | 1.22.1 | Binary per platform from GitHub releases | `checksums.txt` of the release, recorded on 2026-12-05 |
-| ZAP | stable, pinned by digest | Docker image `zaproxy/zap-stable` | Image index digest from Docker Hub, recorded on 2026-12-05 (no version label) |
+| ZAP | stable, pinned by digest | Docker image `zaproxy/zap-stable` | Image index digest from Docker Hub, recorded on 2026-12-05 (no version label). The scan runs with `-silent`, so its add-ons and scan rules are those of this image; upgrade the pin to get newer ones |
 | Sloth | 0.16.0 | Binary per platform from GitHub releases | `checksums.txt` of the release, recorded on 2026-12-06; generates SLO rules (DEC-013 K38 Q3) |
 | promtool | 3.16.0 | From the Prometheus release archive per platform | `sha256sums.txt` of the release, recorded on 2026-12-06; checks and unit-tests SLO rules (DEC-013 K38 Q3) |
 | Structurizr | 2026.10.26 | Docker image `structurizr/structurizr`, pinned by digest | Image index digest from Docker Hub, recorded on 2026-12-06; validates the C4 model (DEC-013 K8) |

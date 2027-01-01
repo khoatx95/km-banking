@@ -281,17 +281,14 @@ def fuzz(service, token=None, ca=None):
     return [] if result.returncode == 0 else ["contract fuzzing"]
 
 
-# ZAP's own port, below the ephemeral range. Without -P the scan picks a free port of that range and
-# binds it only after it has downloaded add-ons, whose connections can take it first.
-ZAP_PORT = 8090
-
-
 def dast(service, project, token=None):
     image = json.loads((REPO / "config/tools/tools.json").read_text())["zap"]["image"]
     name = f"kbi-zap-{os.getpid()}"
     # The contract arrives on stdin and the report is copied out: nothing from the host is mounted.
+    # -silent stops ZAP updating its add-ons as it starts: the scan uses those of the pinned image. An update
+    # of the network add-on also made ZAP fail to start, with "Address already in use".
     script = ("mkdir -p /zap/wrk && cat > /zap/wrk/openapi.yaml && /zap/zap-api-scan.py -t /zap/wrk/openapi.yaml "
-              f"-f openapi -O {settings(service).get('scheme', 'http')}://{service}:8080 -J zap.json -I -P {ZAP_PORT}")
+              f"-f openapi -O {settings(service).get('scheme', 'http')}://{service}:8080 -J zap.json -I -z -silent")
     document = contract(service).read_text()
     try:
         # ZAP adds this header to its requests; the value comes from this process's environment.
