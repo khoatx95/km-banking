@@ -45,7 +45,7 @@ Install the Conventional Commits hook once per clone:
 ```
 
 GitHub Actions runs every check on each pushed branch and each pull request to `main`, except that
-a push to `dev` skips the long jobs (image, platform, integration, test quality, SonarQube); no
+the long jobs (image, platform, integration, test quality, SonarQube) run only for `dev` and `main`; no
 check runs before a commit ([DEC-009](knowledge/decisions/DEC-009-local-verification-hooks.md)). To run
 checks by hand, see `python3 scripts/verify-local.py pre-commit --list PATH...`.
 

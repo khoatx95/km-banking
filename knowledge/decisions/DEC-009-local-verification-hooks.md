@@ -19,8 +19,10 @@ GitHub Actions stays as a backstop.
   `"warn"`; narrows the CI trigger of [DEC-007](DEC-007-integration-tests.md)
   Q4 and [DEC-004](DEC-004-standards-enforcement.md) to `main`. Amended 2026-12-24: the
   pre-commit hook is removed and CI runs on every pushed branch (see
-  [the amendment](#amendment-2026-12-24-no-pre-commit-hook)). Amended 2027-01-01: a push to `dev`
-  skips the long jobs (see [the second amendment](#amendment-2027-01-01-no-long-jobs-on-dev))
+  [the amendment](#amendment-2026-12-24-no-pre-commit-hook)). Amended 2027-01-01: the long
+  jobs run only for `dev` and `main` (see
+  [the third amendment](#second-amendment-2027-01-01-long-jobs-only-on-dev-and-main), which replaces
+  [the second](#amendment-2027-01-01-no-long-jobs-on-dev) of the same day)
 
 ## Why
 
@@ -218,6 +220,8 @@ Consequences:
 
 ### Amendment (2027-01-01): no long jobs on dev
 
+Replaced the same day by the amendment below; only its table of long jobs still applies.
+
 On 2027-01-01 the user first said "Keep long ci checks only on dev and main", then interrupted and
 said "Keep long ci checks on branches excluding dev". Asked which of the two applies, the user
 answered "All except dev". A push to `dev` runs only the short jobs; a push to any other branch
@@ -243,6 +247,32 @@ Consequences:
   those checks only with a pull request to `main`, a push to `main` or a manual run.
 - `SONAR_BRANCH` set to `dev` publishes only from a manual run.
 
+### Second amendment (2027-01-01): long jobs only on dev and main
+
+Later on 2027-01-01 the user said "Keep long ci checks only on dev and main for all actions like
+create mr, push, ...". This replaces the "All except dev" answer above. The long jobs in the table
+run only for `dev` and `main`, whatever the event; every other job still runs on every pushed branch.
+
+| Event | Long jobs run when |
+|---|---|
+| Push | the pushed branch is `dev` or `main`; a merge into either is such a push |
+| Pull request to `main` | its source branch is `dev` |
+| Manual run (`workflow_dispatch`) | it is started on `dev` or `main` |
+
+Chosen with this change, not the user's words: a pull request counts as its source branch, so
+opening one from a feature branch does not start the long jobs. SonarQube still leaves out every
+pull request.
+
+Consequences:
+
+- A feature branch gets no integration tests, image and deployed-service tests, platform test, test
+  quality or SonarQube on GitHub, although its workflows pass. Those findings appear only after the
+  merge into `dev` or `main`; to see them earlier, run the checks by hand.
+- This narrows [DEC-007](DEC-007-integration-tests.md) Q4: integration tests no longer block a pull
+  request to `main` unless it comes from `dev`. GitHub reports a skipped job as successful, so
+  making it a required status check does not change that.
+- `SONAR_BRANCH` must be `dev` or `main`; with another name nothing is published.
+
 ## Trade-offs
 
 Running the checks on GitHub keeps commits fast and applies to every clone, but a finding is reported
@@ -257,6 +287,6 @@ only after the push and each push uses runner minutes.
 ## Verification
 
 `scripts/test-hooks.py` checks that only the `commit-msg` hook exists, that every workflow runs on
-every pushed branch, that a push to `dev` skips the long jobs and no other, and that CI and the
+every pushed branch, that the long jobs and no other are limited to `dev` and `main`, and that CI and the
 runner run the same checks. `python3 scripts/test-commits.py`
 covers the `--message` mode, and `scripts/check-docs.py` passes.

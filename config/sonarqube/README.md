@@ -79,7 +79,7 @@ The image is pinned to the [November 2026 release](https://community.sonarsource
 review support and security updates when maintaining the server.
 
 1. Create a project with key `km-banking` (or use `SONAR_PROJECT_KEY`).
-   Set its main branch to `main`. CI publishes every pushed branch but `dev` under its own name
+   Set its main branch to `main`. CI publishes only `dev` and `main`, each under its own name
    ([DEC-009](../../knowledge/decisions/DEC-009-local-verification-hooks.md)). A Community Build has no
    branch analysis: set the GitHub variable `SONAR_BRANCH` to `main`.
 2. In **Quality Profiles**, restore [java-srp-profile.xml](java-srp-profile.xml)
@@ -211,7 +211,7 @@ Configure these repository Actions settings:
 | `SONAR_HOST_URL` | Variable | HTTPS server URL reachable by the runner |
 | `SONAR_PROJECT_KEY` | Variable | Project key; default `km-banking` |
 | `SONAR_ORGANIZATION` | Variable | Organization key; required for SonarQube Cloud |
-| `SONAR_BRANCH` | Variable | Designated publishing branch; default `main`. It must be a branch CI runs on, or the job is skipped; a push to `dev` skips it |
+| `SONAR_BRANCH` | Variable | Designated publishing branch; default `main`. It must be `dev` or `main`, or the job is skipped |
 | `SONAR_TOKEN` | Secret | Project analysis token |
 
 The [centralized quality workflow](../../.github/workflows/centralized-quality.yml)

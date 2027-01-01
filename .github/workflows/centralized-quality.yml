@@ -24,8 +24,8 @@ jobs:
   # The analysis inputs of each service are built in parallel groups (scripts/analysis_builds.py);
   # the sonarqube job unpacks them and analyzes the repository once.
   analysis-build:
-    # A long job: a push to dev skips it (DEC-009, amendment 2027-01-01).
-    if: github.event_name != 'pull_request' && (!vars.SONAR_BRANCH || github.ref_name == vars.SONAR_BRANCH) && (github.event_name != 'push' || github.ref_name != 'dev')
+    # A long job: it runs only for dev and main, a pull request by its source branch (DEC-009).
+    if: github.event_name != 'pull_request' && (!vars.SONAR_BRANCH || github.ref_name == vars.SONAR_BRANCH) && contains(fromJSON('["dev", "main"]'), github.head_ref || github.ref_name)
     needs: integration-tests
     runs-on: ubuntu-latest
     strategy:
@@ -54,10 +54,10 @@ jobs:
           if-no-files-found: warn  # a failed build packs nothing and has already failed or warned
 
   sonarqube:
-    # Every pushed branch but dev is analyzed under its own name (DEC-009, DEC-013 K18 Q2). Pull requests are
+    # Only dev and main are analyzed, each under its own name (DEC-009, DEC-013 K18 Q2). Pull requests are
     # left out to avoid sending tokens to PR code. Set SONAR_BRANCH to publish one branch only, which
     # Community Build needs because it has no branch analysis.
-    if: github.event_name != 'pull_request' && (!vars.SONAR_BRANCH || github.ref_name == vars.SONAR_BRANCH) && (github.event_name != 'push' || github.ref_name != 'dev')
+    if: github.event_name != 'pull_request' && (!vars.SONAR_BRANCH || github.ref_name == vars.SONAR_BRANCH) && contains(fromJSON('["dev", "main"]'), github.head_ref || github.ref_name)
     needs: analysis-build
     runs-on: ubuntu-latest
     concurrency:

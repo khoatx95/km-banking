@@ -149,8 +149,8 @@ jobs:
 
   # The services are split into groups that run in parallel (scripts/service_groups.py).
   test-quality:
-    # A long job: a push to dev skips it (DEC-009, amendment 2027-01-01).
-    if: (github.event_name != 'push' || github.ref_name != 'dev')
+    # A long job: it runs only for dev and main, a pull request by its source branch (DEC-009).
+    if: contains(fromJSON('["dev", "main"]'), github.head_ref || github.ref_name)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false  # one group's failure must not cancel the checks of the others

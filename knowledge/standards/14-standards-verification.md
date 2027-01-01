@@ -100,15 +100,15 @@ problem-details responses are correct at run time.
 
 ### CI and the local hook
 
-The workflows run on pull requests to `main`, on every pushed branch, and by hand; a push to `dev`
-skips the long jobs. No
+The workflows run on pull requests to `main`, on every pushed branch, and by hand; the long
+jobs run only for `dev` and `main`, where a pull request counts as its source branch. No
 pre-commit hook runs them locally ([DEC-009](../decisions/DEC-009-local-verification-hooks.md));
 `scripts/verify-local.py` runs them by hand, and the `commit-msg` hook checks Conventional
 Commits.
 
 `enforced` keeps meaning "fails CI". Hook verifiers (`git-hooks`) never gate.
 `scripts/test-hooks.py` fails when CI and the runner do not run the same checks, or when a
-workflow does not run on every pushed branch or a push to `dev` does not skip exactly the long jobs.
+workflow does not run on every pushed branch or the jobs limited to `dev` and `main` are not exactly the long ones.
 
 ### Coverage
 
