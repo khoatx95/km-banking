@@ -100,8 +100,11 @@ class ClientIT extends Stack {
     assertThat(tries(applicant.application())).containsExactly("unavailable");
   }
 
+  // A client takes its idle connections in turn. The connections that another test class left in
+  // it would each be used once, as new ones would be, so this test starts with its own.
   @Test
   @Tag("RESOURCE-003")
+  @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
   void theConnectionsToTheServicesAreReused() {
     Applicant applicant = approved();
 
@@ -111,12 +114,6 @@ class ClientIT extends Stack {
     var calls = others().bank("", applicant.application());
     assertThat(calls).hasSizeGreaterThanOrEqualTo(6);
     assertThat(calls.stream().map(Others.Request::connection).distinct().count())
-        .as(
-            "%s",
-            others().requests.stream()
-                .skip(Math.max(0, others().requests.size() - 12))
-                .map(call -> call.path() + " port " + call.connection() + " " + call.headers())
-                .toList())
         .isLessThan(calls.size() / 2);
   }
 
