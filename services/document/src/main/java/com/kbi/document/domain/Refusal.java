@@ -8,6 +8,8 @@ public enum Refusal {
   NO_CONSENT,
   /** The application has ended. */
   CLOSED,
+  /** The recovery is not waiting for files. */
+  NOT_TAKING,
   /** The application already holds as many files as it may. */
   TOO_MANY,
   /** The ID of the file names another content. */

@@ -1759,6 +1759,7 @@ services:
       DOCUMENT_TOKEN_URL: https://keycloak:8443/realms/kbi/protocol/openid-connect/token
       DOCUMENT_APPLICATION_URL: https://application:8080
       DOCUMENT_INTEGRATION_URL: https://integration:8080
+      DOCUMENT_IDENTITY_URL: https://identity:8080
       # The step tokens of applicants are issued by identity.
       DOCUMENT_STEP_TOKEN_KEYS_URI: https://identity:8080/v1/keys
       DOCUMENT_KEY_SERVICE_URL: https://bao:8200

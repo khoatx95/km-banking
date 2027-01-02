@@ -205,7 +205,8 @@ public class SigningService implements SigningUseCase {
             MediaType.of(content).orElse(MediaType.TEXT),
             Vault.digest(content),
             content.length,
-            clock.instant().truncatedTo(ChronoUnit.MICROS));
+            clock.instant().truncatedTo(ChronoUnit.MICROS),
+            null);
     boolean stored =
         ports
             .unitOfWork()

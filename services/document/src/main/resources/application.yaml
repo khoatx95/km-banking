@@ -103,6 +103,7 @@ document:
     client-secret: ${DOCUMENT_CLIENT_SECRET:}
     application: ${DOCUMENT_APPLICATION_URL:https://localhost:18202}
     integration: ${DOCUMENT_INTEGRATION_URL:https://localhost:18203}
+    identity: ${DOCUMENT_IDENTITY_URL:https://localhost:18205}
   key-service:
     url: ${DOCUMENT_KEY_SERVICE_URL:https://localhost:8200}
     role-id: document

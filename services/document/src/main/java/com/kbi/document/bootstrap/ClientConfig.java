@@ -1,10 +1,12 @@
 package com.kbi.document.bootstrap;
 
 import com.kbi.document.adapter.out.client.ApplicantClient;
+import com.kbi.document.adapter.out.client.RecoveryClient;
 import com.kbi.document.adapter.out.client.ServiceClient;
 import com.kbi.document.adapter.out.client.ServiceTokens;
 import com.kbi.document.adapter.out.client.SignatureClient;
 import com.kbi.document.application.port.out.ApplicantGateway;
+import com.kbi.document.application.port.out.RecoveryGateway;
 import com.kbi.document.application.port.out.SignatureGateway;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -35,6 +37,15 @@ class ClientConfig {
             bundles,
             json,
             clock),
+        json);
+  }
+
+  @Bean
+  RecoveryGateway recoveries(
+      ServiceProperties properties, SslBundles bundles, JsonMapper json, Clock clock) {
+    var services = properties.services();
+    return new RecoveryClient(
+        client("identity", services.identity(), APPLICATION_LIMIT, services, bundles, json, clock),
         json);
   }
 

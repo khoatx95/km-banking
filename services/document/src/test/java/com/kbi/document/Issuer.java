@@ -103,6 +103,28 @@ final class Issuer {
     }
   }
 
+  /** A recovery token of the recovery, as identity issues it: it names no application. */
+  String recovery(UUID recovery) {
+    Instant now = Instant.now();
+    var claims =
+        new JWTClaimsSet.Builder()
+            .issuer(STEP_NAME)
+            .subject("subject")
+            .audience("document")
+            .claim("rec", recovery.toString())
+            .issueTime(Date.from(now))
+            .expirationTime(Date.from(now.plusSeconds(300)))
+            .build();
+    try {
+      SignedJWT token =
+          new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ES256).keyID("step").build(), claims);
+      token.sign(new ECDSASigner(steps));
+      return token.serialize();
+    } catch (JOSEException failed) {
+      throw new IllegalStateException(failed);
+    }
+  }
+
   String keys() {
     return "http://localhost:" + server.getAddress().getPort() + "/keys";
   }

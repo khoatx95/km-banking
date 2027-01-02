@@ -5,6 +5,7 @@ import com.kbi.document.application.port.in.LifecycleUseCase;
 import com.kbi.document.application.port.out.ApplicationKeys;
 import com.kbi.document.application.port.out.AuditTrail;
 import com.kbi.document.application.port.out.Inbox;
+import com.kbi.document.application.port.out.RecoveryRecords;
 import com.kbi.document.application.port.out.RetentionRepository;
 import com.kbi.document.application.port.out.UnitOfWork;
 import com.kbi.document.domain.AuditFact;
@@ -26,6 +27,7 @@ public class LifecycleService implements LifecycleUseCase {
   private final RetentionRepository retention;
   private final AuditTrail audit;
   private final ApplicationKeys keys;
+  private final RecoveryRecords recoveries;
 
   /** Creates the lifecycle service from its collaborators. */
   public LifecycleService(
@@ -33,12 +35,14 @@ public class LifecycleService implements LifecycleUseCase {
       Inbox inbox,
       RetentionRepository retention,
       AuditTrail audit,
-      ApplicationKeys keys) {
+      ApplicationKeys keys,
+      RecoveryRecords recoveries) {
     this.unitOfWork = unitOfWork;
     this.inbox = inbox;
     this.retention = retention;
     this.audit = audit;
     this.keys = keys;
+    this.recoveries = recoveries;
   }
 
   @Override
@@ -78,6 +82,18 @@ public class LifecycleService implements LifecycleUseCase {
                 delivery.applicationId());
           }
         });
+  }
+
+  @Override
+  public void recoveryChanged(Delivery delivery, UUID recoveryId, String status, Instant at) {
+    once(
+        delivery,
+        () ->
+            recoveries.statusApplied(
+                recoveryId,
+                delivery.applicationId(),
+                Retention.endOfRecovery(status, at).orElse(null),
+                delivery.sequence()));
   }
 
   private void once(Delivery delivery, Runnable effect) {

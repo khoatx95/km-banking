@@ -8,6 +8,14 @@ of `identity`; `ekyc` and `review` list them and ask for a grant; `ekyc`, `integ
 read a file with a grant that works once, for 60 seconds. On a command of `onboarding` the service has
 the customer sign the terms through `integration` and keeps the signed file with its evidence.
 
+For a recovery of credentials ([SAD-005](../../docs/architecture/SAD-005-credential-recovery.md),
+[PRD-005](../../docs/prd/PRD-005-credential-recovery.md) FR-010 and FR-029) the new device uploads
+`CHIP`, `PORTRAIT` and `SELFIE` files with its recovery token under
+`/v1/recoveries/{recoveryId}/files`. The service asks `identity` first and takes them only while the
+recovery is `STARTED` and has the consent. They use the data key of the application and are not in
+its list of files. The captures of an expired or cancelled recovery are erased after 30 days, the
+others with the application; a legal hold keeps both.
+
 Content is encrypted by the service with AES-256-GCM, under a data key of its own for each
 application, before it reaches the object store. The key service holds the key that wraps the data
 keys. Erasing an application removes its data key first.
@@ -35,7 +43,7 @@ One Maven module, hexagonal
 | `application.port.in` / `.out` | One inbound port per operation; the outbound ports |
 | `application.service`, `application.model` | Encryption of files and the use cases |
 | `adapter.in.web` / `.messaging` / `.scheduling` | REST API, Kafka listeners, upkeep jobs |
-| `adapter.out.persistence` / `.client` | PostgreSQL; calls to `application` and `integration` |
+| `adapter.out.persistence` / `.client` | PostgreSQL; calls to `application`, `identity` and `integration` |
 | `adapter.out.crypto` / `.kms` / `.objects` | AES-256-GCM; key service; object store |
 | `adapter.out.messaging` / `.metrics` | Replay switch, metrics and trace |
 | `bootstrap` | Configuration, terms file, security and wiring |

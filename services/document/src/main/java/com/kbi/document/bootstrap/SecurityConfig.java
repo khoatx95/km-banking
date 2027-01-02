@@ -38,6 +38,7 @@ class SecurityConfig {
             http.securityMatcher(
                 new OrRequestMatcher(
                     paths.matcher(HttpMethod.PUT, "/v1/applications/*/files/*"),
+                    paths.matcher(HttpMethod.PUT, "/v1/recoveries/*/files/*"),
                     paths.matcher(HttpMethod.GET, "/v1/applications/*/terms/*"))))
         .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
         .oauth2ResourceServer(server ->
@@ -57,7 +58,8 @@ class SecurityConfig {
             requests
                 .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/*")
                 .permitAll()
-                .requestMatchers(HttpMethod.GET, "/v1/applications/*/files")
+                .requestMatchers(
+                    HttpMethod.GET, "/v1/applications/*/files", "/v1/recoveries/*/files")
                 .access(client(callers.readers()))
                 .requestMatchers(HttpMethod.POST, "/v1/read-grants")
                 .access(client(callers.readers()))

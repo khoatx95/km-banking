@@ -120,6 +120,99 @@ paths:
           description: The request is larger than any request of this API.
         '503':
           $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/files/{fileId}:
+    parameters:
+    - $ref: '#/components/parameters/RecoveryId'
+    - $ref: '#/components/parameters/FileId'
+    put:
+      tags:
+      - files
+      operationId: uploadRecoveryFile
+      summary: Upload a capture of a recovery
+      description: Recovery token of the recovery. Only while the recovery waits for its evidence and has
+        the consent. A repeat with the same bytes answers with the same file.
+      security:
+      - recovery: []
+      parameters:
+      - name: kind
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - SELFIE
+          - PORTRAIT
+          - CHIP
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              contentMediaType: application/octet-stream
+              maxLength: 10485760
+          image/png:
+            schema:
+              type: string
+              contentMediaType: application/octet-stream
+              maxLength: 10485760
+          application/json:
+            schema:
+              type: string
+              contentMediaType: application/octet-stream
+              maxLength: 10485760
+      responses:
+        '200':
+          description: The stored file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/File'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/files:
+    parameters:
+    - $ref: '#/components/parameters/RecoveryId'
+    get:
+      tags:
+      - files
+      operationId: listRecoveryFiles
+      summary: The captures of a recovery, the latest first
+      description: ekyc and review only. A page starts after the file that the cursor names.
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The files.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
   /v1/applications/{applicationId}/terms/{version}:
     parameters:
     - $ref: '#/components/parameters/ApplicationId'
@@ -274,6 +367,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Step token of identity for one application.
+    recovery:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Recovery token of identity for one recovery (SAD-005 Recovery token).
   parameters:
     Cursor:
       name: cursor
@@ -292,6 +390,13 @@ components:
         default: 100
     ApplicationId:
       name: applicationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RecoveryId:
+      name: recoveryId
       in: path
       required: true
       schema:

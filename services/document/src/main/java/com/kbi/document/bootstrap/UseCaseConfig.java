@@ -12,6 +12,7 @@ import com.kbi.document.application.port.out.KeyService;
 import com.kbi.document.application.port.out.ObjectStore;
 import com.kbi.document.application.port.out.PendingDeletions;
 import com.kbi.document.application.port.out.Policies;
+import com.kbi.document.application.port.out.RecoveryGateway;
 import com.kbi.document.application.port.out.Signals;
 import com.kbi.document.application.port.out.SignatureGateway;
 import com.kbi.document.application.port.out.Signings;
@@ -21,6 +22,7 @@ import com.kbi.document.application.service.DeletionService;
 import com.kbi.document.application.service.FileService;
 import com.kbi.document.application.service.GrantService;
 import com.kbi.document.application.service.PolicyService;
+import com.kbi.document.application.service.RecoveryFileService;
 import com.kbi.document.application.service.SigningService;
 import com.kbi.document.application.service.Vault;
 import java.time.Clock;
@@ -53,6 +55,21 @@ class UseCaseConfig {
       Clock clock) {
     return new FileService(
         new FileService.Ports(unitOfWork, files, keys, applicants, audit, signals), vault, clock);
+  }
+
+  @Bean
+  RecoveryFileService recoveryFileService(
+      UnitOfWork unitOfWork,
+      Files files,
+      ApplicationKeys keys,
+      ApplicantGateway applicants,
+      AuditTrail audit,
+      Signals signals,
+      RecoveryGateway recoveries,
+      Vault vault,
+      Clock clock) {
+    var ports = new FileService.Ports(unitOfWork, files, keys, applicants, audit, signals);
+    return new RecoveryFileService(ports, recoveries, vault, clock);
   }
 
   @Bean

@@ -1,0 +1,14 @@
+# Alerts of document that no service level objective expresses; delivery copies them into Prometheus
+# and slo-tests.yaml tests them.
+groups:
+  - name: document-recovery
+    rules:
+      # PRD-005 FR-029: the files of a recovery are overdue for erasure by more than a day.
+      - alert: RecoveryErasureOverdue
+        expr: kbi_document_recoveries_overdue{job="kbi/document"} > 0
+        for: 5m
+        labels:
+          severity: warning
+          service: document
+        annotations:
+          summary: "The files of a recovery are overdue for erasure."

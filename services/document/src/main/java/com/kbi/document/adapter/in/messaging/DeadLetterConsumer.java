@@ -30,7 +30,8 @@ public class DeadLetterConsumer {
               CommandConsumer.SIGNING_COMPLETED,
               CommandConsumer.STATUS_CHANGED,
               LifecycleConsumer.ACCOUNT_CLOSED,
-              LifecycleConsumer.LEGAL_HOLD_CHANGED)
+              LifecycleConsumer.LEGAL_HOLD_CHANGED,
+              LifecycleConsumer.RECOVERY_CHANGED)
           .map(DeadLetterConsumer::deadLetterOf)
           .toList();
 
@@ -75,6 +76,8 @@ public class DeadLetterConsumer {
             lifecycle.accountClosed(originalTopic, received.value());
         case LifecycleConsumer.LEGAL_HOLD_CHANGED ->
             lifecycle.legalHoldChanged(originalTopic, received.value());
+        case LifecycleConsumer.RECOVERY_CHANGED ->
+            lifecycle.recoveryChanged(originalTopic, received.value());
         default -> commands.handle(originalTopic, received.value());
       }
     } catch (InvalidEventException broken) {

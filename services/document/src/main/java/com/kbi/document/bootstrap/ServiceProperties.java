@@ -66,6 +66,7 @@ public record ServiceProperties(
    * @param clientSecret the secret of its client
    * @param application the application service
    * @param integration the integration service
+   * @param identity the identity service
    * @param sslBundle the certificates of the calls, when they use TLS
    */
   public record Services(
@@ -74,6 +75,7 @@ public record ServiceProperties(
       @NotBlank String clientSecret,
       @NotNull URI application,
       @NotNull URI integration,
+      @NotNull URI identity,
       @Nullable String sslBundle) {
     /** Never prints the secret. */
     @Override

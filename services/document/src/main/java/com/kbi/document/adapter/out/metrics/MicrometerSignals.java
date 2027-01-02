@@ -5,14 +5,18 @@ import com.kbi.document.domain.FileKind;
 import com.kbi.document.domain.SigningState;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Counts without labels that could name a person. */
 public class MicrometerSignals implements Signals {
   private final MeterRegistry registry;
 
+  private final AtomicInteger overdue;
+
   /** Creates the signals from the registry. */
   public MicrometerSignals(MeterRegistry registry) {
     this.registry = registry;
+    this.overdue = registry.gauge("kbi.document.recoveries.overdue", new AtomicInteger());
   }
 
   @Override
@@ -43,6 +47,16 @@ public class MicrometerSignals implements Signals {
   @Override
   public void erased() {
     registry.counter("kbi.document.erasures").increment();
+  }
+
+  @Override
+  public void recoveryErased() {
+    registry.counter("kbi.document.recovery.erasures").increment();
+  }
+
+  @Override
+  public void recoveriesOverdue(int recoveries) {
+    overdue.set(recoveries);
   }
 
   private static String lower(String name) {

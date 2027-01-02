@@ -178,7 +178,7 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
         document -> bao "Creates and unwraps the data keys of applications" "HTTPS"
         document -> application "Reads the data of an applicant" "HTTPS, JSON, token"
         document -> integration "Asks for the signature of the terms" "HTTPS, JSON, token"
-        document -> identity "Reads the step token signing keys" "HTTPS"
+        document -> identity "Reads the step token signing keys and asks about a recovery" "HTTPS, JSON, token"
         document -> keycloak "Gets its tokens and reads the token signing keys" "HTTPS"
         document -> jaeger "Sends traces" "OTLP over HTTP"
         document -> prometheus "Sends metrics" "OTLP over HTTP"

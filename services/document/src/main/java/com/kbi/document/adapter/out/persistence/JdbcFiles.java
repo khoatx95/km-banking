@@ -18,7 +18,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 public class JdbcFiles implements Files {
   private static final String SELECT =
       "select file_id, application_id, file_kind, media_type, content_digest, size_bytes,"
-          + " uploaded_at from stored_file";
+          + " uploaded_at, recovery_id from stored_file";
 
   private final JdbcClient jdbc;
 
@@ -31,8 +31,9 @@ public class JdbcFiles implements Files {
   public void add(StoredFile file) {
     jdbc.sql(
             "insert into stored_file (file_id, application_id, file_kind, media_type,"
-                + " content_digest, size_bytes, uploaded_at) values (:file, :application, :kind,"
-                + " :type, :digest, :size, :uploaded) on conflict (file_id) do nothing")
+                + " content_digest, size_bytes, uploaded_at, recovery_id) values (:file,"
+                + " :application, :kind, :type, :digest, :size, :uploaded,"
+                + " cast(:recovery as uuid)) on conflict (file_id) do nothing")
         .param("file", file.fileId())
         .param("application", file.applicationId())
         .param("kind", file.kind().name())
@@ -40,6 +41,7 @@ public class JdbcFiles implements Files {
         .param("digest", file.digest())
         .param("size", file.size())
         .param("uploaded", Columns.timestamp(file.uploadedAt()))
+        .param("recovery", file.recoveryId())
         .update();
   }
 
@@ -88,9 +90,20 @@ public class JdbcFiles implements Files {
   public List<StoredFile> of(UUID applicationId) {
     return jdbc.sql(
             SELECT
-                + " where application_id = :application and object_key is not null"
-                + " order by uploaded_at desc, file_id")
+                + " where application_id = :application and recovery_id is null"
+                + " and object_key is not null order by uploaded_at desc, file_id")
         .param("application", applicationId)
+        .query((row, number) -> file(row))
+        .list();
+  }
+
+  @Override
+  public List<StoredFile> ofRecovery(UUID recoveryId) {
+    return jdbc.sql(
+            SELECT
+                + " where recovery_id = :recovery and object_key is not null"
+                + " order by uploaded_at desc, file_id")
+        .param("recovery", recoveryId)
         .query((row, number) -> file(row))
         .list();
   }
@@ -103,6 +116,7 @@ public class JdbcFiles implements Files {
         MediaType.valueOf(row.getString("media_type")),
         row.getString("content_digest"),
         row.getLong("size_bytes"),
-        row.getObject("uploaded_at", OffsetDateTime.class).toInstant());
+        row.getObject("uploaded_at", OffsetDateTime.class).toInstant(),
+        row.getObject("recovery_id", UUID.class));
   }
 }

@@ -33,6 +33,7 @@ final class Settings {
     settings.put("document.services.client-secret", "secret");
     settings.put("document.services.application", OTHERS.url());
     settings.put("document.services.integration", OTHERS.url());
+    settings.put("document.services.identity", OTHERS.url());
     settings.put("document.key-service.url", Containers.keyServiceUrl());
     settings.put("document.key-service.role-id", Containers.ROLE_ID);
     settings.put("document.key-service.secret-id", Containers.SECRET_ID);

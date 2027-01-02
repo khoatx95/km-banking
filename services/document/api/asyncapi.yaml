@@ -19,6 +19,12 @@ servers:
     description: The local stack.
 defaultContentType: application/cloudevents+json
 channels:
+  identityRecoveryStatusChanged:
+    address: identity.recovery-status-changed.v1
+    description: Status of a recovery of credentials.
+    messages:
+      identityRecoveryStatusChanged:
+        $ref: '#/components/messages/identityRecoveryStatusChanged'
   documentTermsSigned:
     address: document.terms-signed.v1
     description: The customer signed the terms.
@@ -80,6 +86,12 @@ channels:
       auditLegalHoldChanged:
         $ref: '#/components/messages/auditLegalHoldChanged'
 operations:
+  receiveIdentityRecoveryStatusChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/identityRecoveryStatusChanged'
+    summary: Status of a recovery of credentials.
+    description: Status of a recovery of credentials.
   sendDocumentTermsSigned:
     action: send
     channel:
@@ -142,6 +154,11 @@ operations:
     description: A confirmed change of a legal hold.
 components:
   messages:
+    identityRecoveryStatusChanged:
+      name: com.kbi.identity.recovery-status-changed.v1
+      summary: Status of a recovery of credentials.
+      payload:
+        $ref: '#/components/schemas/RecoveryStatusChanged'
     documentTermsSigned:
       name: com.kbi.document.terms-signed.v1
       summary: The customer signed the terms.
@@ -325,6 +342,33 @@ components:
                 type: string
                 format: uuid
                 pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+    RecoveryStatusChanged:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - recoveryId
+            - status
+            properties:
+              recoveryId:
+                type: string
+                format: uuid
+              status:
+                enum:
+                - STARTED
+                - CHECKING
+                - IN_REVIEW
+                - WAITING
+                - COMPLETED
+                - REJECTED
+                - EXPIRED
+                - CANCELLED
     LegalHoldChanged:
       allOf:
       - $ref: '#/components/schemas/Envelope'

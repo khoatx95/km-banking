@@ -11,14 +11,15 @@ object store. It serves applicants, `ekyc`, `integration` and `review` on `https
 | Containers | `kbi-local-document-1`, `kbi-local-document-db-1`, `kbi-local-document-objects-1` (SeaweedFS); `application`, `integration`, `identity`, and the shared Kafka, Kafka Connect, Keycloak and OpenBao ([platform](../../deploy/local/README.md#platform)) |
 | Volumes | `kbi-local_document-db-data`, `kbi-local_document-db-backups`, `kbi-local_document-objects-data`, `kbi-local_document-objects-backups`, and the certificate volumes |
 | Outbox relay | Connector `document` in Kafka Connect, publishing `document.*` |
-| Callers | Step tokens of `identity` (upload and terms text); the clients `ekyc`, `integration` and `review`; staff with the role `operator` (dead letters) |
+| Callers | Step tokens of `identity` (upload and terms text) and recovery tokens (captures of a recovery); the clients `ekyc`, `integration` and `review`; staff with the role `operator` (dead letters) |
 
 | Job | When (UTC) |
 | --- | --- |
 | Finish confirmed signings | every 30 s |
 | Delete objects of erased applications | every minute |
 | Audit checkpoint | every minute |
-| Erasure of ended applications | 02:30 |
+| Erasure of ended applications and recoveries | 02:30 |
+| Count of overdue recovery erasures | every minute |
 | Clean-up of processed messages | 03:00 |
 
 ## Start and stop
@@ -53,6 +54,8 @@ seconds, and unread events stay in Kafka for 7 days.
 | Log message or symptom | Meaning | What to do |
 | --- | --- | --- |
 | Uploads and reads answer 503 with `Retry-After` | The object store, the key service or `application` did not answer, a circuit breaker is open, or ten reads already hold a file | Check `kbi-local-document-objects-1`, OpenBao (unsealed?) and `application` |
+| A capture of a recovery answers 503 | `identity` did not answer, or the object store or key service did not | Check them; the app repeats the upload with the same file ID |
+| Alert `RecoveryErasureOverdue` | The captures of an expired or cancelled recovery are more than a day past their 30 days | Read the log of the 02:30 job; check that the database accepts `erase_recovery` and that the job ran |
 | `signings.postponed` rises | `application`, `integration`, the provider or the token endpoint did not answer | Check those services; `onboarding` sends the command again and the job retries confirmed signings |
 | `terms.refused` rises | A command named a version or digest that the service does not hold | Compare `ONBOARDING_TERMS_VERSION` and `ONBOARDING_TERMS_DIGEST` with [terms.yaml](src/main/resources/terms/terms.yaml) |
 | The start fails with `are known with other words` | A text of the terms changed under a version that was already used | Give the changed text a new version and its approval |

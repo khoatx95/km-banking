@@ -38,7 +38,10 @@ final class TokenDecoders {
     return decoder;
   }
 
-  /** ES256 only, naming its application, and living five minutes at most. */
+  /**
+   * ES256 only, naming its application or, for a recovery token, its recovery, and living five
+   * minutes at most.
+   */
   static JwtDecoder step(ServiceProperties.Security security, SslBundles bundles) {
     var issuer = security.step();
     NimbusJwtDecoder decoder =
@@ -49,7 +52,7 @@ final class TokenDecoders {
         new DelegatingOAuth2TokenValidator<>(
             JwtValidators.createDefaultWithIssuer(issuer.issuer()),
             audience(),
-            new JwtClaimValidator<String>("app", app -> app != null && !app.isEmpty()),
+            oneSubject(),
             shortLived()));
     return decoder;
   }
@@ -57,6 +60,19 @@ final class TokenDecoders {
   private static OAuth2TokenValidator<Jwt> audience() {
     return new JwtClaimValidator<List<String>>(
         "aud", audience -> audience != null && audience.contains(AUDIENCE));
+  }
+
+  /** A step token has {@code app}, a recovery token {@code rec}, and no token has both. */
+  private static OAuth2TokenValidator<Jwt> oneSubject() {
+    return token -> {
+      String application = token.getClaimAsString("app");
+      String recovery = token.getClaimAsString("rec");
+      String subject = application == null ? recovery : application;
+      boolean one = (application == null) != (recovery == null);
+      return one && subject != null && !subject.isEmpty()
+          ? OAuth2TokenValidatorResult.success()
+          : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
+    };
   }
 
   private static OAuth2TokenValidator<Jwt> shortLived() {

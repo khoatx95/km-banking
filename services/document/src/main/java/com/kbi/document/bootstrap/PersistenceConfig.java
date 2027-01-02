@@ -5,12 +5,14 @@ import com.kbi.document.adapter.out.persistence.JdbcFiles;
 import com.kbi.document.adapter.out.persistence.JdbcGrants;
 import com.kbi.document.adapter.out.persistence.JdbcPendingDeletions;
 import com.kbi.document.adapter.out.persistence.JdbcPolicies;
+import com.kbi.document.adapter.out.persistence.JdbcRecoveryRecords;
 import com.kbi.document.adapter.out.persistence.JdbcSignings;
 import com.kbi.document.application.port.out.ApplicationKeys;
 import com.kbi.document.application.port.out.Files;
 import com.kbi.document.application.port.out.Grants;
 import com.kbi.document.application.port.out.PendingDeletions;
 import com.kbi.document.application.port.out.Policies;
+import com.kbi.document.application.port.out.RecoveryRecords;
 import com.kbi.document.application.port.out.Signings;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -42,6 +44,11 @@ class PersistenceConfig {
   @Bean
   PendingDeletions pendingDeletions(JdbcClient jdbc) {
     return new JdbcPendingDeletions(jdbc);
+  }
+
+  @Bean
+  RecoveryRecords recoveryRecords(JdbcClient jdbc) {
+    return new JdbcRecoveryRecords(jdbc);
   }
 
   @Bean

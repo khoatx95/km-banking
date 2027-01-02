@@ -50,9 +50,9 @@ class RulesTest {
   @Test
   void fileKnowsItsOwnContent() {
     UUID id = UUID.randomUUID();
-    var file = new StoredFile(id, APPLICATION, FileKind.SELFIE, MediaType.JPEG, "d", 3, NOW);
-    var same = new StoredFile(id, APPLICATION, FileKind.SELFIE, MediaType.JPEG, "d", 3, NOW);
-    var other = new StoredFile(id, APPLICATION, FileKind.SELFIE, MediaType.JPEG, "e", 3, NOW);
+    var file = new StoredFile(id, APPLICATION, FileKind.SELFIE, MediaType.JPEG, "d", 3, NOW, null);
+    var same = new StoredFile(id, APPLICATION, FileKind.SELFIE, MediaType.JPEG, "d", 3, NOW, null);
+    var other = new StoredFile(id, APPLICATION, FileKind.SELFIE, MediaType.JPEG, "e", 3, NOW, null);
 
     assertThat(file.sameContent(same)).isTrue();
     assertThat(file.sameContent(other)).isFalse();

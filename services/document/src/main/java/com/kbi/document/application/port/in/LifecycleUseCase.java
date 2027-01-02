@@ -15,4 +15,7 @@ public interface LifecycleUseCase {
 
   /** A status of the application, from which the end of its record period follows. */
   void statusChanged(Delivery delivery, String status, boolean decided, Instant at);
+
+  /** The recovery of an application has a new status, from which the end of its records follows. */
+  void recoveryChanged(Delivery delivery, UUID recoveryId, String status, Instant at);
 }

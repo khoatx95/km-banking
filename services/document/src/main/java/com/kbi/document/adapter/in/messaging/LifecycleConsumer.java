@@ -1,6 +1,7 @@
 package com.kbi.document.adapter.in.messaging;
 
 import com.kbi.document.application.port.in.LifecycleUseCase;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.UUID;
@@ -9,7 +10,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
-/** Follows the closing of accounts and legal holds. */
+/** Follows the closing of accounts, legal holds and the recoveries of credentials. */
 @Component
 public class LifecycleConsumer {
   /** The events that say an account is closed. */
@@ -17,6 +18,9 @@ public class LifecycleConsumer {
 
   /** The events that place or lift a legal hold. */
   public static final String LEGAL_HOLD_CHANGED = "audit.legal-hold-changed.v1";
+
+  /** The status of a recovery of credentials. */
+  public static final String RECOVERY_CHANGED = "identity.recovery-status-changed.v1";
 
   private final LifecycleUseCase lifecycle;
   private final Envelopes envelopes;
@@ -42,6 +46,27 @@ public class LifecycleConsumer {
       throw new InvalidEventException("closedOn is not a date", impossible);
     }
     lifecycle.accountClosed(Envelopes.delivery(event), closedOn);
+  }
+
+  @KafkaListener(id = "recovery-status-changed", idIsGroup = false, topics = RECOVERY_CHANGED)
+  void recoveryChanged(ConsumerRecord<String, String> received) {
+    recoveryChanged(received.topic(), received.value());
+  }
+
+  void recoveryChanged(String topic, String message) {
+    JsonNode event = envelopes.read("RecoveryStatusChanged", topic, message);
+    JsonNode data = event.get("data");
+    Instant at;
+    try {
+      at = Instant.parse(event.get("time").asString());
+    } catch (DateTimeParseException impossible) {
+      throw new InvalidEventException("time is not a time", impossible);
+    }
+    lifecycle.recoveryChanged(
+        Envelopes.delivery(event),
+        UUID.fromString(data.get("recoveryId").asString()),
+        data.get("status").asString(),
+        at);
   }
 
   @KafkaListener(id = "legal-hold-changed", idIsGroup = false, topics = LEGAL_HOLD_CHANGED)

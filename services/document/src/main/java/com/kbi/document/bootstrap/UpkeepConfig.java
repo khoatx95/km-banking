@@ -5,6 +5,7 @@ import com.kbi.document.application.port.out.ApplicationRecords;
 import com.kbi.document.application.port.out.AuditTrail;
 import com.kbi.document.application.port.out.Inbox;
 import com.kbi.document.application.port.out.MessageHousekeeping;
+import com.kbi.document.application.port.out.RecoveryRecords;
 import com.kbi.document.application.port.out.ReplaySwitch;
 import com.kbi.document.application.port.out.RetentionRepository;
 import com.kbi.document.application.port.out.Signals;
@@ -26,8 +27,9 @@ class UpkeepConfig {
       Inbox inbox,
       RetentionRepository retention,
       AuditTrail audit,
-      ApplicationKeys keys) {
-    return new LifecycleService(unitOfWork, inbox, retention, audit, keys);
+      ApplicationKeys keys,
+      RecoveryRecords recoveries) {
+    return new LifecycleService(unitOfWork, inbox, retention, audit, keys, recoveries);
   }
 
   @Bean
@@ -35,10 +37,11 @@ class UpkeepConfig {
       UnitOfWork unitOfWork,
       ApplicationRecords records,
       RetentionRepository retention,
+      RecoveryRecords recoveries,
       AuditTrail audit,
       Signals signals,
       Clock clock) {
-    return new ErasureService(unitOfWork, records, retention, audit, signals, clock);
+    return new ErasureService(unitOfWork, records, retention, recoveries, audit, signals, clock);
   }
 
   @Bean

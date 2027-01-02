@@ -168,7 +168,8 @@ NOTIFICATION_DEAD_LETTERS = ["notification." + topic.replace(".", "-", 1) + ".dl
 # The events document consumes (SAD-001 Contracts) and its dead letters.
 DOCUMENT_CONSUMED = ["onboarding.signing-requested.v1", "onboarding.terms-void-requested.v1",
                      "integration.e-signature-completed.v1", "onboarding.status-changed.v1",
-                     "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
+                     "provisioning.account-closed.v1", "audit.legal-hold-changed.v1",
+                     "identity.recovery-status-changed.v1"]
 DOCUMENT_DEAD_LETTERS = ["document." + topic.replace(".", "-", 1) + ".dlt" for topic in DOCUMENT_CONSUMED]
 DOCUMENT_KEY_POLICY = ('path "transit/datakey/plaintext/document-data" { capabilities = ["update"] }\n'
                        'path "transit/decrypt/document-data" { capabilities = ["update"] }\n')
@@ -648,9 +649,9 @@ SERVICES = {
                           "document.terms-signed.v1", "document.terms-voided.v1",
                           "document.audit-recorded.v1", "document.audit-checkpointed.v1",
                           "document.heartbeat.document", *DOCUMENT_DEAD_LETTERS]]},
-            # Its calls to application and integration: one token for each of them.
+            # Its calls to application, integration and identity: one token for each of them.
             "keycloak": {"realm": "kbi", "client": "document", "secret": "DOCUMENT_CLIENT_SECRET",
-                         "audiences": ["application", "integration"]},
+                         "audiences": ["application", "integration", "identity"]},
             "bao": {"role": "document", "secret": "DOCUMENT_KEY_SERVICE_SECRET_ID",
                     "keys": {"document-data": "aes256-gcm96"}, "policy": DOCUMENT_KEY_POLICY},
             "connector": True,

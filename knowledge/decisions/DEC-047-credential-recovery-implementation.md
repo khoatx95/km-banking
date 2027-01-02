@@ -22,7 +22,7 @@ the local stack hold, or which reason codes a failed check has.
 
 ## Where
 
-`services/integration/`, `services/ekyc/`, `services/review/`, `services/identity/`, `services/application/`, `services/notification/`,
+`services/integration/`, `services/ekyc/`, `services/review/`, `services/identity/`, `services/application/`, `services/notification/`, `services/document/`,
 the provider simulator and the test client.
 
 ## When
@@ -80,6 +80,16 @@ The realm role `support` and its page are part of a later step, so until then no
 | A wait that nobody accepted | Each round is a new message; a job looks every minute and counts each one it repeats, which raises `RecoveryWaitNotTold` | `integration` answers a known reference with the stored outcome |
 | The event `message-sent` | Not published for a message about credentials until [DEC-048](DEC-048-recovery-message-sent-event.md) is decided | The new kinds break the contract as it is |
 | The recovery row of `notification` | Deleted with the application; its push target is deleted when the recovery ends | It holds only the status after the end |
+
+### Files of a recovery
+
+| Topic | Choice | Reason |
+|---|---|---|
+| Paths | `PUT` and `GET /v1/recoveries/{recoveryId}/files` | The recovery token names no application |
+| Question to `identity` | `GET /v1/recoveries/{recoveryId}`, answering the application ID, status and whether the consent is recorded | SAD-005 names the operation; `identity` adds it with the recovery itself |
+| Lists | The list of an application does not hold captures of a recovery | Its readers take the newest file of each kind as that of onboarding |
+| Readers | Grants as for other files | Only `ekyc` and `review` may issue one |
+| Overdue erasure | A gauge counted every minute, which raises `RecoveryErasureOverdue` a day after the end of the 30 days | A counter of the daily job would say nothing when the job does not run |
 
 ## Trade-offs
 

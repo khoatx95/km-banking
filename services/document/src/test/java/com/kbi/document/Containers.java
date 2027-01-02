@@ -170,7 +170,8 @@ final class Containers {
                 "integration.e-signature-completed.v1",
                 "onboarding.status-changed.v1",
                 "provisioning.account-closed.v1",
-                "audit.legal-hold-changed.v1")
+                "audit.legal-hold-changed.v1",
+                "identity.recovery-status-changed.v1")
             .map(name -> new NewTopic(name, 3, (short) 1))
             .toList();
     try (Admin admin =

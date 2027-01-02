@@ -17,6 +17,9 @@ final class RefusalAnswers {
               new Answer(HttpStatus.FORBIDDEN, "The consent for this file is missing.")),
           Map.entry(Refusal.CLOSED, new Answer(HttpStatus.CONFLICT, "The application has ended.")),
           Map.entry(
+              Refusal.NOT_TAKING,
+              new Answer(HttpStatus.CONFLICT, "The recovery takes no file now.")),
+          Map.entry(
               Refusal.TOO_MANY,
               new Answer(HttpStatus.CONFLICT, "The application holds as many files as it may.")),
           Map.entry(

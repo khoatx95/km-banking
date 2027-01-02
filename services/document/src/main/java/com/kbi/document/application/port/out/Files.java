@@ -26,6 +26,9 @@ public interface Files {
    */
   boolean markStored(UUID fileId, StoredObject object);
 
-  /** The stored files of the application, the latest first. */
+  /** The stored files of the application, the latest first, without those of a recovery. */
   List<StoredFile> of(UUID applicationId);
+
+  /** The stored files of the recovery, the latest first. */
+  List<StoredFile> ofRecovery(UUID recoveryId);
 }

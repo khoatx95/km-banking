@@ -38,6 +38,9 @@ final class Others {
   /** The consents of each application, by application ID. */
   final Map<String, List<String>> consents = new ConcurrentHashMap<>();
 
+  /** What identity says of each recovery, by recovery ID. */
+  final Map<String, String> recoveries = new ConcurrentHashMap<>();
+
   /** The data of each applicant, by application ID. */
   final Map<String, String> data = new ConcurrentHashMap<>();
 
@@ -72,6 +75,15 @@ final class Others {
     failing.clear();
     delayed.clear();
     outcome = "SUCCEEDED";
+  }
+
+  /** An answer of identity about a recovery. */
+  static String recovery(UUID application, String status, boolean consented) {
+    return String.format(
+        """
+        {"applicationId": "%s", "status": "%s", "consentRecorded": %s}
+        """,
+        application, status, consented);
   }
 
   /** An answer of the application service, in the shape of its contract. */
@@ -140,6 +152,9 @@ final class Others {
   private String route(String path, String body) {
     if (path.equals("/token")) {
       return "{\"access_token\":\"service-token\",\"expires_in\":300}";
+    }
+    if (path.startsWith("/v1/recoveries/")) {
+      return recoveries.getOrDefault(path.substring("/v1/recoveries/".length()), "");
     }
     if (path.endsWith("/consents")) {
       var purposes = consents.get(application(path, "/consents"));

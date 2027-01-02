@@ -56,6 +56,11 @@ public class UpkeepScheduler {
     checkpoint.checkpoint();
   }
 
+  @Scheduled(fixedDelayString = "${document.jobs.overdue-interval:1m}")
+  void measureOverdue() {
+    erasure.measureOverdue();
+  }
+
   @Scheduled(cron = "${document.jobs.erasure-cron:0 30 2 * * *}", zone = "UTC")
   void eraseExpired() {
     int erased = erasure.eraseExpired();
