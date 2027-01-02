@@ -12,6 +12,7 @@ or `services/<name>/prd/PRD-NNN-short-slug.md`.
 | [PRD-002](PRD-002-integration-adapters.md) Integration Adapters | National ID, eKYC vendor, watchlists, telco, core banking, e-signature, push and email | approved |
 | [PRD-003](PRD-003-data-platform.md) Onboarding Data Platform | PostgreSQL, Kafka, encrypted object store and the audit log | approved |
 | [PRD-004](PRD-004-onboarding-channels.md) Onboarding Channels | Gateway, mobile app backend, staff console and acceptance of the terms | approved |
+| [PRD-005](PRD-005-credential-recovery.md) Credential Recovery | Blocking and replacing a lost device or passkey after the account is open | draft |
 
 The architecture that meets each approved PRD is in [docs/architecture](../architecture/README.md).
 
