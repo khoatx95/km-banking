@@ -3,9 +3,13 @@ package com.kbi.ekyc.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -22,7 +26,6 @@ class RulesTest {
 
   private static Findings findings(double likeness, double attack) {
     return new Findings(
-        true,
         new Registered("NGUYỄN  VĂN A", LocalDate.of(1990, 1, 1)),
         true,
         new CardText("001090000001", "nguyễn văn a", 0.9),
@@ -98,8 +101,8 @@ class RulesTest {
   }
 
   private static Findings answers(
-      boolean authentic, @Nullable Registered registered, boolean asked, @Nullable CardText card) {
-    return new Findings(authentic, registered, asked, card, 0.9, 0.1, List.of());
+      @Nullable Registered registered, boolean asked, @Nullable CardText card) {
+    return new Findings(registered, asked, card, 0.9, 0.1, List.of());
   }
 
   @Test
@@ -108,23 +111,19 @@ class RulesTest {
     var known = new Registered("Nguyễn Văn A", born);
     var printed = new CardText("001090000001", "Nguyễn Văn A", 0.8);
 
-    assertThat(reasons(answers(true, known, true, printed))).isEmpty();
-    assertThat(reasons(answers(false, known, true, printed))).containsExactly("chip-not-authentic");
-    assertThat(reasons(answers(true, null, false, printed)))
-        .containsExactly("national-id-not-consented");
-    assertThat(reasons(answers(true, null, true, printed))).containsExactly("identity-not-found");
+    assertThat(reasons(answers(known, true, printed))).isEmpty();
+    assertThat(reasons(answers(null, false, printed))).containsExactly("national-id-not-consented");
+    assertThat(reasons(answers(null, true, printed))).containsExactly("identity-not-found");
     var otherBirthday = new Registered("Nguyễn Văn A", born.plusDays(1));
-    assertThat(reasons(answers(true, otherBirthday, true, printed)))
+    assertThat(reasons(answers(otherBirthday, true, printed)))
         .containsExactly("national-id-mismatch");
     var otherName = new Registered("Nguyen Van A", born);
-    assertThat(reasons(answers(true, otherName, true, printed)))
-        .containsExactly("national-id-mismatch");
-    assertThat(reasons(answers(true, known, true, null))).containsExactly("card-not-readable");
+    assertThat(reasons(answers(otherName, true, printed))).containsExactly("national-id-mismatch");
+    assertThat(reasons(answers(known, true, null))).containsExactly("card-not-readable");
     var unsure = new CardText("001090000001", "Nguyễn Văn A", 0.79);
-    assertThat(reasons(answers(true, known, true, unsure))).containsExactly("card-text-uncertain");
+    assertThat(reasons(answers(known, true, unsure))).containsExactly("card-text-uncertain");
     var otherNumber = new CardText("001090000002", "Nguyễn Văn A", 0.9);
-    assertThat(reasons(answers(true, known, true, otherNumber)))
-        .containsExactly("card-text-mismatch");
+    assertThat(reasons(answers(known, true, otherNumber))).containsExactly("card-text-mismatch");
   }
 
   @Test
@@ -168,6 +167,42 @@ class RulesTest {
   private static EkycCheck check(Outcome outcome, List<String> reasons) {
     var id = UUID.randomUUID();
     return new EkycCheck(id, id, id, outcome, reasons, Instant.EPOCH, "1", null);
+  }
+
+  @Test
+  void chipIsUsedOnlyWhenEveryUploadedGroupHasItsSignedHash() {
+    byte[] portrait = {1};
+    byte[] personal = {2};
+    var file = new ChipFile(null, Map.of(2, portrait, 13, personal));
+    var signed =
+        new SignedHashes("SHA-256", Map.of(2, sha256(portrait), 13, sha256(personal), 14, "00"));
+
+    assertThat(ChipIntegrity.problem(file, signed, sha256(portrait))).isEmpty();
+    assertThat(ChipIntegrity.problem(file, signed, sha256(personal)))
+        .contains("portrait-not-from-chip");
+    var unsigned = new SignedHashes("SHA-256", Map.of(2, sha256(portrait)));
+    assertThat(ChipIntegrity.problem(file, unsigned, sha256(portrait)))
+        .contains("chip-data-changed");
+    var extra = new ChipFile(null, Map.of(2, portrait, 13, personal, 11, personal));
+    assertThat(ChipIntegrity.problem(extra, signed, sha256(portrait)))
+        .contains("chip-data-changed");
+  }
+
+  @Test
+  void weakHashAlgorithmsAreNotAccepted() {
+    var file = new ChipFile(null, Map.of());
+    var weak = new SignedHashes("SHA-1", Map.of());
+
+    assertThat(ChipIntegrity.problem(file, weak, "")).contains("chip-not-authentic");
+    assertThat(file).hasToString("ChipFile[redacted]");
+  }
+
+  private static String sha256(byte[] content) {
+    try {
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
+    } catch (NoSuchAlgorithmException impossible) {
+      throw new IllegalStateException(impossible);
+    }
   }
 
   @Test

@@ -12,9 +12,9 @@ identity record, the printed text, the face and presentation attacks, writes the
 What it does not have yet:
 
 - The national identity system and the eKYC vendor are the simulators behind `integration`.
-- The chip is checked through its security object only: the hashes of its data groups are not
-  compared with it, so a changed data group under a genuine security object is not seen
-  ([DEC-030](../../knowledge/decisions/DEC-030-ekyc-choices.md)).
+- The data groups and the security object of the chip are in the synthetic form of
+  [DEC-047](../../knowledge/decisions/DEC-047-credential-recovery-implementation.md): a real card
+  needs its own parsing.
 - The text read from the card images is compared with the chip, and is not stored or written to
   `application`.
 - The thresholds in the shipped policy file are for test data: the bank has approved none.
@@ -27,9 +27,14 @@ What it does not have yet:
 ## The CHIP file
 
 The app uploads what it read from the chip as the file of kind `CHIP`, a JSON object with
-`documentNumber`, `identityNumber`, `fullName`, `dateOfBirth`, `sex` (`F`, `M` or `X`),
-`nationality` (ISO alpha-3), `permanentAddress`, `dateOfExpiry` and `securityObject` (Base64). A file
-that breaks this form is an unreadable capture.
+`securityObject` (Base64) and `dataGroups`, an object from the group number to the Base64 of the
+bytes of that group. Group 2 holds the portrait. Group 13 is a JSON object with `documentNumber`,
+`identityNumber`, `fullName`, `dateOfBirth`, `sex` (`F`, `M` or `X`), `nationality` (ISO alpha-3),
+`permanentAddress` and `dateOfExpiry`. A file that breaks this form is an unreadable capture, and one
+without data groups counts as not captured.
+
+`integration` verifies the security object and returns the signed hashes. Nothing of the file is used
+unless every group has its hash and the uploaded portrait file is group 2.
 
 ## Layout
 

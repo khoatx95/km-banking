@@ -1286,6 +1286,38 @@ components:
         checkedAt:
           type: string
           format: date-time
+        hashAlgorithm:
+          description: The algorithm of the signed hashes. Present for an authentic security object.
+          type:
+          - string
+          - 'null'
+          enum:
+          - SHA-256
+          - SHA-384
+          - SHA-512
+          - null
+        dataGroups:
+          description: The signed hash of each data group. Present for an authentic security object.
+          type:
+          - array
+          - 'null'
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/DataGroupHash'
+    DataGroupHash:
+      type: object
+      additionalProperties: false
+      required:
+      - number
+      - hash
+      properties:
+        number:
+          type: integer
+          minimum: 1
+          maximum: 16
+        hash:
+          type: string
+          pattern: ^[0-9a-f]{64,128}$
     Identity:
       type: object
       additionalProperties: false

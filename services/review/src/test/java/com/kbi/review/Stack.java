@@ -2,7 +2,9 @@ package com.kbi.review;
 
 import static org.awaitility.Awaitility.await;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,9 +31,16 @@ abstract class Stack {
   static final String CLOSED_TOPIC = "provisioning.account-closed.v1";
   static final String HOLD_TOPIC = "audit.legal-hold-changed.v1";
   static final String DECIDED = "review.case-decided.v1";
-  static final String CHIP =
+
+  /** Data group 13 of the applicant's card. */
+  static final String PERSONAL =
       "{\"identityNumber\":\"001090000001\",\"fullName\":\"NGUYEN VAN TEST\","
           + "\"dateOfBirth\":\"1990-01-01\"}";
+
+  static final String CHIP =
+      "{\"dataGroups\":{\"13\":\""
+          + Base64.getEncoder().encodeToString(PERSONAL.getBytes(StandardCharsets.UTF_8))
+          + "\"}}";
 
   private static final AtomicLong SEQUENCE = new AtomicLong();
 

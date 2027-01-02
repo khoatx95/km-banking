@@ -1,7 +1,7 @@
 // Synthetic captures of an identity card and a face: no picture of any person. The provider
 // simulator reads the identity number of the card from the marker in the image, as optical
 // character recognition would.
-import { randomBytes, randomInt } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 
 const chunk = (type, data) => {
@@ -67,16 +67,34 @@ export function phoneNumber() {
   return number;
 }
 
+/**
+ * The content of the CHIP file: data group 2 with the portrait, data group 13 with the personal data,
+ * and a security object with their hashes. The real one is signed by the issuer; this one is the
+ * form the provider simulator reads (DEC-047).
+ */
+export function chipFile(someone, portrait) {
+  const groups = { 2: portrait, 13: Buffer.from(JSON.stringify(someone), "utf8") };
+  const dataGroups = {};
+  const hashes = {};
+  for (const [number, content] of Object.entries(groups)) {
+    dataGroups[number] = content.toString("base64");
+    hashes[number] = createHash("sha256").update(content).digest("hex");
+  }
+  const securityObject = Buffer.from(
+    JSON.stringify({ hashAlgorithm: "SHA-256", dataGroups: hashes }),
+  ).toString("base64");
+  return Buffer.from(JSON.stringify({ securityObject, dataGroups }), "utf8");
+}
+
 /** The five files of a capture, by the kind the service knows them by. */
 export function captures(someone) {
   const card = image(`KBI-OCR:${someone.identityNumber}`);
   const face = image("KBI-FACE");
-  const chip = { ...someone, securityObject: randomBytes(256).toString("base64") };
   return [
     ["ID_FRONT", "image/png", card],
     ["ID_BACK", "image/png", card],
     ["SELFIE", "image/png", face],
     ["PORTRAIT", "image/png", face],
-    ["CHIP", "application/json", Buffer.from(JSON.stringify(chip), "utf8")],
+    ["CHIP", "application/json", chipFile(someone, face)],
   ];
 }

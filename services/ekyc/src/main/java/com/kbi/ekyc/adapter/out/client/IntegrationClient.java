@@ -8,6 +8,7 @@ import com.kbi.ekyc.domain.ChipData;
 import com.kbi.ekyc.domain.Refusal;
 import com.kbi.ekyc.domain.RefusedException;
 import com.kbi.ekyc.domain.Registered;
+import com.kbi.ekyc.domain.SignedHashes;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -38,7 +39,7 @@ public class IntegrationClient implements Verification {
   }
 
   @Override
-  public boolean chipAuthentic(UUID applicationId, String reference, ChipData chip) {
+  public Optional<SignedHashes> signedHashes(UUID applicationId, String reference, ChipData chip) {
     Optional<JsonNode> result =
         result(
             nationalId,
@@ -48,13 +49,15 @@ public class IntegrationClient implements Verification {
             Map.of(
                 "documentNumber", chip.documentNumber(), "securityObject", chip.securityObject()));
     if (result.isEmpty()) {
-      return false;
+      return Optional.empty();
     }
     JsonNode authentic = result.get().path("authentic");
     if (!authentic.isBoolean()) {
       throw new RefusedException(Refusal.UNAVAILABLE);
     }
-    return authentic.asBoolean();
+    return authentic.asBoolean()
+        ? Optional.of(Answers.signedHashes(result.get()))
+        : Optional.empty();
   }
 
   @Override

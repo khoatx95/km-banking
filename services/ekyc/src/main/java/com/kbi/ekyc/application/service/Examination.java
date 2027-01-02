@@ -7,6 +7,8 @@ import com.kbi.ekyc.application.port.out.Captures;
 import com.kbi.ekyc.application.port.out.CustomerData;
 import com.kbi.ekyc.application.port.out.Verification;
 import com.kbi.ekyc.domain.ChipData;
+import com.kbi.ekyc.domain.ChipFile;
+import com.kbi.ekyc.domain.ChipIntegrity;
 import com.kbi.ekyc.domain.EkycCheck;
 import com.kbi.ekyc.domain.Findings;
 import com.kbi.ekyc.domain.Refusal;
@@ -63,8 +65,29 @@ public class Examination {
   }
 
   private Examined examine(UUID applicationId, String reference, CaptureFiles files) {
-    final ChipData chip = captures.chip(applicationId, files.chip());
-    final boolean authentic = verification.chipAuthentic(applicationId, reference, chip);
+    Optional<ChipFile> uploaded = captures.chip(applicationId, files.chip());
+    if (uploaded.isEmpty()) {
+      return Examined.nothing(EkycCheck.CAPTURE_MISSING);
+    }
+    ChipData chip = uploaded.get().claimed();
+    if (chip == null) {
+      return Examined.nothing(ChipIntegrity.DATA_CHANGED);
+    }
+    Optional<String> changed =
+        verification
+            .signedHashes(applicationId, reference, chip)
+            .map(signed -> ChipIntegrity.problem(uploaded.get(), signed, files.portraitSha256()))
+            .orElse(Optional.of(ChipIntegrity.NOT_AUTHENTIC));
+    if (changed.isPresent()) {
+      // Nothing of a file that cannot be trusted is used or sent on.
+      return Examined.nothing(changed.get());
+    }
+    return examine(applicationId, reference, files, chip);
+  }
+
+  /** Asks about a chip whose data groups are the signed ones. */
+  private Examined examine(
+      UUID applicationId, String reference, CaptureFiles files, ChipData chip) {
     Optional<String> consent = customerData.nationalIdConsent(applicationId);
     final Registered registered =
         consent
@@ -92,7 +115,6 @@ public class Examination {
     likeness.ifPresent(score -> models.add(score.modelVersion()));
     var findings =
         new Findings(
-            authentic,
             registered,
             consent.isPresent(),
             text.map(TextResult::text).orElse(null),

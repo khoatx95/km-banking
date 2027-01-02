@@ -11,7 +11,8 @@ Choices that building the `ekyc` service needed and that
 - Opened: 2026-12-29
 - Decided: 2026-12-29
 - Decision maker: chosen by Claude under the repository owner's (user) delegation
-- Supersedes / superseded by: none
+- Supersedes / superseded by: none. The `CHIP` file and the FR-023 gap are superseded by
+  [DEC-047](DEC-047-credential-recovery-implementation.md)
 
 ## Why
 

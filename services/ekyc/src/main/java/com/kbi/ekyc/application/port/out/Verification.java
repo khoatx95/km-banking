@@ -4,6 +4,7 @@ import com.kbi.ekyc.application.model.Score;
 import com.kbi.ekyc.application.model.TextResult;
 import com.kbi.ekyc.domain.ChipData;
 import com.kbi.ekyc.domain.Registered;
+import com.kbi.ekyc.domain.SignedHashes;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,8 +14,8 @@ import java.util.UUID;
  * is an empty answer or false; anything else that is no answer is a refusal of the request.
  */
 public interface Verification {
-  /** Whether the security object of the chip is genuine. */
-  boolean chipAuthentic(UUID applicationId, String reference, ChipData chip);
+  /** The hashes that the security object of the chip signs; empty when it is not genuine. */
+  Optional<SignedHashes> signedHashes(UUID applicationId, String reference, ChipData claimed);
 
   /** What the national identity system holds about the number; empty when it does not know it. */
   Optional<Registered> registered(

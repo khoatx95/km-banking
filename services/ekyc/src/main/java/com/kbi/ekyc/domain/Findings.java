@@ -7,7 +7,6 @@ import org.jspecify.annotations.Nullable;
  * What the other systems answered about one capture. A part that was not asked, or that the
  * provider declined, is absent.
  *
- * @param chipAuthentic whether the security object is genuine
  * @param registered what the national identity system holds; absent when it does not know the
  *     number
  * @param nationalIdAsked false when the applicant gave no consent to ask that system
@@ -17,7 +16,6 @@ import org.jspecify.annotations.Nullable;
  * @param modelVersions the versions of the vendor's models
  */
 public record Findings(
-    boolean chipAuthentic,
     @Nullable Registered registered,
     boolean nationalIdAsked,
     @Nullable CardText text,

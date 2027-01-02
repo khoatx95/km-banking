@@ -8,6 +8,7 @@ import com.kbi.review.domain.Refusal;
 import com.kbi.review.domain.RefusedException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -70,7 +71,7 @@ public class DocumentClient implements Files {
   public Identity identity(UUID applicationId, UUID fileId) {
     byte[] bytes = read(applicationId, fileId).bytes();
     try {
-      JsonNode chip = json.readTree(new String(bytes, StandardCharsets.UTF_8));
+      JsonNode chip = personalData(json.readTree(new String(bytes, StandardCharsets.UTF_8)));
       String number = chip.path("identityNumber").asString("");
       String name = chip.path("fullName").asString("");
       String born = chip.path("dateOfBirth").asString("");
@@ -79,8 +80,17 @@ public class DocumentClient implements Files {
         throw new RefusedException(Refusal.UNREADABLE);
       }
       return new Identity(number, name, born);
-    } catch (JacksonException broken) {
+    } catch (JacksonException | IllegalArgumentException broken) {
       throw new RefusedException(Refusal.UNREADABLE, broken);
     }
+  }
+
+  /**
+   * Data group 13 of the chip (DEC-047). A file captured before that format holds the values
+   * itself.
+   */
+  private JsonNode personalData(JsonNode file) {
+    JsonNode group = file.path("dataGroups").path("13");
+    return group.isString() ? json.readTree(Base64.getDecoder().decode(group.asString())) : file;
   }
 }

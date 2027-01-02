@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * What one capture shows (PRD-001 FR-023, FR-024, FR-040). Age and citizenship are reported, not
- * judged: the risk rules reject (FR-040).
+ * What one capture with a genuine and unchanged chip shows (PRD-001 FR-023, FR-024, FR-040). Age
+ * and citizenship are reported, not judged: the risk rules reject (FR-040).
  *
  * @param verdict whether the capture passed
  * @param reasons why it did not, or what is not certain
@@ -26,7 +26,7 @@ public record Assessment(Verdict verdict, List<String> reasons, boolean adult, b
       ChipData chip, Findings found, LocalDate submitted, EkycPolicy.Thresholds limits) {
     List<String> failed = new ArrayList<>();
     List<String> uncertain = new ArrayList<>();
-    document(chip, found, submitted, failed);
+    document(chip, submitted, failed);
     registry(chip, found, failed, uncertain);
     text(chip, found.text(), limits, failed, uncertain);
     face(found, limits, failed, uncertain);
@@ -39,11 +39,7 @@ public record Assessment(Verdict verdict, List<String> reasons, boolean adult, b
     return new Assessment(verdict, uncertain, adult, citizen);
   }
 
-  private static void document(
-      ChipData chip, Findings found, LocalDate submitted, List<String> failed) {
-    if (!found.chipAuthentic()) {
-      failed.add("chip-not-authentic");
-    }
+  private static void document(ChipData chip, LocalDate submitted, List<String> failed) {
     if (chip.dateOfExpiry().isBefore(submitted)) {
       failed.add("document-expired");
     }

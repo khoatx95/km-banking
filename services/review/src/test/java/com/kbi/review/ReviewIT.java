@@ -240,6 +240,18 @@ class ReviewIT extends Stack {
   }
 
   @Test
+  void chipFileCapturedBeforeTheDataGroupsIsStillShown() {
+    Applicant applicant = applicant();
+    others().applicantFiles(applicant.application(), Stack.PERSONAL);
+    String caseId = open(applicant);
+    claim(caseId, rita());
+
+    var shown = api().post("/v1/cases/" + caseId + "/identity-openings", rita(), "");
+
+    assertThat(shown.json().get("fullName").asString()).isEqualTo("NGUYEN VAN TEST");
+  }
+
+  @Test
   void brokenChipDataAreUnreadableAndNoContentLeavesWithoutAnAuditEntry() {
     Applicant applicant = applicant();
     others().applicantFiles(applicant.application(), "not json");

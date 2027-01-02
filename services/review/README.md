@@ -13,7 +13,7 @@ What it does not have yet:
   sign-in is a setting of the identity provider and is not configured in the local stack.
 - Public holidays are not known: working time is Monday to Friday, 08:00 to 17:00 in Vietnam
   ([DEC-032](../../knowledge/decisions/DEC-032-review-choices.md)).
-- The identity number is read from the chip file of the applicant, because `review` is not a reader
+- The identity number is read from data group 13 of the chip file of the applicant, because `review` is not a reader
   of `application` (SAD-001 REST).
 
 - Base package: `com.kbi.review`

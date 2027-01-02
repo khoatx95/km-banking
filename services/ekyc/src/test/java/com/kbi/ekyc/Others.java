@@ -8,7 +8,12 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -52,6 +57,9 @@ final class Others {
   volatile double likeness;
   volatile double attack;
 
+  /** The content of the uploaded portrait file, as document recorded its digest. */
+  volatile byte[] portraitFile = PORTRAIT;
+
   /** The operation of integration that the provider declines, as a path fragment. */
   volatile String declined = "";
 
@@ -87,22 +95,62 @@ final class Others {
     likeness = 0.97;
     attack = 0.02;
     declined = "";
+    portraitFile = PORTRAIT;
   }
 
-  /** The chip of the test citizen, as the app reads it (DEC-030). */
-  static String chip(String dateOfBirth, String nationality, String dateOfExpiry) {
+  /** The portrait file of the test citizen, which is also data group 2 of the chip. */
+  static final byte[] PORTRAIT = "synthetic-portrait".getBytes(StandardCharsets.UTF_8);
+
+  /** Data group 13 of the test citizen's card. */
+  static String personal(String dateOfBirth, String nationality, String dateOfExpiry) {
     return String.format(
         """
         {"documentNumber": "001090000001", "identityNumber": "001090000001",
         "fullName": "NGUYEN VAN TEST", "dateOfBirth": "%s", "sex": "M", "nationality": "%s",
-        "permanentAddress": "1 Test Street, Ha Noi", "dateOfExpiry": "%s",
-        "securityObject": "c2VjdXJpdHktb2JqZWN0"}
+        "permanentAddress": "1 Test Street, Ha Noi", "dateOfExpiry": "%s"}
         """,
         dateOfBirth, nationality, dateOfExpiry);
   }
 
+  /** The chip of the test citizen, as the app reads it (DEC-047). */
+  static String chip(String dateOfBirth, String nationality, String dateOfExpiry) {
+    String personal = personal(dateOfBirth, nationality, dateOfExpiry);
+    Map<Integer, byte[]> groups = groups(personal, PORTRAIT);
+    return chipFile(securityObject(groups), groups);
+  }
+
   static String chip() {
     return chip("1990-01-01", "VNM", "2040-01-01");
+  }
+
+  static Map<Integer, byte[]> groups(String personal, byte[] portrait) {
+    return Map.of(2, portrait, 13, personal.getBytes(StandardCharsets.UTF_8));
+  }
+
+  /** The security object that signs the hashes of the groups, in the synthetic form. */
+  static String securityObject(Map<Integer, byte[]> groups) {
+    Map<String, String> hashes = new LinkedHashMap<>();
+    groups.forEach((number, content) -> hashes.put(number.toString(), sha256(content)));
+    return Base64.getEncoder()
+        .encodeToString(
+            Events.JSON.writeValueAsBytes(
+                Map.of("hashAlgorithm", "SHA-256", "dataGroups", hashes)));
+  }
+
+  static String chipFile(String securityObject, Map<Integer, byte[]> groups) {
+    Map<String, String> encoded = new LinkedHashMap<>();
+    groups.forEach((number, content) ->
+        encoded.put(number.toString(), Base64.getEncoder().encodeToString(content)));
+    return Events.JSON.writeValueAsString(
+        Map.of("securityObject", securityObject, "dataGroups", encoded));
+  }
+
+  static String sha256(byte[] content) {
+    try {
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
+    } catch (NoSuchAlgorithmException impossible) {
+      throw new IllegalStateException(impossible);
+    }
   }
 
   private void handle(HttpExchange exchange) throws IOException {
@@ -147,7 +195,29 @@ final class Others {
     if (path.startsWith("/v1/applications/")) {
       return application(segment(path, 3), path);
     }
-    return provider(path);
+    return provider(path, body);
+  }
+
+  /** The signed hashes of the security object that was sent, as the provider reads them. */
+  private String chipVerification(String body) {
+    if (!authentic) {
+      return "{\"authentic\":false}";
+    }
+    String signed = securityObject(groups(personal("1990-01-01", "VNM", "2040-01-01"), PORTRAIT));
+    var sent = Events.JSON.readTree(body).path("data").path("securityObject");
+    var object =
+        Events.JSON.readTree(
+            Base64.getDecoder().decode(sent.isString() ? sent.asString() : signed));
+    List<String> groups = new ArrayList<>();
+    for (var group : object.get("dataGroups").properties()) {
+      groups.add(
+          "{\"number\":" + group.getKey() + ",\"hash\":\"" + group.getValue().asString() + "\"}");
+    }
+    return "{\"authentic\":true,\"hashAlgorithm\":\""
+        + object.get("hashAlgorithm").asString()
+        + "\",\"dataGroups\":["
+        + String.join(",", groups)
+        + "]}";
   }
 
   private static String segment(String path, int index) {
@@ -168,7 +238,7 @@ final class Others {
                 + "\",\"kind\":\""
                 + kind
                 + "\",\"contentType\":\"image/jpeg\",\"sha256\":\""
-                + "0".repeat(64)
+                + ("PORTRAIT".equals(kind) ? sha256(portraitFile) : "0".repeat(64))
                 + "\",\"size\":100,\"uploadedAt\":\"2026-12-01T00:00:00Z\"}");
       }
       return "{\"items\":[" + String.join(",", items) + "],\"nextCursor\":null}";
@@ -186,12 +256,12 @@ final class Others {
         + "\"values\":{}}";
   }
 
-  private String provider(String path) {
+  private String provider(String path, String body) {
     if (!declined.isEmpty() && path.contains(declined)) {
       return operation("DECLINED", "");
     }
     if (path.endsWith("chip-verifications")) {
-      return succeeded("{\"authentic\":" + authentic + "}");
+      return succeeded(chipVerification(body));
     }
     if (path.endsWith("identity-data")) {
       return succeeded(

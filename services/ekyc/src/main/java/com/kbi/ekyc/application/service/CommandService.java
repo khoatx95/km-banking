@@ -111,7 +111,8 @@ public class CommandService implements CommandUseCase {
     var text = findings.text();
     var scores =
         new EkycCheck.Scores(
-            findings.chipAuthentic(),
+            // A chip that is not authentic or was changed is not assessed at all.
+            true,
             findings.faceScore(),
             findings.attackScore(),
             text == null ? null : text.confidence(),

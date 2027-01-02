@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createPublicKey, verify } from "node:crypto";
+import { createHash, createPublicKey, verify } from "node:crypto";
 import { test } from "node:test";
 import { captures, image, person, phoneNumber } from "./captures.mjs";
 import { cbor, Phone } from "./phone.mjs";
@@ -30,7 +30,12 @@ test("captures are synthetic files with the identity number of the chip on the c
   const files = new Map(captures(someone).map(([kind, , file]) => [kind, file]));
   assert.deepEqual([...files.keys()], ["ID_FRONT", "ID_BACK", "SELFIE", "PORTRAIT", "CHIP"]);
   assert.ok(files.get("ID_FRONT").includes(`KBI-OCR:${someone.identityNumber}`));
-  assert.equal(JSON.parse(files.get("CHIP")).identityNumber, someone.identityNumber);
+  const chip = JSON.parse(files.get("CHIP"));
+  const group = (number) => Buffer.from(chip.dataGroups[number], "base64");
+  assert.equal(JSON.parse(group(13)).identityNumber, someone.identityNumber);
+  assert.deepEqual(group(2), files.get("PORTRAIT"));
+  const signed = JSON.parse(Buffer.from(chip.securityObject, "base64"));
+  assert.equal(signed.dataGroups[13], createHash("sha256").update(group(13)).digest("hex"));
   assert.equal(image("x").subarray(0, 4).toString("latin1"), "\x89PNG");
 });
 

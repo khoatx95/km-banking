@@ -9,7 +9,7 @@ everything in memory and logs no body. Send it synthetic data only.
 
 | Request | Answer |
 |---|---|
-| Chip verification with a document number ending `000` | Not authentic |
+| Chip verification with a document number ending `000`, or a security object that is not the Base64 of `{"hashAlgorithm", "dataGroups"}` | Not authentic. Else the algorithm and hashes of the security object |
 | Identity data for an identity number ending `000` | `DECLINED`, `not-found` |
 | Watchlist search for a name containing `SANCTIONED` | One match |
 | SIM owner of a number ending `0` / `9` / other | `MISMATCH` / `NOT_AVAILABLE` / `MATCH` |

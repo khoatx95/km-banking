@@ -40,12 +40,11 @@ class CapabilitiesIT extends Stack {
   void everyOperationAnswersByItsContract() {
     UUID application = UUID.randomUUID();
 
-    assertThat(
-            succeeded(CHIP, application, "VerifyChipResult", null)
-                .get("result")
-                .get("authentic")
-                .asBoolean())
-        .isTrue();
+    var chip = succeeded(CHIP, application, "VerifyChipResult", null).get("result");
+    assertThat(chip.get("authentic").asBoolean()).isTrue();
+    assertThat(chip.get("hashAlgorithm").asString()).isEqualTo("SHA-256");
+    assertThat(chip.get("dataGroups").get(0).get("number").asInt()).isEqualTo(13);
+    assertThat(chip.get("dataGroups").get(0).get("hash").asString()).isEqualTo("0".repeat(64));
     succeeded(IDENTITY, application, "ReadIdentityResult", null);
     var search = succeeded(SEARCH, application, "SearchWatchlistsResult", null).get("result");
     assertThat(search.get("matches")).isEmpty();

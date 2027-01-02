@@ -8,6 +8,7 @@ Answers follow from the request, so that a test can choose them; README.md lists
 and the list of received requests are under /_control.
 """
 
+import base64
 import datetime
 import hashlib
 import hmac
@@ -73,9 +74,26 @@ def records(customer=None, account=None, state=None, closed_on=None):
             "closedOn": closed_on}
 
 
+def signed_hashes(security_object):
+    """The synthetic security object is Base64 of the hash algorithm and the hash of each data group.
+
+    A real one is a signed CMS structure; no signature is made or checked here.
+    """
+    try:
+        signed = json.loads(base64.b64decode(security_object, validate=True))
+        groups = [{"number": int(number), "hash": value} for number, value in signed["dataGroups"].items()]
+        return (signed["hashAlgorithm"], groups) if groups else None
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def verify_chip(request, data):
-    return ok({"authentic": not data["documentNumber"].endswith("000"), "method": "passive-authentication",
-               "checkedAt": now()})
+    signed = signed_hashes(data["securityObject"])
+    authentic = signed is not None and not data["documentNumber"].endswith("000")
+    result = {"authentic": authentic, "method": "passive-authentication", "checkedAt": now()}
+    if authentic:
+        result["hashAlgorithm"], result["dataGroups"] = signed
+    return ok(result)
 
 
 def read_identity(request, data):

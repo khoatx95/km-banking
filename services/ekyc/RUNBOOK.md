@@ -50,7 +50,8 @@ seconds, and unread events stay in Kafka for 7 days.
 | Log message or symptom | Meaning | What to do |
 | --- | --- | --- |
 | `checks.postponed` rises, applications wait in `EKYC_PENDING` | `document`, `application`, `integration`, a provider or the token endpoint did not answer, or a circuit breaker is open | Check those services; `onboarding` sends the command again |
-| Results `RECAPTURE` with `capture-missing` | The newest files of the application are not all there | The applicant captures again; it counts against no limit |
+| Results `RECAPTURE` with `capture-missing` | The newest files of the application are not all there, or the `CHIP` file has no data groups | The applicant captures again with a current app; it counts against no limit |
+| Results with `chip-data-changed`, `chip-not-authentic` or `portrait-not-from-chip` | A data group differs from its signed hash, the security object is not genuine, or the portrait file is not the one of the chip | A few can be a bad read. Many from one version of the app point to a defect in it; many otherwise to an attack |
 | Results `RECAPTURE` with `capture-unreadable` | The `CHIP` file breaks its form, or a provider could not use an image | Check the app version that captured; this counts against the limit of three |
 | The start fails with `is known with other content` | The policy file changed under a version that was already used | Give the changed file a new version and its approval |
 | Requests answer 503 without a reason | The database is unavailable, locked or out of connections | Check `kbi-local-ekyc-db-1` |

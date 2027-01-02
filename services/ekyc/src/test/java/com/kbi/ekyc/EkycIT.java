@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
@@ -33,6 +35,12 @@ class EkycIT extends Stack {
 
   private JsonNode details(JsonNode result) {
     return api().get("/v1/checks/" + result.get("checkId").asString(), risk()).json();
+  }
+
+  private static List<Others.Request> asked(String operation, UUID application) {
+    return others().received(operation).stream()
+        .filter(request -> request.body().contains(application.toString()))
+        .toList();
   }
 
   private static List<String> posted(UUID application) {
@@ -153,6 +161,57 @@ class EkycIT extends Stack {
 
     assertThat(young.get("evidence").get("adult").asBoolean()).isFalse();
     assertThat(abroad.get("evidence").get("citizen").asBoolean()).isFalse();
+  }
+
+  @Test
+  @Tag("FLOW-004")
+  void changedDataGroupUnderGenuineSecurityObjectDoesNotPassAndNothingOfItIsUsed() {
+    String signed = Others.personal("1990-01-01", "VNM", "2040-01-01");
+    String object = Others.securityObject(Others.groups(signed, Others.PORTRAIT));
+    byte[] face = "another-face".getBytes(StandardCharsets.UTF_8);
+    String otherNumber =
+        signed.replace(
+            "\"identityNumber\": \"001090000001\"", "\"identityNumber\": \"001090000002\"");
+    String otherName = signed.replace("NGUYEN VAN TEST", "TRAN THI B");
+
+    for (var groups :
+        List.of(
+            Others.groups(otherNumber, Others.PORTRAIT),
+            Others.groups(otherName, Others.PORTRAIT),
+            Others.groups(signed, face),
+            Map.of(13, signed.getBytes(StandardCharsets.UTF_8)),
+            Map.of(2, Others.PORTRAIT))) {
+      Applicant applicant = applicant(Others.chipFile(object, groups));
+
+      assertThat(reasons(check(applicant.application()))).containsExactly("chip-data-changed");
+      assertThat(posted(applicant.application())).isEmpty();
+      assertThat(asked("identity-data", applicant.application())).isEmpty();
+    }
+  }
+
+  @Test
+  void portraitFileThatIsNotTheOneOfTheChipDoesNotPass() {
+    others().portraitFile = "another-face".getBytes(StandardCharsets.UTF_8);
+    Applicant applicant = applicant();
+
+    JsonNode result = check(applicant.application());
+
+    assertThat(reasons(result)).containsExactly("portrait-not-from-chip");
+    assertThat(posted(applicant.application())).isEmpty();
+    assertThat(asked("face-matches", applicant.application())).isEmpty();
+  }
+
+  @Test
+  void chipFileWithoutDataGroupsAsksForNewCaptureWithoutCountingAnAttempt() {
+    String old =
+        Others.personal("1990-01-01", "VNM", "2040-01-01")
+            .replace("\"2040-01-01\"}", "\"2040-01-01\", \"securityObject\": \"c2lnbmVk\"}");
+    Applicant applicant = applicant(old);
+
+    JsonNode result = check(applicant.application());
+
+    assertThat(reasons(result)).containsExactly("capture-missing");
+    assertThat(rows("capture_attempt", applicant.application())).isZero();
   }
 
   @Test

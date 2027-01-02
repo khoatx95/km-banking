@@ -57,12 +57,18 @@ abstract class Stack {
     }
   }
 
+  /** A synthetic security object that names the hash of one data group (DEC-047). */
+  static final String SECURITY_OBJECT =
+      "eyJoYXNoQWxnb3JpdGhtIjoiU0hBLTI1NiIsImRhdGFHcm91cHMiOnsiMTMi"
+          + "OiIwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAw"
+          + "MDAwMDAwMDAwMDAwMDAwMDAwMDAwIn19";
+
   static final Example CHIP =
       new Example(
           "/v1/national-id/chip-verifications",
           "ekyc",
           "national-id/verify-chip",
-          "{\"documentNumber\":\"001090000001\",\"securityObject\":\"c2lnbmVk\"}");
+          "{\"documentNumber\":\"001090000001\",\"securityObject\":\"" + SECURITY_OBJECT + "\"}");
   static final Example IDENTITY =
       new Example(
           "/v1/national-id/identity-data",
