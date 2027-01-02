@@ -42,6 +42,7 @@ state_machine:
     - { from: CHECKING, event: step-timed-out, to: STARTED, recovery: true }
     - { from: CHECKING, event: customer-cancelled, to: CANCELLED }
     - { from: IN_REVIEW, event: review-approved, to: WAITING }
+    - { from: IN_REVIEW, event: review-approved-with-earlier-credential, to: COMPLETED }
     - { from: IN_REVIEW, event: objection-dismissed, to: COMPLETED }
     - { from: IN_REVIEW, event: information-requested, to: STARTED, recovery: true }
     - { from: IN_REVIEW, event: review-rejected, to: REJECTED }
@@ -75,9 +76,8 @@ passkey, without a branch visit. It also lets the customer or bank staff block t
 Release 0.3.0 is for learning. It runs only in the local stack, with synthetic data, and its numeric
 targets are assumptions that tests check.
 
-This draft follows the recommended options of
-[DEC-045](../../knowledge/decisions/DEC-045-credential-recovery-choices.md). The repository owner has not
-chosen them yet.
+[DEC-045](../../knowledge/decisions/DEC-045-credential-recovery-choices.md) records the choices of the
+repository owner that this document follows.
 
 ```mermaid
 flowchart LR
@@ -120,6 +120,7 @@ stateDiagram-v2
   CHECKING --> IN_REVIEW: review required
   CHECKING --> REJECTED: failed
   IN_REVIEW --> WAITING: approved
+  IN_REVIEW --> COMPLETED: approved, earlier credential confirmed
   IN_REVIEW --> COMPLETED: objection dismissed
   IN_REVIEW --> REJECTED: rejected
   WAITING --> COMPLETED: 24 hours ended
@@ -192,7 +193,7 @@ recovery lowers the protection of every account. Three facts make this concrete:
 
 ### Waiting and objecting
 
-- **FR-016**: After the identity check has passed, `identity` MUST suspend the earlier credentials and wait 24 hours before it activates the new ones. The wait MUST NOT apply when an earlier device key or passkey that was not suspended confirmed this recovery with a signed challenge.
+- **FR-016**: After the identity check has passed, `identity` MUST suspend the earlier credentials and wait 24 hours before it activates the new ones. The wait MUST NOT apply when an earlier device key or passkey that was not suspended confirmed this recovery with a signed challenge. This also holds when two people approve such a recovery in review.
 - **FR-017**: The old device MUST be able to object with its device key or passkey, and support MUST be able to record an objection of a caller, until the recovery ends. An objection during the wait MUST move the recovery to review at once. An earlier one MUST take effect when the checks end.
 - **FR-018**: `review` MUST apply the two-person rule of PRD-001 FR-033 to a recovery. It MUST mark the case as a recovery, name the neutral reasons for the review, and let the reviewer who holds the case open the new and the earlier selfie, each with an audit entry. When two people dismiss an objection, the recovery MUST complete without a further wait, so that repeated objections cannot block the customer.
 - **FR-019**: The customer MUST be able to cancel a recovery from the new device until it ends.
@@ -250,6 +251,7 @@ recovery lowers the protection of every account. Three facts make this concrete:
 - **AC-021** (Refs: FR-029): With a fixed clock, the files of a cancelled recovery are erased after 30 days and those of a completed one are kept with the application. A legal hold keeps both.
 - **AC-022** (Refs: NFR-001, NFR-003, NFR-008): A load test with 50 recoveries in one hour beside 1,000 applications meets the response, check and error targets.
 - **AC-023** (Refs: FR-018, NFR-007): A recovery case older than 4 working hours raises an alert, and the queue marks it as a recovery.
+- **AC-024** (Refs: FR-015, FR-016, FR-018): When two reviewers approve a recovery that the old device confirmed, it completes without a wait. Without that confirmation, an approved recovery waits 24 hours.
 
 ```gherkin
 Feature: Credential recovery
@@ -301,9 +303,4 @@ Track these metrics without personal data in labels:
 
 ## Open Questions
 
-[DEC-045](../../knowledge/decisions/DEC-045-credential-recovery-choices.md) has the options and consequences of each question.
-
-- Q1: What proves that the person is the customer? The draft assumes one-time password, chip and live selfie in every situation.
-- Q2: How long is the wait before the new credentials work? The draft assumes 24 hours, and none with an earlier credential.
-- Q3: Which recoveries do two reviewers decide? The draft assumes only those with a warning sign.
-- Q4: Which service runs the recovery? The draft assumes `identity`.
+None.

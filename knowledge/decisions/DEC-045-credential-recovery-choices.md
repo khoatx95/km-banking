@@ -2,16 +2,16 @@
 
 ## What
 
-Four choices that [PRD-005](../../docs/prd/PRD-005-credential-recovery.md) needs: what proves that the person
-is the customer, how long the new credentials wait, which recoveries people decide, and which service runs
-the recovery.
+Six choices that [PRD-005](../../docs/prd/PRD-005-credential-recovery.md) needs: what proves that the person
+is the customer, how long the new credentials wait, which recoveries people decide, which service runs
+the recovery, whether an approved review keeps the wait, and how a block by support ends.
 
-- Status: pending
+- Status: decided
 - Conflict / relationship IDs: [PAT-003](../patterns/12-pattern-conflicts.md),
   [PC-009](../principles/12-principle-conflicts.md), [PC-015](../principles/12-principle-conflicts.md) (Q4)
 - Opened: 2027-01-02
-- Decided: pending
-- Decision maker: pending
+- Decided: 2027-01-02
+- Decision maker: user
 - Supersedes / superseded by: none. Q4 answers the review that
   [DEC-016](DEC-016-onboarding-service-architecture.md) asks for when a second long-running workflow appears
 
@@ -82,25 +82,49 @@ part of the wait. Revisit Q1 when the mobile app can prove the integrity of a de
 | B. `onboarding` | A second workflow beside the first | Timers and commands exist already. The service that opens accounts then also handles open accounts, and the replacement needs a command to `identity` |
 | C. A new service `recovery` | A sixteenth service with its own database | Clear separation. One more service to build, run and keep, and the same command to `identity` |
 
-Question: do you accept option A for Q1, Q2, Q3 and Q4?
+**Q5. What happens when two reviewers approve a recovery that the old device confirmed?**
+
+The draft contradicted itself: FR-016 had no wait, and the state machine always had one.
+
+| Option | What changes | Consequence |
+|---|---|---|
+| A (recommended). Complete at once | A transition from `IN_REVIEW` to `COMPLETED` | Follows FR-016. The old device and two people have confirmed |
+| B. Always wait 24 hours | An exception in FR-016 | A warning sign keeps the wait, even after an approval |
+
+**Q6. How does a block that support set by phone number end?**
+
+| Option | What changes | Consequence |
+|---|---|---|
+| A (recommended). Only by a completed recovery | Nothing | A stolen phone is blocked without the SIM card, and a thief cannot undo it. A false call forces the customer through a recovery with the wait |
+| B. After 72 hours, unless the customer confirms it | FR-004 | Limits false calls. A thief may regain access when the customer does nothing |
+| C. Support cannot block | FR-002 is removed | No false calls. Without the SIM card, the customer cannot block |
 
 Under every option of Q1 that uses the chip, the comparison of the chip hashes is required (PRD-005 FR-011). It
 closes the gap of DEC-030 and needs a new operation of `integration`.
 
-Work that can proceed meanwhile: review of the other requirements of PRD-005.
-
 ### User decision
 
-Pending.
+On 2027-01-02 the user chose option A, the recommended one, for each of the six questions. They gave no further reasons.
+
+What follows from the answers:
+
+- **Q1 to Q4, Q6:** the requirements of PRD-005 stay as drafted.
+- **Q5:** PRD-005 gets the transition `review-approved-with-earlier-credential`, a sentence in FR-016, and AC-024.
+- **Q6:** the user accepts that a person who knows only the phone number can have a customer blocked. The block
+  ends with a recovery, which then has the 24-hour wait, because the earlier credentials are suspended.
+
+These answers do not approve PRD-005. The user asked to read the final text first.
 
 ## Trade-offs
 
 | Option | Benefits | Costs and risks | Requirements satisfied or unmet |
 |---|---|---|---|
-| A for all four | Recovery needs the card, the face and the number; the owner can object; one transaction | A day without access; a larger `identity`; dependence on the quality of the face match | PRD-005 as drafted |
+| A for all six | Recovery needs the card, the face and the number; the owner can object; one transaction | A day without access; a larger `identity`; dependence on the quality of the face match | PRD-005 as drafted |
 | Q1 B or Q2 B | Less effort for the customer | A stolen unlocked phone, or a fooled face match, is enough | PRD-005 FR-013 or FR-016 changes |
 | Q3 B | Two people see every case | Cost and delay grow with the number of customers | PRD-005 FR-015 changes |
 | Q4 B or C | `identity` stays small | A replacement across services needs a repeatable command and a compensation | PRD-005 FR-020 changes |
+| Q5 B | A second look for every recovery with a warning sign | A day without access although the old device confirmed | PRD-005 FR-016 changes |
+| Q6 B or C | A false call does less harm | A stolen phone is blocked for less time, or later | PRD-005 FR-002 or FR-004 changes |
 
 ## Anti-patterns
 
@@ -108,9 +132,9 @@ Pending.
 - Letting a staff member activate a credential after a phone call.
 - Matching the selfie only with a portrait that the same caller uploaded.
 - Sending the message about a recovery only to the new device.
-- Reading the recommendations above as the user's answer.
+- Reading the answers above as the approval of PRD-005.
 
 ## Verification
 
-- PRD-005 AC-001 to AC-023 describe the tests. Nothing is built yet, so none has run.
+- PRD-005 AC-001 to AC-024 describe the tests. Nothing is built yet, so none has run.
 - `python3 scripts/check-prd.py` and `python3 scripts/check-docs.py` check the documents.
