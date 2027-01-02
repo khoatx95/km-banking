@@ -5,7 +5,9 @@
 <header th:replace="~{console/layout :: header}"></header>
 <main>
   <th:block th:with="c=${details.reviewCase()}">
-  <h1>Case</h1>
+  <h1 th:text="${c.recovery()} ? 'Recovery case' : 'Case'">Case</h1>
+  <p th:if="${c.recovery()}">Compare the new selfie with that of the onboarding. A call to the registered number proves
+    nothing here: who asks for the recovery may hold the SIM card.</p>
   <dl>
     <dt>Case</dt><dd th:text="${c.caseId()}">id</dd>
     <dt>Application</dt><dd th:text="${c.applicationId()}">id</dd>
@@ -15,8 +17,20 @@
     <dd><span th:text="${times.at(c.dueAt())}">time</span> <span class="late" th:if="${c.late(now)}">late</span></dd>
     <dt>Held by</dt><dd th:text="${c.mine() ? 'you' : (c.assigned() ? 'someone else' : 'nobody')}">nobody</dd>
     <dt>Why it is here</dt><dd th:text="${#strings.listJoin(c.riskReasons(), ', ')}">reasons</dd>
-    <dt>Identity number</dt><dd th:text="${details.maskedIdentityNumber()}">masked</dd>
+    <th:block th:unless="${c.recovery()}">
+      <dt>Identity number</dt><dd th:text="${details.maskedIdentityNumber()}">masked</dd>
+    </th:block>
   </dl>
+
+  <th:block th:if="${c.objection() != null}">
+    <h2>Objection</h2>
+    <dl th:with="o=${c.objection()}">
+      <dt>From</dt><dd th:text="${o.source() == 'SUPPORT' ? 'a caller, recorded by support' : 'an earlier device of the customer'}">who</dd>
+      <dt>At</dt><dd th:text="${times.at(o.at())}">time</dd>
+      <dt>Wait</dt><dd th:text="${o.duringWait()} ? 'had started' : 'had not started'">wait</dd>
+      <dt>Recorded by</dt><dd th:text="${o.staff() ?: '–'}">staff</dd>
+    </dl>
+  </th:block>
 
   <th:block th:if="${details.risk() != null}">
     <h2>Risk</h2>
@@ -34,7 +48,10 @@
     <dl th:with="e=${details.ekyc()}">
       <dt>Outcome</dt><dd th:text="${e.outcome()}">outcome</dd>
       <dt>Reasons</dt><dd th:text="${#strings.listJoin(e.reasonCodes(), ', ')}">codes</dd>
-      <dt>Face match</dt><dd th:text="${e.faceMatchScore() ?: '–'}">0</dd>
+      <dt th:text="${c.recovery()} ? 'Face against the chip' : 'Face match'">Face match</dt><dd th:text="${e.faceMatchScore() ?: '–'}">0</dd>
+      <th:block th:if="${c.recovery()}">
+        <dt>Face against the onboarding selfie</dt><dd th:text="${e.onboardingFaceMatchScore() ?: '–'}">0</dd>
+      </th:block>
       <dt>Attack score</dt><dd th:text="${e.attackScore() ?: '–'}">0</dd>
       <dt>Text confidence</dt><dd th:text="${e.textConfidence() ?: '–'}">0</dd>
     </dl>
@@ -91,7 +108,7 @@
     <form class="step" method="post" th:action="@{/console/cases/{id}/release(id=${c.caseId()})}">
       <button type="submit">Release</button>
     </form>
-    <form class="step" method="post" th:action="@{/console/cases/{id}/identity(id=${c.caseId()})}">
+    <form class="step" th:unless="${c.recovery()}" method="post" th:action="@{/console/cases/{id}/identity(id=${c.caseId()})}">
       <button type="submit">Open the identity number</button>
     </form>
     <form class="step" th:if="${c.status() == 'OPEN'}" method="post"

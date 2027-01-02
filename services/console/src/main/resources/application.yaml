@@ -96,3 +96,4 @@ console:
     onboarding: ${CONSOLE_ONBOARDING_URL:https://localhost:18204}
     audit: ${CONSOLE_AUDIT_URL:https://localhost:18201}
     screening: ${CONSOLE_SCREENING_URL:https://localhost:18206}
+    identity: ${CONSOLE_IDENTITY_URL:https://localhost:18202}

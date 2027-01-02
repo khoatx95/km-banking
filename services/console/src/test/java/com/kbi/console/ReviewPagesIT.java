@@ -28,6 +28,43 @@ class ReviewPagesIT extends Stack {
         + "}";
   }
 
+  private static String recoveryCase() {
+    String objected =
+        "{\"source\":\"SUPPORT\",\"at\":\"2026-01-05T03:00:00Z\",\"duringWait\":true,"
+            + "\"staff\":\"subject-of-support\"}";
+    return reviewCase(true, "OPEN", "null")
+        .replace("\"priority\"", "\"type\":\"RECOVERY\",\"priority\"")
+        .replace("\"proposal\":null}", "\"proposal\":null,\"objection\":" + objected + "}");
+  }
+
+  @Test
+  void recoveryCaseShowsTheObjectionAndBothFaceScoresAndNoIdentity() {
+    String details =
+        "{\"reviewCase\":"
+            + recoveryCase()
+            + ",\"identityNumber\":\"\",\"risk\":null,\"screening\":null,\"ekyc\":"
+            + "{\"outcome\":\"REFERRED\",\"reasonCodes\":[],\"faceMatchScore\":0.91,"
+            + "\"onboardingFaceMatchScore\":0.42,\"attackScore\":0.01,\"textConfidence\":null},"
+            + "\"files\":[]}";
+    REVIEW.responder =
+        request ->
+            Upstream.Reply.json(
+                200,
+                request.path().equals("/v1/cases")
+                    ? "{\"items\":[" + recoveryCase() + "],\"nextCursor\":null}"
+                    : details);
+    Browser reviewer = signedIn("reviewer");
+
+    var queue = reviewer.get("/console/cases");
+    var page = reviewer.get("/console/cases/" + CASE);
+
+    assertThat(queue.body()).contains("Recovery, objected");
+    assertThat(page.body())
+        .contains("Recovery case", "recorded by support", "had started", "subject-of-support")
+        .contains("Face against the onboarding selfie", "0.42")
+        .doesNotContain("Identity number", "/identity\"");
+  }
+
   private static String details(boolean mine, String status, String proposal) {
     return "{\"reviewCase\":"
         + reviewCase(mine, status, proposal)

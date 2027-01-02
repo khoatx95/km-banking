@@ -54,7 +54,11 @@ record ConsoleProperties(
   }
 
   record Services(
-      @NotNull URI review, @NotNull URI onboarding, @NotNull URI audit, @NotNull URI screening) {}
+      @NotNull URI review,
+      @NotNull URI onboarding,
+      @NotNull URI audit,
+      @NotNull URI screening,
+      @NotNull URI identity) {}
 
   // Together they stay below the 20 s of a page, and with a blocklist file below its 60 s (SAD-004
   // Time limits).

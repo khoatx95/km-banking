@@ -59,6 +59,8 @@ class SecurityConfig {
                 .hasRole(Role.COMPLIANCE.key())
                 .requestMatchers("/console/blocklist", "/console/blocklist/**")
                 .hasRole(Role.COMPLIANCE.key())
+                .requestMatchers("/console/support", "/console/support/**")
+                .hasRole(Role.SUPPORT.key())
                 .requestMatchers("/console", "/console/", "/console/cleared")
                 .authenticated()
                 .requestMatchers(HttpMethod.POST, "/console/sign-out")

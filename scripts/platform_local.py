@@ -422,6 +422,18 @@ def sign_in_client(kcadm, spec, env):
                            "standard.token.exchange.enabled": "true"}}
 
 
+def realm_roles(kcadm, realm):
+    """Creates the roles of the realm file that a running realm does not have: a realm that was
+    imported before is not imported again."""
+    declared = json.loads((LOCAL / "keycloak/realm.json").read_text(encoding="utf-8"))
+    if declared["realm"] != realm:
+        return
+    present = set(kcadm(f"get roles -r {realm} --fields name --format csv --noquotes").split())
+    for role in declared["roles"]["realm"]:
+        if role["name"] not in present:
+            kcadm(f"create roles -r {realm} -f -", input=json.dumps(role))
+
+
 def provision_clients(sh, env, compose, specs, project=None):
     """The Keycloak clients with which services call each other: client credentials with one
     optional scope for each audience. A spec has "realm", "client", "secret" (the name of the
@@ -449,6 +461,8 @@ def provision_clients(sh, env, compose, specs, project=None):
     kcadm("config truststore --trustpass changeit /tmp/provision.p12")
     keycloak('KC_CLI_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD" /opt/keycloak/bin/kcadm.sh config credentials '
              "--server https://localhost:8443 --realm master --user admin --config /tmp/kcadm.config")
+    for realm in sorted({spec["realm"] for spec in specs}):
+        realm_roles(kcadm, realm)
     for spec in specs:
         realm = spec["realm"]
         scopes = ids(kcadm(f"get client-scopes -r {realm} --fields id,name --format csv --noquotes"))

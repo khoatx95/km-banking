@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{console/layout :: head('Support', false)}"></head>
+<body>
+<header th:replace="~{console/layout :: header}"></header>
+<main>
+  <h1>Support</h1>
+  <p th:if="${outcome != null}">Result: <strong th:text="${outcome}">DONE</strong></p>
+  <h2>Suspend the credentials</h2>
+  <p>Only the customer, on a new device, can end a suspension.</p>
+  <form method="post" th:action="@{/console/support/suspensions}" class="fields" autocomplete="off">
+    <label>Phone number <input type="tel" name="phoneNumber" maxlength="20" required></label>
+    <label>Reason
+      <select name="reasonCode" required>
+        <option value="">Choose a reason</option>
+        <option th:each="r : ${reasons}" th:value="${r}" th:text="${r}">reason</option>
+      </select>
+    </label>
+    <button type="submit">Suspend</button>
+  </form>
+  <h2>Record an objection to a recovery</h2>
+  <p>For a caller who says that they did not ask for a new device.</p>
+  <form method="post" th:action="@{/console/support/objections}" class="fields" autocomplete="off">
+    <label>Phone number <input type="tel" name="phoneNumber" maxlength="20" required></label>
+    <button type="submit">Record the objection</button>
+  </form>
+</main>
+</body>
+</html>

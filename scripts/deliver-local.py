@@ -237,7 +237,7 @@ SERVICES = {
         "platform": {
             # Signs staff in and calls in their name: a token for one of these at a time (SAD-004).
             "keycloak": {"realm": "kbi", "client": "console", "secret": "CONSOLE_CLIENT_SECRET",
-                         "audiences": ["review", "onboarding", "audit", "screening"],
+                         "audiences": ["review", "onboarding", "audit", "screening", "identity"],
                          "signIn": {"redirect": "https://127.0.0.1:18300/console/callback",
                                     "variable": "CONSOLE_REDIRECT_URL"}},
             "connector": False,

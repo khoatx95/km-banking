@@ -24,6 +24,8 @@ tags:
   description: Applications that stopped.
 - name: audit
   description: Search of the audit log.
+- name: support
+  description: What support does for a caller
 - name: legal-holds
   description: Legal holds, asked for and confirmed by two people.
 - name: blocklist
@@ -1188,6 +1190,132 @@ paths:
         '404':
           $ref: '#/components/responses/Refused'
         '409':
+          $ref: '#/components/responses/Refused'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /console/support:
+    get:
+      tags:
+      - support
+      operationId: supportPage
+      summary: The page of support
+      description: Support only.
+      responses:
+        '200':
+          description: The page.
+          content:
+            text/html:
+              schema:
+                type: string
+                maxLength: 16777216
+        '303':
+          $ref: '#/components/responses/SignIn'
+        '403':
+          $ref: '#/components/responses/Refused'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /console/support/suspensions:
+    post:
+      tags:
+      - support
+      operationId: suspendForCaller
+      summary: Suspend the credentials of a caller
+      description: Support only. The answer is DONE or NO_ACCOUNT and holds no customer data.
+      x-idempotency: repeatable
+      x-idempotency-reason: A repeat leaves the suspension as it is and adds an audit entry.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+              - _csrf
+              - phoneNumber
+              - reasonCode
+              additionalProperties: false
+              properties:
+                _csrf:
+                  type: string
+                  maxLength: 256
+                  description: The form token of the session.
+                phoneNumber:
+                  type: string
+                  maxLength: 20
+                  description: In E.164 form; spaces are ignored.
+                reasonCode:
+                  type: string
+                  enum:
+                  - LOST_DEVICE
+                  - STOLEN_DEVICE
+                  - SIM_LOST
+                  - SUSPECTED_FRAUD
+                  - CUSTOMER_REQUEST
+      responses:
+        '200':
+          description: The page.
+          content:
+            text/html:
+              schema:
+                type: string
+                maxLength: 16777216
+        '400':
+          $ref: '#/components/responses/Refused'
+        '401':
+          $ref: '#/components/responses/Refused'
+        '403':
+          $ref: '#/components/responses/Refused'
+        '404':
+          $ref: '#/components/responses/Refused'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /console/support/objections:
+    post:
+      tags:
+      - support
+      operationId: objectForCaller
+      summary: Record the objection of a caller
+      description: Support only. The answer is DONE or NO_ACCOUNT and holds no customer data.
+      x-idempotency: repeatable
+      x-idempotency-reason: The first objection counts; a repeat adds an audit entry.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+              - _csrf
+              - phoneNumber
+              additionalProperties: false
+              properties:
+                _csrf:
+                  type: string
+                  maxLength: 256
+                  description: The form token of the session.
+                phoneNumber:
+                  type: string
+                  maxLength: 20
+                  description: In E.164 form; spaces are ignored.
+      responses:
+        '200':
+          description: The page.
+          content:
+            text/html:
+              schema:
+                type: string
+                maxLength: 16777216
+        '400':
+          $ref: '#/components/responses/Refused'
+        '401':
+          $ref: '#/components/responses/Refused'
+        '403':
+          $ref: '#/components/responses/Refused'
+        '404':
           $ref: '#/components/responses/Refused'
         '413':
           $ref: '#/components/responses/TooLarge'

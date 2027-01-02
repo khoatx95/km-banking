@@ -140,6 +140,15 @@ The realm role `support` and its page are part of a later step, so until then no
 | Journey switched off | Also served: the code for a recovery or suspension and its confirmation, the suspension, the challenge and the objection of an earlier device | SAD-005 names the code, the suspension and the objection. The challenge is part of the objection, and `bff` does not read its purpose from the body |
 | Journey switched off | Confirmation with an earlier device and authentication stay off | SAD-005 does not name them, and a refused one harms nobody |
 
+### Support and the console
+
+| Topic | Choice | Reason |
+|---|---|---|
+| Answer | The page is answered from the form that was sent, not after a redirect | The outcome would otherwise be in an address that anyone can write; a reload sends the same request again, which changes nothing but the audit |
+| Reason of an objection | None; the audit names the person and the action | The operation of `identity` takes the number alone |
+| Roles | The runbook asks not to give one person `support` and `reviewer`; nothing enforces it | Two reviewers still decide, and who recorded the objection is shown on the case |
+| Realm role | Delivery creates the roles of `realm.json` that the running realm lacks | A realm is imported once; SAD-005 asks that delivery applies the role |
+
 ## Trade-offs
 
 | Option | Benefits | Costs and risks | Requirements satisfied or unmet |

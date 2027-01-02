@@ -113,18 +113,18 @@ class ClientConfig {
   }
 
   // The answers of others may carry more fields than the pages show.
-  private static JsonMapper mapper() {
+  static JsonMapper mapper() {
     return JsonMapper.builder().build();
   }
 
   /** The builder of Spring carries the observation, so every call has a span and a timer. */
-  private static RestClient rest(RestClient.Builder builder, HttpClient http, Duration limit) {
+  static RestClient rest(RestClient.Builder builder, HttpClient http, Duration limit) {
     var factory = new JdkClientHttpRequestFactory(http);
     factory.setReadTimeout(limit);
     return builder.clone().requestFactory(factory).build();
   }
 
-  private static Calls calls(String name, ConsoleProperties properties, RestClient client) {
+  static Calls calls(String name, ConsoleProperties properties, RestClient client) {
     return new Calls(client, breaker(name, properties));
   }
 

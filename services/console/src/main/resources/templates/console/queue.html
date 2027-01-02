@@ -7,10 +7,11 @@
   <h1>Cases that wait</h1>
   <p th:if="${page.items().isEmpty()}">No case waits.</p>
   <table th:unless="${page.items().isEmpty()}">
-    <thead><tr><th>Case</th><th>Priority</th><th>Status</th><th>Opened</th><th>Due</th><th>Held by</th></tr></thead>
+    <thead><tr><th>Case</th><th>About</th><th>Priority</th><th>Status</th><th>Opened</th><th>Due</th><th>Held by</th></tr></thead>
     <tbody>
     <tr th:each="c : ${page.items()}">
       <td><a th:href="@{/console/cases/{id}(id=${c.caseId()})}" th:text="${c.caseId()}">case</a></td>
+      <td th:text="${c.recovery()} ? (${c.objection() != null} ? 'Recovery, objected' : 'Recovery') : 'Application'">Application</td>
       <td th:text="${c.priority()}">NORMAL</td>
       <td th:text="${c.status()}">OPEN</td>
       <td th:text="${times.at(c.openedAt())}">time</td>

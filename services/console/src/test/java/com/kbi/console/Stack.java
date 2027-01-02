@@ -47,6 +47,7 @@ abstract class Stack {
   static final Upstream ONBOARDING = new Upstream();
   static final Upstream AUDIT = new Upstream();
   static final Upstream SCREENING = new Upstream();
+  static final Upstream IDENTITY = new Upstream();
   static final MovingClock CLOCK = new MovingClock();
   static final String KEY =
       Base64.getEncoder()
@@ -84,11 +85,14 @@ abstract class Stack {
     registry.add("console.services.onboarding", ONBOARDING::url);
     registry.add("console.services.audit", AUDIT::url);
     registry.add("console.services.screening", SCREENING::url);
+    registry.add("console.services.identity", IDENTITY::url);
     registry.add("console.ssl-bundle", () -> "platform");
     registry.add(
         "spring.ssl.bundle.pem.platform.truststore.certificate",
         () ->
-            "file:" + Upstream.authorities(KEYCLOAK.server, REVIEW, ONBOARDING, AUDIT, SCREENING));
+            "file:"
+                + Upstream.authorities(
+                    KEYCLOAK.server, REVIEW, ONBOARDING, AUDIT, SCREENING, IDENTITY));
   }
 
   @BeforeEach
@@ -99,6 +103,7 @@ abstract class Stack {
     ONBOARDING.reset();
     AUDIT.reset();
     SCREENING.reset();
+    IDENTITY.reset();
     CLOCK.reset();
     database.sql("delete from staff_session").update();
     database.sql("delete from sign_in_attempt").update();

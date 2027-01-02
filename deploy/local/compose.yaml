@@ -428,6 +428,7 @@ services:
       CONSOLE_ONBOARDING_URL: https://onboarding:8080
       CONSOLE_AUDIT_URL: https://audit:8080
       CONSOLE_SCREENING_URL: https://screening:8080
+      CONSOLE_IDENTITY_URL: https://identity:8080
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
       # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).

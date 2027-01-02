@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param caseId the case
  * @param applicationId its application
+ * @param type ONBOARDING, or RECOVERY of a customer's credentials
  * @param priority HIGH or NORMAL
  * @param status OPEN, PROPOSED, DECIDED or CLOSED
  * @param openedAt when it was opened
@@ -18,10 +19,12 @@ import org.jspecify.annotations.Nullable;
  * @param assigned whether someone holds it
  * @param mine whether the person looking holds it
  * @param proposal the proposed outcome, if there is one
+ * @param objection the objection to a recovery, if there is one
  */
 public record CaseSummary(
     UUID caseId,
     UUID applicationId,
+    String type,
     String priority,
     String status,
     Instant openedAt,
@@ -29,10 +32,16 @@ public record CaseSummary(
     List<String> riskReasons,
     boolean assigned,
     boolean mine,
-    @Nullable Proposed proposal) {
+    @Nullable Proposed proposal,
+    @Nullable Objection objection) {
   /** Keeps an unchangeable copy of the reasons. */
   public CaseSummary {
     riskReasons = List.copyOf(riskReasons);
+  }
+
+  /** Whether the case is about a recovery (PRD-005 FR-018). */
+  public boolean recovery() {
+    return "RECOVERY".equals(type);
   }
 
   /** Whether the case is late at the time. */

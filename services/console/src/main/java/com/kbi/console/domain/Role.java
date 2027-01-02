@@ -10,7 +10,8 @@ public enum Role {
   REVIEWER,
   OPERATOR,
   AUDITOR,
-  COMPLIANCE;
+  COMPLIANCE,
+  SUPPORT;
 
   /** The name of the role in Keycloak. */
   public String key() {

@@ -44,6 +44,11 @@ public record SignedInSession(String id, Session session) {
     return person().holds(Role.COMPLIANCE);
   }
 
+  /** Whether the menu offers the page of support. */
+  public boolean support() {
+    return person().holds(Role.SUPPORT);
+  }
+
   /** Never prints the cookie. */
   @Override
   public String toString() {

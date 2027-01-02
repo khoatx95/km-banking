@@ -4,8 +4,10 @@ The pages of staff ([SAD-004](../../docs/architecture/SAD-004-onboarding-channel
 [PRD-004](../../docs/prd/PRD-004-onboarding-channels.md) FR-013 to FR-025). A member of staff signs
 in at Keycloak with a password and a second factor; a reviewer then reads and decides the cases that
 wait, an operator retries or gives up the applications that stopped, an auditor searches the audit
-log, and two compliance people place legal holds and put a blocklist in force. It calls `review`,
-`onboarding`, `audit` and `screening` as the person who is signed in. The pages are made on the server, with no script and
+log, two compliance people place legal holds and put a blocklist in force, and support suspends
+credentials and records objections for a caller
+([PRD-005](../../docs/prd/PRD-005-credential-recovery.md)). It calls `review`, `onboarding`,
+`audit`, `screening` and `identity` as the person who is signed in. The pages are made on the server, with no script and
 nothing stored in the browser
 ([DEC-039](../../knowledge/decisions/DEC-039-channel-platform-choices.md)).
 
@@ -19,8 +21,12 @@ nothing stored in the browser
 | --- | --- |
 | `reviewer` | The waiting cases; a case with its findings; take and release it; propose a reason; confirm or send back another reviewer's proposal; show the identity number or a file |
 | `operator` | The applications that stopped; retry one; give one up, after a second page that asks |
+| `support` | One page: suspend the credentials of the customer of a phone number, or record the objection of a caller. The answer is `DONE` or `NO_ACCOUNT`; the number travels in the body of the form only |
 | `auditor` | Search of the audit log by application, actor, action and time (UTC), page by page; the legal hold requests by state, without actions |
 | `compliance` | The legal hold requests: ask to place or lift a hold, confirm another person's request; the blocklist: propose a whole list from a file, approve another person's proposal with an own copy |
+
+A case about a recovery is listed as such, shows who objected and when, and compares the new selfie
+with the chip and with the selfie of the onboarding; it shows no identity number.
 
 A person with no role of the console gets no session, and a person with both `auditor` and
 `compliance` sees the pages of neither, because `audit` refuses such a token.
@@ -52,8 +58,8 @@ One Maven module, hexagonal
 
 | Package | Content |
 | --- | --- |
-| `domain` | Roles, the limits of a session, the reasons of a review and of a legal hold, the blocklist file, refusals |
-| `application` | Sign-in, sessions, review, recovery, audit search, legal holds and blocklist; ports for the database, Keycloak and the services |
+| `domain` | Roles, the limits of a session, the reasons of a review and of a legal hold, the blocklist file, the reasons of support, refusals |
+| `application` | Sign-in, sessions, review, recovery, audit search, legal holds, blocklist and support; ports for the database, Keycloak and the services |
 | `adapter.in.web` / `.scheduling` | The pages and their filters; the job that removes ended rows each minute |
 | `adapter.out.client` / `.persistence` / `.crypto` / `.metrics` | Keycloak and the services with their breakers; the two tables, encrypted columns |
 | `bootstrap` | Security rules, clients, settings and wiring |
@@ -67,4 +73,4 @@ python3 ../../scripts/test-deployed.py console    # against a real Keycloak, rev
 ```
 
 The integration tests need Docker for PostgreSQL; a listener with its own certificate stands in for
-Keycloak and the four services.
+Keycloak and the five services.

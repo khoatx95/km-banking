@@ -5,9 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.kbi.console.application.model.CaseSummary;
 import com.kbi.console.application.model.Findings;
 import com.kbi.console.application.model.Identity;
+import com.kbi.console.application.model.Objection;
 import com.kbi.console.application.model.Proposed;
 import com.kbi.console.application.model.Stopped;
 import com.kbi.console.domain.Reason;
+import com.kbi.console.domain.SupportOutcome;
+import com.kbi.console.domain.SupportReason;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.RecordComponent;
@@ -38,7 +41,8 @@ class CompatibilityIT {
             "Screening", Findings.Screening.class,
             "Match", Findings.Match.class,
             "FileRef", Findings.File.class,
-            "Identity", Identity.class);
+            "Identity", Identity.class,
+            "Objection", Objection.class);
 
     read.forEach((schema, type) ->
         assertThat(object(schemas("review"), schema, "properties").keySet())
@@ -55,6 +59,17 @@ class CompatibilityIT {
     Object reasons = object(schemas("review"), "Proposal", "properties", "reason").get("enum");
 
     assertThat(reasons).isEqualTo(Arrays.stream(Reason.values()).map(Reason::code).toList());
+  }
+
+  @Test
+  @Tag("CONTRACT-006")
+  void theSupportReasonsAndAnswersAreThoseOfIdentity() {
+    var identity = schemas("identity");
+
+    assertThat(object(identity, "SupportSuspension", "properties", "reasonCode").get("enum"))
+        .isEqualTo(Arrays.stream(SupportReason.values()).map(Enum::name).toList());
+    assertThat(object(identity, "SupportOutcome", "properties", "outcome").get("enum"))
+        .isEqualTo(Arrays.stream(SupportOutcome.values()).map(Enum::name).toList());
   }
 
   private static List<String> fields(Class<? extends Record> type) {

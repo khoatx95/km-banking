@@ -70,6 +70,7 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
         console -> onboarding "Lists, retries and abandons stopped applications as the operator" "HTTPS, JSON, token of the person"
         console -> audit "Searches the log as the auditor; lists, asks for and confirms legal holds" "HTTPS, JSON, token of the person"
         console -> screening "Passes on the blocklist that compliance proposes and approves" "HTTPS, JSON, token of the person"
+        console -> identity "Suspends credentials and records objections as support, by phone number" "HTTPS, JSON, token of the person"
         console -> jaeger "Sends traces" "OTLP over HTTP"
         console -> prometheus "Sends metrics" "OTLP over HTTP"
         bff -> onboarding "Sends the steps of an application" "HTTPS, JSON, service or step token"

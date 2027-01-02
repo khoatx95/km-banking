@@ -9,7 +9,7 @@ for their sessions. It publishes no port: staff open `https://127.0.0.1:18300/co
 
 | Part | Where |
 | --- | --- |
-| Containers | `kbi-local-console-1`, `kbi-local-console-db-1`; `gateway`, `review`, `onboarding`, `audit`, `screening` and Keycloak |
+| Containers | `kbi-local-console-1`, `kbi-local-console-db-1`; `gateway`, `review`, `onboarding`, `audit`, `screening`, `identity` and Keycloak |
 | Volumes | `kbi-local_console-db-data`, `kbi-local_console-db-backups`, `kbi-local_console-certs`, `kbi-local_console-db-certs` |
 | Callers | Staff with a browser |
 
@@ -35,9 +35,19 @@ database.
 
 Accounts are made in the Keycloak administration console
 ([platform](../../deploy/local/README.md#platform)): a user of the realm `kbi` with a temporary
-password and one of the roles `reviewer`, `operator`, `auditor` or `compliance`. At the first sign-in
+password and one of the roles `reviewer`, `operator`, `auditor`, `compliance` or `support`. At the first sign-in
 the person sets the password and a time-based second factor. Removing a role or disabling the user
 takes effect at the next renewal of the session, at most 5 minutes later.
+
+## Support and recovery cases
+
+Support works by phone number and learns only `DONE` or `NO_ACCOUNT`. `identity` audits every request
+with the person, and a suspension with its reason; many `NO_ACCOUNT` from one person are a search for
+customers by trying numbers. Give the role `support` to nobody who reviews cases: the same person
+could record an objection and then decide it.
+
+A reviewer of a recovery case with an objection does not clear it by calling the registered number:
+whoever asks for the recovery may hold the SIM card.
 
 ## Health and diagnostics
 
@@ -57,7 +67,7 @@ takes effect at the next renewal of the session, at most 5 minutes later.
 | `sign-in refused: NOT_STAFF` | No second factor, or no role of the console | Check the user's roles and second factor in Keycloak |
 | `sign-in refused: SIGN_IN` | The answer of Keycloak did not belong to a sign-in of this browser, or Keycloak refused the code | Sign in again; if every sign-in fails, check the client `console` and its secret by delivering again |
 | Sign-in or a page answers 503 | Keycloak or `console-db` did not answer, or their breaker is open | Check them, then retry |
-| "This area is unavailable" on one area | `review`, `onboarding`, `audit` or `screening` did not answer in time | Check that service; the other pages work |
+| "This area is unavailable" on one area | `review`, `onboarding`, `audit`, `screening` or `identity` did not answer in time | Check that service; the other pages work |
 | "This area is unavailable" on the audit search only | The search of `audit` is switched off (`audit.features.search-enabled`) | Deliver `audit` with the search on |
 | "Nothing was changed: someone else acted" | Two people acted on the same case, application or hold | Reload and continue from what is shown |
 | "A second person has to do this" | The person who asked or proposed tried to confirm or approve | Another compliance person does the second step |
