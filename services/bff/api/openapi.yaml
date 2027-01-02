@@ -930,6 +930,7 @@ components:
           - BIOMETRIC
           - NATIONAL_ID_DATA
         textVersion:
+          x-proof: {owner: bff, lifetime: current, use: repeatable}
           type: string
           pattern: ^[A-Za-z0-9_.-]{1,40}$
     ConsentTexts:
@@ -1058,6 +1059,7 @@ components:
       - signature
       properties:
         challengeId:
+          x-proof: {owner: identity, lifetime: PT5M, use: once}
           type: string
           format: uuid
         signature:
@@ -1071,6 +1073,7 @@ components:
       - deviceKey
       properties:
         phoneVerificationId:
+          x-proof: {owner: identity, lifetime: PT30M, use: once}
           type: string
           format: uuid
         deviceKey:
@@ -1106,6 +1109,7 @@ components:
           type: string
           pattern: ^[A-Za-z0-9_.-]{1,40}$
         digest:
+          x-proof: {owner: onboarding, lifetime: current, use: once}
           type: string
           pattern: ^[0-9a-f]{64}$
     TermsText:

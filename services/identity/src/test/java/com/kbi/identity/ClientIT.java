@@ -138,6 +138,7 @@ class ClientIT extends Stack {
 
   @Test
   @Tag("RESOURCE-003")
+  @Tag("REGR-04")
   void codeWaitsWhileTheMessageCannotBeSentAndIsSentLater() {
     String number = newNumber();
     others().failing.put("/v1/telco/sms", 503);

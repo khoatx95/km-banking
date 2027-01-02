@@ -172,6 +172,7 @@ class NotificationIT extends Stack {
 
   // PRD-001 AC-023
   @Test
+  @Tag("REGR-04")
   void smsAndEmailLeaveAfterTheProviderCameBack() {
     Applicant applicant = applicant();
     others().failing.put("/v1/telco/", 503);

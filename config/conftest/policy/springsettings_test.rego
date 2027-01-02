@@ -82,3 +82,34 @@ test_mail_services_need_smtp_timeouts if {
 	some message in springsettings.deny with input as [{"path": path, "contents": slow}, mail_pom]
 	contains(message, "spring.mail.properties.mail.smtp.timeout to at most 10000 milliseconds")
 }
+
+contract(service, schema) := {
+	"path": sprintf("/repo/services/%s/api/openapi.yaml", [service]),
+	"contents": {"paths": {"/files": {"put": {"requestBody": {"content": {"image/png": {"schema": schema}}}}}}},
+}
+
+swallow(size) := object.union(compliant, {"server": {"shutdown": "graceful", "tomcat": {"max-swallow-size": size}}})
+
+test_upload_services_must_swallow_the_largest_upload if {
+	upload := contract("orders", {"maxLength": 10485760})
+	count(springsettings.deny) == 0 with input as [{"path": path, "contents": swallow("11MB")}, upload]
+	some unset in springsettings.deny with input as [{"path": path, "contents": compliant}, upload]
+	contains(unset, "max-swallow-size must be at least 10485760")
+	some small in springsettings.deny with input as [{"path": path, "contents": swallow("2MB")}, upload]
+	contains(small, "max-swallow-size must be at least 10485760")
+	some unlimited in springsettings.deny with input as [{"path": path, "contents": swallow("-1")}, upload]
+	contains(unlimited, "max-swallow-size must be at least 10485760")
+}
+
+test_forwarding_services_must_swallow_the_largest_upload if {
+	forwarder := {"path": "/repo/services/orders/pom.xml", "contents": {"project": {"dependencies": {"dependency": [{"artifactId": "spring-cloud-gateway-server-webmvc"}]}}}}
+	upload := contract("files", {"maxLength": 10485760})
+	count(springsettings.deny) == 0 with input as [{"path": path, "contents": swallow("10MB")}, forwarder, upload]
+	some message in springsettings.deny with input as [{"path": path, "contents": compliant}, forwarder, upload]
+	contains(message, "services/orders: an upload passes through")
+}
+
+test_an_upload_needs_a_size if {
+	some message in springsettings.deny with input as [{"path": path, "contents": swallow("11MB")}, contract("orders", {"type": "string"})]
+	contains(message, "must give a maxLength")
+}

@@ -1,5 +1,6 @@
 package com.kbi.notification;
 
+import com.kbi.standin.IntegrationRecord;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -32,7 +33,7 @@ final class Others {
   /** Path fragments that are answered with a status instead. */
   final Map<String, Integer> failing = new ConcurrentHashMap<>();
 
-  private final Once once = new Once();
+  private final IntegrationRecord record = new IntegrationRecord();
 
   /** Path fragments whose answer is late by so many milliseconds. */
   final Map<String, Long> delayed = new ConcurrentHashMap<>();
@@ -96,7 +97,8 @@ final class Others {
             .map(entry -> new Reply(entry.getValue(), ""))
             .findFirst()
             .orElseGet(() -> route(path));
-    var stored = once.earlier(path, body, reply.status());
+    var stored = record.earlier(path, body);
+    record.record(path, body, reply.status());
     answer(
         exchange, stored.map(earlier -> new Reply(earlier.status(), earlier.body())).orElse(reply));
   }

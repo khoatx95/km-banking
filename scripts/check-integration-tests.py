@@ -6,7 +6,8 @@ For every service with services/<name>/integration-tests.json (schema:
 config/schemas/integration-tests.schema.json):
 
 1. Runs `buildCommand` when the declaration has one, for example ./mvnw --batch-mode verify.
-2. Finds the rules its capabilities require: the declared capabilities together with the ones
+2. Finds the rules its capabilities require, and the security rules that name the service
+   (DEC-044): the declared capabilities together with the ones
    its build, code and declarations show (config/standards/integration-tests.json). Conditional
    rules listed in `notApplicable`, and rules waived by a decided record, are not required. A
    security rule's waiver needs an expiry date; an expired waiver is an invalid declaration.
@@ -68,7 +69,8 @@ def check_service(service, catalog):
         print(f"  capabilities shown but not declared (also required here): {', '.join(undeclared)}")
     capabilities = set(config["capabilities"]) | set(detected)
     exempt = set(config.get("notApplicable", {})) | {w["rule"] for w in config.get("waivers", [])}
-    required = {rule for rule in integration_tests.required_rules(catalog, capabilities) if rule not in exempt}
+    required = {rule for rule in integration_tests.required_rules(catalog, capabilities, service.name)
+                if rule not in exempt}
 
     built = prebuilt_services.started(service) if "buildCommand" in config else None
     if built is not None:

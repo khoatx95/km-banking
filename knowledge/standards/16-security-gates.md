@@ -2,7 +2,7 @@
 
 ## What
 
-The security quality gate catalog for Spring Boot services: 20 gates (SEC-01 to SEC-20), each with its verifiers and blocking condition, and 78 checklist rules with stable IDs. A gate blocks the merge when its policy is violated, when its evidence is missing, or when its scanner fails.
+The security quality gate catalog for Spring Boot services: 20 gates (SEC-01 to SEC-20), each with its verifiers and blocking condition, and 86 checklist rules with stable IDs. A gate blocks the merge when its policy is violated, when its evidence is missing, or when its scanner fails.
 
 Source: the user-supplied catalog "Security quality gates for Spring Boot backend", adopted with the choices of [DEC-008](../decisions/DEC-008-security-quality-gates.md). Rule and gate IDs are unchanged. The catalog calls its thresholds and its YAML specification proposals; the decided thresholds are recorded here.
 
@@ -23,7 +23,7 @@ Security controls that are only configured, or only reviewed, can regress silent
 
 ## When
 
-Static rules, scans and thresholds apply to every service. A behavioral rule applies when a service declares or shows one of its capabilities, using the vocabulary of the [integration test catalog](15-integration-tests.md#when) and these additions:
+Static rules, scans and thresholds apply to every service. A behavioral rule applies when a service declares or shows one of its capabilities, or, for the [REGR rules](#regr-penetration-test-regressions), when the rule names the service, using the vocabulary of the [integration test catalog](15-integration-tests.md#when) and these additions:
 
 | Capability | Meaning | Detected from |
 |---|---|---|
@@ -59,7 +59,7 @@ A conditional rule depends on a feature the service may not have, such as refres
 | SEC-17 | License compliance | Prohibited license detected | trivy | enforced |
 | SEC-18 | Security logging and auditing | Required audit event missing or sensitive data logged | semgrep, tagged tests | enforced |
 | SEC-19 | Abuse protection | Rate or concurrency limit violated | tagged tests | enforced |
-| SEC-20 | Security regression | Previously fixed vulnerability reproduced | Trigger: security-fix | not-yet-applicable |
+| SEC-20 | Security regression | Previously fixed vulnerability reproduced | tagged tests | enforced |
 
 The security requirement baseline is OWASP ASVS 5.0.0 Level 2
 ([DEC-013](../decisions/DEC-013-factory-rules.md#rules) K11 Q12). The
@@ -246,6 +246,19 @@ Gates: SEC-19. Catalog tools: JUnit, Testcontainers, k6.
 | ABUSE-04 | Repeated failed login attempts | Throttled according to policy | always with `password-authentication` | — |
 | ABUSE-05 | Distributed rate limiting | Enforced across instances | conditional with `rate-limiter` | — |
 | ABUSE-06 | Excessive processing duration | Timeout enforced | conditional with `rest-api` | — |
+
+### REGR Penetration test regressions
+
+Gates: SEC-20. Each rule is a finding of the penetration test ([DEC-044](../decisions/DEC-044-penetration-test-regression-checks.md)). It applies to the services it names, and each of them needs its own tagged test. A new finding that is fixed gets a rule here.
+
+| ID | Verification | Expected result | Applies | Same as |
+|---|---|---|---|---|
+| REGR-01 | Phone verification used again, or long after its confirmation | No second application | always in `identity`, `onboarding` | — |
+| REGR-02 | Consent to a text that is not the current one | Rejected, nothing recorded | always in `bff` | — |
+| REGR-03 | Refused upload of the largest size | The caller that still sends gets the refusal | always in `bff`, `document`, `gateway` | — |
+| REGR-04 | Operation repeated after the provider was away | A new reference, and it is performed | always in `document`, `identity`, `notification`, `provisioning` | — |
+
+The list of REGR-04 must hold every service that calls an operation that `integration` marks `x-idempotency: natural-key`, and each of them uses the [shared record of integration](../../tools/integration-stand-in/README.md) in its tests; `scripts/check-standards-registry.py` checks both.
 
 ### Not adopted
 

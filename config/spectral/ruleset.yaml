@@ -6,7 +6,7 @@ extends:
   - [spectral:oas, recommended]
   - [spectral:asyncapi, recommended]
 functionsDir: functions
-functions: [kbi-pagination, kbi-idempotency]
+functions: [kbi-pagination, kbi-idempotency, kbi-proof]
 rules:
   kbi-problem-details:
     description: >-
@@ -56,6 +56,16 @@ rules:
     given: "$.paths[*].post"
     then:
       function: kbi-idempotency
+  kbi-proof:
+    description: >-
+      A phone verification ID, challenge ID, text version or digest in a request declares x-proof:
+      the owner that decides whether it counts, its lifetime and its use (DEC-044).
+    message: "{{error}}"
+    severity: error
+    formats: [oas3]
+    given: "$.paths[*][*].requestBody.content[*].schema"
+    then:
+      function: kbi-proof
   kbi-channel-naming:
     description: >-
       Channel addresses are <service>.<event-name>.v<major>, and a dead-letter topic adds .dlt

@@ -8,7 +8,7 @@ the behavioral rules of the security gate catalog (knowledge/standards/16-securi
 - scan_test_source(): rule tags, test-managed transactions and mocked beans of one test
   source file, per class and method (Q3, Q5, Q6);
 - declaration_problems(): problems of services/<name>/integration-tests.json (Q2, Q3);
-- required_rules(): rules a set of capabilities requires;
+- required_rules(): rules a set of capabilities and a service require;
 - evaluate(): required rules against tagged tests and Failsafe XML reports (Q3).
 """
 import json
@@ -105,14 +105,17 @@ def detect_capabilities(catalog, communication, adapters, dependencies, annotati
     return found
 
 
-def required_rules(catalog, capabilities):
+def required_rules(catalog, capabilities, service=None):
     """{rule id: rule entry} required by the capabilities (and the baseline categories). An integration
-    rule applies through its category; a security rule through any of its own capabilities."""
+    rule applies through its category; a security rule through any of its own capabilities, or, when it
+    names `services`, to exactly those (DEC-044)."""
     capabilities = set(capabilities)
     categories = {c["id"] for c in catalog["categories"]
                   if c.get("baseline") or capabilities & set(c["capabilities"])}
 
     def applies(rule):
+        if "services" in rule:
+            return service in rule["services"]
         if "capabilities" in rule:
             return bool(capabilities & set(rule["capabilities"]))
         return rule["category"] in categories

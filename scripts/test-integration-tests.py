@@ -258,6 +258,11 @@ assert "oidc-client" not in integration_tests.detect_capabilities(
 assert {"AUTHN-13", "AUTHN-14", "AUTHN-15", "AUTHN-16"} <= set(
     integration_tests.required_rules(_catalog, ["oidc-client"]))
 
+# A rule that names services applies to exactly those, whatever their capabilities (DEC-044).
+assert "REGR-02" in integration_tests.required_rules(_catalog, [], "bff")
+assert "REGR-02" not in integration_tests.required_rules(_catalog, ["rest-api", "security"], "onboarding")
+assert "REGR-02" not in integration_tests.required_rules(_catalog, ["rest-api"])
+
 print("Integration test evidence checks passed: explicit skip; passing rules with class, nested and parameterized "
       "tags; missing tags, tests that did not run, failed, erroring and skipped tests; invalid not-applicable "
       "entries and capabilities; detected capabilities; missing reports and failed builds; waivers; security rules "

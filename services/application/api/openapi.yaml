@@ -275,6 +275,7 @@ components:
         purpose:
           $ref: '#/components/schemas/Purpose'
         textVersion:
+          x-proof: {owner: bff, lifetime: current, use: repeatable}
           type: string
           description: The version of the text the customer saw.
           pattern: '^[A-Za-z0-9_.-]{1,40}$'

@@ -149,6 +149,7 @@ class RequestIT extends Stack {
   @Test
   @Tag("ERR-002")
   @Tag("INPUT-04")
+  @Tag("REGR-03")
   void refusalOfWholeUploadReachesTheCallerThatStillSends() throws IOException {
     String head =
         String.join(

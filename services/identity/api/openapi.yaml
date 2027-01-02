@@ -507,6 +507,7 @@ components:
       - signature
       properties:
         challengeId:
+          x-proof: {owner: identity, lifetime: PT5M, use: once}
           type: string
           format: uuid
         signature:

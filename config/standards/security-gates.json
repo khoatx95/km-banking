@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/security-gates-registry.schema.json",
-  "description": "Security gate catalog (knowledge/standards/16-security-gates.md, DEC-008): the 20 gates with their verifiers and state, the capabilities the catalog adds to the integration test vocabulary, and the 82 checklist rules. Test rules need a passing @Tag(\"<RULE-ID>\") *IT test through the integration evidence gate when a declared or detected capability requires them; static rules are Semgrep and ArchUnit rules. sameAs names a rule whose tagged tests also count. tokenRules lists the token validation rules whose tests must use real signed tokens (DEC-008 Q3). Validated by scripts/check-standards-registry.py.",
+  "description": "Security gate catalog (knowledge/standards/16-security-gates.md, DEC-008): the 20 gates with their verifiers and state, the capabilities the catalog adds to the integration test vocabulary, and the 86 checklist rules. Test rules need a passing @Tag(\"<RULE-ID>\") *IT test through the integration evidence gate when a declared or detected capability requires them; static rules are Semgrep and ArchUnit rules. sameAs names a rule whose tagged tests also count. A rule with services applies to exactly those services (DEC-044); mustCover adds a check that the list is complete. tokenRules lists the token validation rules whose tests must use real signed tokens (DEC-008 Q3). Validated by scripts/check-standards-registry.py.",
   "capabilities": {
     "security": {
       "description": "The service uses Spring Security (DEC-008 Q2 addition)",
@@ -679,10 +679,16 @@
         "Testcontainers"
       ],
       "blocking": "Previously fixed vulnerability reproduced",
-      "state": "not-yet-applicable",
-      "verifiers": [],
-      "trigger": "security-fix",
-      "applicableWhen": "The first security fix: its regression test is tagged with the vulnerability ID and the rule is added to this catalog (DEC-008 Q8)."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "The evidence gate shows that a tagged test ran and passed in each named service, not that it asserts the right outcome. Only findings with a rule here are covered."
     }
   ],
   "rules": [
@@ -2488,6 +2494,93 @@
         "rest-api"
       ],
       "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "REGR-01",
+      "gate": "SEC-20",
+      "rule": "Phone verification used again, or long after its confirmation",
+      "expected": "No second application",
+      "kind": "test",
+      "services": [
+        "identity",
+        "onboarding"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "REGR-02",
+      "gate": "SEC-20",
+      "rule": "Consent to a text that is not the current one",
+      "expected": "Rejected, nothing recorded",
+      "kind": "test",
+      "services": [
+        "bff"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "REGR-03",
+      "gate": "SEC-20",
+      "rule": "Refused upload of the largest size",
+      "expected": "The caller that still sends gets the refusal",
+      "kind": "test",
+      "services": [
+        "bff",
+        "document",
+        "gateway"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "REGR-04",
+      "gate": "SEC-20",
+      "rule": "Operation repeated after the provider was away",
+      "expected": "A new reference, and it is performed",
+      "kind": "test",
+      "services": [
+        "document",
+        "identity",
+        "notification",
+        "provisioning"
+      ],
+      "mustCover": "one-shot-callers",
+      "conditional": false,
       "state": "enforced",
       "verifiers": [
         {
