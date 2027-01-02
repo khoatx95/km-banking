@@ -17,6 +17,14 @@ public interface ConsentUseCase {
       String caller,
       String idempotencyKey);
 
-  /** The consents of the application, oldest first. */
+  /** Records the consent to one recovery; the same text version is recorded once for it. */
+  Recorded<Consent> recordForRecovery(
+      UUID applicationId,
+      UUID recoveryId,
+      String textVersion,
+      String caller,
+      String idempotencyKey);
+
+  /** The consents of the application, oldest first, without those to a recovery. */
   Page<Consent> list(UUID applicationId, @Nullable String cursor, int limit);
 }

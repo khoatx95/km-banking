@@ -9,8 +9,9 @@ import org.jspecify.annotations.Nullable;
 
 /** Stored consents; they are only added. */
 public interface ConsentRepository {
-  /** The consent for the purpose and text version. */
-  Optional<Consent> find(UUID applicationId, ConsentPurpose purpose, String textVersion);
+  /** The consent for the purpose, text version and, for a recovery, the recovery. */
+  Optional<Consent> find(
+      UUID applicationId, ConsentPurpose purpose, String textVersion, @Nullable UUID recoveryId);
 
   /** The consent with the ID. */
   Optional<Consent> find(UUID applicationId, UUID consentId);
@@ -21,6 +22,9 @@ public interface ConsentRepository {
   /** Stores the consent. */
   void add(Consent consent);
 
-  /** At most {@code limit} consents after the one with the ID, oldest first. */
+  /**
+   * At most {@code limit} consents after the one with the ID, oldest first, without those to a
+   * recovery.
+   */
   List<Consent> page(UUID applicationId, @Nullable UUID after, int limit);
 }

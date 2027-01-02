@@ -95,6 +95,51 @@ paths:
           $ref: '#/components/responses/Problem'
         '503':
           $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/recovery-consents:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [consents]
+      operationId: recordRecoveryConsent
+      summary: Record the consent to one recovery
+      description: identity only.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key and content returns the consent already recorded.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryConsentRequest'
+      responses:
+        '200':
+          description: The key was used before for this request; the consent recorded then.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryConsent'
+        '201':
+          description: The consent is recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryConsent'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not record this consent.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
   /v1/applications/{applicationId}/data-versions:
     parameters:
       - $ref: '#/components/parameters/ApplicationId'
@@ -282,6 +327,35 @@ components:
     Purpose:
       type: string
       enum: [DATA_PROCESSING, IDENTITY_DOCUMENT, BIOMETRIC, NATIONAL_ID_DATA]
+    RecoveryConsent:
+      type: object
+      additionalProperties: false
+      required: [consentId, recoveryId, textVersion, recordedAt]
+      properties:
+        consentId:
+          type: string
+          format: uuid
+        recoveryId:
+          type: string
+          format: uuid
+        textVersion:
+          type: string
+        recordedAt:
+          type: string
+          format: date-time
+    RecoveryConsentRequest:
+      type: object
+      additionalProperties: false
+      required: [recoveryId, textVersion]
+      properties:
+        recoveryId:
+          type: string
+          format: uuid
+        textVersion:
+          x-proof: {owner: bff, lifetime: current, use: repeatable}
+          type: string
+          description: The version of the text the customer saw.
+          pattern: '^[A-Za-z0-9_.-]{1,40}$'
     Consent:
       type: object
       additionalProperties: false

@@ -58,6 +58,8 @@ class SecurityConfig {
                 .permitAll()
                 .requestMatchers(HttpMethod.POST, APPLICATION + "consents")
                 .access(client(callers.consentWriters()))
+                .requestMatchers(HttpMethod.POST, APPLICATION + "recovery-consents")
+                .access(client(callers.recoveryConsentWriters()))
                 .requestMatchers(HttpMethod.GET, APPLICATION + "consents")
                 .access(client(callers.readers()))
                 .requestMatchers(HttpMethod.POST, APPLICATION + "data-versions")

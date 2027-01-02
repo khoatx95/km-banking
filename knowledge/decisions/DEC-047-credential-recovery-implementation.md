@@ -22,8 +22,8 @@ the local stack hold, or which reason codes a failed check has.
 
 ## Where
 
-`services/integration/`, `services/ekyc/`, `services/review/`, `services/identity/`, the provider simulator and the
-test client.
+`services/integration/`, `services/ekyc/`, `services/review/`, `services/identity/`, `services/application/`, the
+provider simulator and the test client.
 
 ## When
 
@@ -62,6 +62,13 @@ No question was open for the user. The tables hold what Claude chose; the user c
 | Signature counter of a passkey | Must increase, unless the authenticator always reports 0 | WebAuthn; synced passkeys report 0 |
 
 The realm role `support` and its page are part of a later step, so until then no person can call the operation.
+
+### Consent to a recovery
+
+| Topic | Choice | Reason |
+|---|---|---|
+| Operation | `application` takes it on its own path, `recovery-consents`, from `identity` only | The caller decides the purpose, so no caller can record the other one |
+| Reading | The list of consents holds those of onboarding only | A new `purpose` value in that response breaks its readers, and SAD-005 adds no major version. The audit log shows each recovery consent |
 
 ## Trade-offs
 

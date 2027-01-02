@@ -9,5 +9,7 @@ public enum ConsentPurpose {
   /** Face images and liveness. */
   BIOMETRIC,
   /** Asking the national identity service. */
-  NATIONAL_ID_DATA
+  NATIONAL_ID_DATA,
+  /** Processing images and chip data for one recovery of credentials (PRD-005 FR-010). */
+  RECOVERY
 }

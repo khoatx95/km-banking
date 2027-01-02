@@ -6,6 +6,11 @@ public class InvalidValueException extends RuntimeException {
 
   /** Creates the exception for the field. */
   public InvalidValueException(Field field) {
-    super("the value of " + field.key() + " is not valid");
+    this(field.key());
+  }
+
+  /** Creates the exception for the named part of a request. */
+  public InvalidValueException(String name) {
+    super("the value of " + name + " is not valid");
   }
 }

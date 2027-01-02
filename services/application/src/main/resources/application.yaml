@@ -87,6 +87,7 @@ application:
     history-readers: onboarding
     chip-writers: ekyc
     customer-writers: onboarding
+    recovery-consent-writers: identity
   security:
     issuer: ${APPLICATION_TOKEN_ISSUER:https://localhost:18443/realms/kbi}
     jwk-set-uri: ${APPLICATION_TOKEN_KEYS_URI:https://localhost:18443/realms/kbi/protocol/openid-connect/certs}

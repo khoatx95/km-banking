@@ -15,12 +15,15 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /** Consents in PostgreSQL. */
 public class JdbcConsents implements ConsentRepository {
   private static final String SELECT =
-      "select consent_id, application_id, purpose, text_version, recorded_at, created_by"
+      "select consent_id, application_id, purpose, text_version, recovery_id, recorded_at,"
+          + " created_by"
           + " from consent where application_id = :application";
   private static final String ORDER = " order by recorded_at, consent_id limit :limit";
-  private static final String FIRST_PAGE = SELECT + ORDER;
+  // The list holds the consents of onboarding; one to a recovery has no place in its contract.
+  private static final String LISTED = SELECT + " and recovery_id is null";
+  private static final String FIRST_PAGE = LISTED + ORDER;
   private static final String NEXT_PAGE =
-      SELECT
+      LISTED
           + " and (recorded_at, consent_id) > (select recorded_at, consent_id from consent"
           + " where application_id = :application and consent_id = :after)"
           + ORDER;
@@ -33,11 +36,16 @@ public class JdbcConsents implements ConsentRepository {
   }
 
   @Override
-  public Optional<Consent> find(UUID applicationId, ConsentPurpose purpose, String textVersion) {
-    return jdbc.sql(SELECT + " and purpose = :purpose and text_version = :version")
+  public Optional<Consent> find(
+      UUID applicationId, ConsentPurpose purpose, String textVersion, @Nullable UUID recoveryId) {
+    return jdbc.sql(
+            SELECT
+                + " and purpose = :purpose and text_version = :version and recovery_id is not"
+                + " distinct from cast(:recovery as uuid)")
         .param("application", applicationId)
         .param("purpose", purpose.name())
         .param("version", textVersion)
+        .param("recovery", recoveryId)
         .query((row, number) -> consent(row))
         .optional();
   }
@@ -65,9 +73,10 @@ public class JdbcConsents implements ConsentRepository {
   @Override
   public void add(Consent consent) {
     jdbc.sql(
-            "insert into consent (consent_id, application_id, purpose, text_version, recorded_at,"
-                + " created_at, updated_at, created_by, updated_by) values (:id, :application,"
-                + " :purpose, :version, :at, :at, :at, :by, :by)")
+            "insert into consent (consent_id, application_id, purpose, text_version, recovery_id,"
+                + " recorded_at, created_at, updated_at, created_by, updated_by) values (:id,"
+                + " :application, :purpose, :version, :recovery, :at, :at, :at, :by, :by)")
+        .param("recovery", consent.recoveryId())
         .param("id", consent.id())
         .param("application", consent.applicationId())
         .param("purpose", consent.purpose().name())
@@ -94,6 +103,7 @@ public class JdbcConsents implements ConsentRepository {
         Objects.requireNonNull(row.getObject("application_id", UUID.class)),
         ConsentPurpose.valueOf(row.getString("purpose")),
         row.getString("text_version"),
+        row.getObject("recovery_id", UUID.class),
         Columns.instant(row.getTimestamp("recorded_at")),
         row.getString("created_by"));
   }

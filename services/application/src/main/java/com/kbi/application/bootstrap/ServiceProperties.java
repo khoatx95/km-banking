@@ -35,7 +35,8 @@ public record ServiceProperties(
       @NotEmpty List<String> readers,
       @NotEmpty List<String> historyReaders,
       @NotEmpty List<String> chipWriters,
-      @NotEmpty List<String> customerWriters) {}
+      @NotEmpty List<String> customerWriters,
+      @NotEmpty List<String> recoveryConsentWriters) {}
 
   /** The token issuer. */
   public record Security(

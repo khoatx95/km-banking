@@ -10,6 +10,7 @@ import com.kbi.application.application.port.out.UnitOfWork;
 import com.kbi.application.domain.AuditFact;
 import com.kbi.application.domain.Consent;
 import com.kbi.application.domain.ConsentPurpose;
+import com.kbi.application.domain.InvalidValueException;
 import com.kbi.application.domain.UnknownApplicationException;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
@@ -49,15 +50,29 @@ public class ConsentService implements ConsentUseCase {
       String textVersion,
       String caller,
       String idempotencyKey) {
+    // A consent to a recovery names its recovery, which only identity knows.
+    if (purpose == ConsentPurpose.RECOVERY) {
+      throw new InvalidValueException("purpose");
+    }
+    return record(applicationId, purpose, textVersion, null, caller, idempotencyKey);
+  }
+
+  private Recorded<Consent> record(
+      UUID applicationId,
+      ConsentPurpose purpose,
+      String textVersion,
+      @Nullable UUID recoveryId,
+      String caller,
+      String idempotencyKey) {
     return keyed.once(
         applicationId,
         idempotencyKey,
-        "consent\n" + purpose + "\n" + textVersion,
+        "consent\n" + purpose + "\n" + textVersion + (recoveryId == null ? "" : "\n" + recoveryId),
         reference ->
             new Recorded<>(
                 consents.find(applicationId, UUID.fromString(reference)).orElseThrow(), false),
         () -> {
-          var known = consents.find(applicationId, purpose, textVersion);
+          var known = consents.find(applicationId, purpose, textVersion, recoveryId);
           if (known.isPresent()) {
             return new Keyed.Outcome<>(
                 new Recorded<>(known.get(), false), known.get().id().toString());
@@ -68,6 +83,7 @@ public class ConsentService implements ConsentUseCase {
                   applicationId,
                   purpose,
                   textVersion,
+                  recoveryId,
                   clock.instant().truncatedTo(ChronoUnit.MICROS),
                   caller);
           consents.add(consent);
@@ -81,6 +97,17 @@ public class ConsentService implements ConsentUseCase {
               applicationId);
           return new Keyed.Outcome<>(new Recorded<>(consent, true), consent.id().toString());
         });
+  }
+
+  @Override
+  public Recorded<Consent> recordForRecovery(
+      UUID applicationId,
+      UUID recoveryId,
+      String textVersion,
+      String caller,
+      String idempotencyKey) {
+    return record(
+        applicationId, ConsentPurpose.RECOVERY, textVersion, recoveryId, caller, idempotencyKey);
   }
 
   @Override

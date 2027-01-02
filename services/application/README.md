@@ -7,6 +7,11 @@ Keeps the consent and customer data of each onboarding application
 with its source; a value read from the chip cannot be changed by the customer. The service publishes
 audit events and erases the records at the end of their period, unless a legal hold keeps them.
 
+`identity` also records here the consent to a recovery of credentials, once for each recovery and text
+version ([SAD-005](../../docs/architecture/SAD-005-credential-recovery.md),
+[PRD-005](../../docs/prd/PRD-005-credential-recovery.md) FR-010). The list of consents holds those of
+onboarding only.
+
 - Base package: `com.kbi.application`
 - Java 21, Spring Boot, PostgreSQL, Kafka, Keycloak (service and operator tokens)
 - Runbook: [RUNBOOK.md](RUNBOOK.md)
