@@ -110,7 +110,9 @@ def extract_text(request, data):
 
 
 def match_faces(request, data):
-    return ok({"score": 0.97, "modelVersion": "simulator-face-1"})
+    # Two synthetic images that name different faces do not match; without a name they do.
+    score = 0.05 if len(request.get("faces") or []) > 1 else 0.97
+    return ok({"score": score, "modelVersion": "simulator-face-1"})
 
 
 def detect_attack(request, data):
@@ -321,6 +323,11 @@ def card_number(body):
     return marker.group(1).decode() if marker else None
 
 
+def faces(body):
+    """The names of the faces in synthetic images; an image without a name counts as the empty one."""
+    return sorted({name.decode() for name in re.findall(rb"KBI-FACE(?::([a-z0-9-]{1,40}))?", body)})
+
+
 class PhoneHandler(BaseHTTPRequestHandler):
     """The phone's side: the messages sent to one number or device token. Served only on the network
     that the simulator shares with the test client, so that no service can read a one-time password."""
@@ -438,7 +445,8 @@ class Handler(BaseHTTPRequestHandler):
         request = ({"operationId": self.headers.get("X-Operation-Id"),
                     "applicationId": self.headers.get("X-Application-Id"),
                     "reference": self.headers.get("X-Message-Reference"),
-                    "cardNumber": card_number(body)} if multipart else json.loads(body))
+                    "cardNumber": card_number(body), "faces": faces(body)}
+                   if multipart else json.loads(body))
         with STATE.lock:
             # Names of the headers and fields only for what a test checks; no value of the data.
             headers = {name: self.headers.get(name) for name in

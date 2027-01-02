@@ -149,6 +149,18 @@ The realm role `support` and its page are part of a later step, so until then no
 | Roles | The runbook asks not to give one person `support` and `reviewer`; nothing enforces it | Two reviewers still decide, and who recorded the objection is shown on the case |
 | Realm role | Delivery creates the roles of `realm.json` that the running realm lacks | A realm is imported once; SAD-005 asks that delivery applies the role |
 
+### The test client and the load test
+
+- The test client runs as the old and as a new phone of one customer (`recovery.mjs`), and `test-journey.py
+  --recovery` runs it against the whole stack. It carries the attacks of PRD-005 AC-009 and AC-010.
+- The provider simulator compares synthetic faces by the names their images carry, so that a face that
+  matches the chip portrait and not the onboarding selfie can be told apart. It proves the wiring of the
+  comparisons, not the quality of a real face match.
+- The 24-hour wait is not run to its end: the journey sees the wait begin and leaves it by an objection and
+  a cancellation. Its end is tested in `identity` with an injected clock, and its start waits for DEC-048.
+- The load test replaces 50 phones in its hour: half are confirmed on the old phone and complete, half reach
+  the wait.
+
 ## Trade-offs
 
 | Option | Benefits | Costs and risks | Requirements satisfied or unmet |
@@ -175,3 +187,5 @@ The realm role `support` and its page are part of a later step, so until then no
 - `./mvnw --batch-mode verify` in `services/identity` tests that suspended credentials get no challenge, token or
   authentication, that support learns no customer data and that only both keys are accepted.
 - The same tests the recovery flows, and stops the database connection at each write of the replacement.
+- `python3 scripts/test-journey.py --recovery` replaces a phone through the gateway and runs the attacks.
+- `python3 scripts/test-load.py` judges PRD-005 NFR-001, NFR-003 and NFR-008 with 50 recoveries (AC-022).

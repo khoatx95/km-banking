@@ -12,6 +12,7 @@ everything in memory and logs no body. Send it synthetic data only.
 | Chip verification with a document number ending `000`, or a security object that is not the Base64 of `{"hashAlgorithm", "dataGroups"}` | Not authentic. Else the algorithm and hashes of the security object |
 | Identity data for an identity number ending `000` | `DECLINED`, `not-found` |
 | Watchlist search for a name containing `SANCTIONED` | One match |
+| Face match of two images that name different faces (`KBI-FACE:<name>`) | Score 0.05; else 0.97 |
 | SIM owner of a number ending `0` / `9` / other | `MISMATCH` / `NOT_AVAILABLE` / `MATCH` |
 | SMS to a number ending `111` | `DECLINED` |
 | Push to a device token starting `unregistered` | `DECLINED` |

@@ -70,14 +70,17 @@ export function phoneNumber() {
 /**
  * The content of the CHIP file: data group 2 with the portrait, data group 13 with the personal data,
  * and a security object with their hashes. The real one is signed by the issuer; this one is the
- * form the provider simulator reads (DEC-047).
+ * form the provider simulator reads (DEC-047). With signed, the security object is that of another
+ * content: a genuine one with changed data, which the check must refuse (PRD-005 AC-009).
  */
-export function chipFile(someone, portrait) {
-  const groups = { 2: portrait, 13: Buffer.from(JSON.stringify(someone), "utf8") };
+export function chipFile(someone, portrait, signed = { someone, portrait }) {
+  const groups = (of, image) => ({ 2: image, 13: Buffer.from(JSON.stringify(of), "utf8") });
   const dataGroups = {};
   const hashes = {};
-  for (const [number, content] of Object.entries(groups)) {
+  for (const [number, content] of Object.entries(groups(someone, portrait))) {
     dataGroups[number] = content.toString("base64");
+  }
+  for (const [number, content] of Object.entries(groups(signed.someone, signed.portrait))) {
     hashes[number] = createHash("sha256").update(content).digest("hex");
   }
   const securityObject = Buffer.from(
@@ -96,5 +99,18 @@ export function captures(someone) {
     ["SELFIE", "image/png", face],
     ["PORTRAIT", "image/png", face],
     ["CHIP", "application/json", chipFile(someone, face)],
+  ];
+}
+
+/**
+ * The three files of a recovery (PRD-005 FR-011 to FR-013). A face names whose synthetic face an
+ * image shows: the provider simulator matches two images only when they do not name different ones.
+ */
+export function recoveryCaptures(someone, { selfie = "", portrait = selfie, signed } = {}) {
+  const shown = image(portrait ? `KBI-FACE:${portrait}` : "KBI-FACE");
+  return [
+    ["SELFIE", "image/png", image(selfie ? `KBI-FACE:${selfie}` : "KBI-FACE")],
+    ["PORTRAIT", "image/png", shown],
+    ["CHIP", "application/json", chipFile(someone, shown, signed)],
   ];
 }

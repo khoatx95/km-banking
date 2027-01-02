@@ -4,7 +4,9 @@
 // starts it, gives its container the addresses and judges what it prints.
 import { setTimeout as sleep } from "node:timers/promises";
 import { app } from "./app.mjs";
-import { dueBy, measure } from "./measure.mjs";
+import { recoveryCaptures } from "./captures.mjs";
+import { dueBy, measure, percentile } from "./measure.mjs";
+import { answer, recover } from "./replacement.mjs";
 
 const setting = (name, fallback) => Number(process.env[name] ?? fallback);
 const addresses = (process.env.LOAD_ADDRESSES ?? "").split(",").filter(Boolean);
@@ -14,11 +16,15 @@ const waiting = setting("LOAD_WAITING", 100);
 const rate = setting("LOAD_RATE", 50);
 const rateMinutes = setting("LOAD_RATE_MINUTES", 10);
 const riseSeconds = setting("LOAD_RISE_SECONDS", 60);
+// Customers of the arriving applications who then replace their phone (PRD-005 NFR-001).
+const recoveries = Math.min(setting("LOAD_RECOVERIES", 0), journeys);
 
 const say = (text) => console.log(`load: ${text}`);
 const answers = [];
 const opened = [];
 const failures = new Map();
+const checks = [];
+const recovered = { asked: recoveries, completed: 0, waiting: 0 };
 let phase = "warm-up";
 
 const observe = (route, method, status, took) => answers.push({ route, method, status, took, phase });
@@ -76,6 +82,24 @@ async function statusRequests(pool, rise, hold) {
   return { sent, held, seconds: Math.max(0, Math.min(Date.now(), until) - started - rise) / 1000 };
 }
 
+/** Every second one is confirmed on the old phone and completes; the others wait their 24 hours. */
+async function replace(old, application, turn) {
+  const confirmed = turn % 2 === 0;
+  const lost = await recover(old, {
+    from: addresses.length ? addresses[(waiting + journeys + turn) % addresses.length] : undefined,
+    observe,
+  });
+  await lost.prepare();
+  if (confirmed) await answer(old, application, "CONFIRM", "recovery-confirmations");
+  const submitted = performance.now();
+  const { status } = await lost.submit(recoveryCaptures(old.customer.someone));
+  checks.push((performance.now() - submitted) / 1000);
+  if (status !== (confirmed ? "COMPLETED" : "WAITING")) {
+    throw new Error(`a recovery ended its checks in ${status}`);
+  }
+  recovered[confirmed ? "completed" : "waiting"]++;
+}
+
 async function arrivals() {
   const gap = (minutes * 60 * 1000) / journeys;
   const started = Date.now();
@@ -88,6 +112,11 @@ async function arrivals() {
       const application = await phone.start();
       await phone.finish();
       opened.push(application);
+      // Evenly over the run, as the applications arrive.
+      const every = recoveries ? Math.floor(journeys / recoveries) : 0;
+      if (every && turn % every === 0 && turn / every < recoveries) {
+        await replace(phone, application, turn / every);
+      }
     })().catch(failed));
   }
   await Promise.all(running);
@@ -114,6 +143,13 @@ console.log(`LOAD-RESULT ${JSON.stringify({
   applications: opened.slice(-50),
   waiting: pool.length,
   requests,
+  recoveries: {
+    ...recovered,
+    // NFR-003: the share of the checks that ended within 60 seconds of the submission.
+    checked: checks.length,
+    within60: checks.filter((seconds) => seconds <= 60).length,
+    checkP90: percentile([...checks].sort((one, other) => one - other), 0.9),
+  },
   ...measure(answers),
   failures: Object.fromEntries(failures),
 })}`);

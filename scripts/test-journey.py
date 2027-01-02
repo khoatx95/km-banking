@@ -4,10 +4,11 @@
 The stack is the local deployment (deploy/local/compose.yaml) with fresh secrets, a fresh local
 authority and empty databases, as scripts/test-deployed.py starts it for one service. The test client
 (tools/test-client) then plays the app and its phone, from the phone number to COMPLETED. New
-applications are accepted in this stack only; --terms also turns terms acceptance on. The stack and
-its volumes are removed afterwards.
+applications are accepted in this stack only; --terms also turns terms acceptance on. With --recovery
+the customer then replaces the phone, and an attacker tries to (PRD-005). The stack and its volumes
+are removed afterwards.
 
-Usage: test-journey.py [--image service=ref ...] [--terms] [--keep]
+Usage: test-journey.py [--image service=ref ...] [--terms] [--recovery] [--keep]
 An --image uses an image that is built already instead of building that service.
 """
 
@@ -51,7 +52,7 @@ def deployable():
     return [name for name in deliver.SERVICES if (REPO / "services" / name / "Dockerfile").is_file()]
 
 
-def journey(sh, images, terms, keep):
+def journey(sh, images, terms, keep, recovery=False):
     """Returns 0 when the journey ends in an open account, 1 when it does not and 2 when it cannot run."""
     env = None
     with tempfile.TemporaryDirectory(prefix="kbi-journey-") as temporary:
@@ -62,7 +63,9 @@ def journey(sh, images, terms, keep):
             deliver.compose(sh, env, "up", "-d", "--wait", "jaeger", project=PROJECT)
             print(f"journey: stack {PROJECT} is up; the test client starts", flush=True)
             command = ["docker", "compose", "-f", str(deliver.COMPOSE), "--profile", "simulators", "-p", PROJECT,
-                       "run", "--rm", "--no-deps", "-T", "test-client"]
+                       "run", "--rm", "--no-deps", "-T"]
+            command += (["--entrypoint", "node", "test-client", "/app/recovery.mjs"] if recovery
+                        else ["test-client"])
             result = sh.run(command, env=env, check=False)
             print(result.stdout, end="")
             if result.returncode != 0:
@@ -84,6 +87,8 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--image", action="append", default=[], metavar="SERVICE=REF")
     parser.add_argument("--terms", action="store_true", help="also turn terms acceptance on")
+    parser.add_argument("--recovery", action="store_true",
+                        help="the customer then replaces the phone, and an attacker tries to (PRD-005)")
     parser.add_argument("--keep", action="store_true", help="leave the stack running")
     args = parser.parse_args(argv)
     given = dict(entry.split("=", 1) for entry in args.image)
@@ -98,7 +103,7 @@ def main(argv):
         images[name] = given.get(name, f"kbi-check/{name}:latest")
         if name not in given:
             build(images[name], name)
-    return journey(deliver.Shell(), images, args.terms, args.keep)
+    return journey(deliver.Shell(), images, args.terms, args.keep, args.recovery)
 
 
 if __name__ == "__main__":

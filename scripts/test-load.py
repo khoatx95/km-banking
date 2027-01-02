@@ -5,15 +5,18 @@ The stack is the one of scripts/test-journey.py. The load generator (tools/test-
 in the test client's container, on the network `edge`, with addresses of its own, so that the limits
 per address hold and are not raised. It opens --journeys accounts in --minutes while further phones
 ask for their status, rising over the first minute to --rate times a second (DEC-040). Then 1,000 waiting cases are put into the review queue,
-and staff sign in and load the console's pages.
+and staff sign in and load the console's pages. --recoveries of the customers replace their phone
+while the applications arrive (PRD-005 AC-022).
 
 It judges NFR-001 (a step request within 500 ms at p95 at 50 requests a second; gateway and bff add at
 most 50 ms of it), NFR-002 (at most 0.5% of requests end in a server error), NFR-003 (the case queue
 within 2 s at p95 with 1,000 waiting cases) and NFR-007 (audit search and the waiting lists within
-2 s at p95). The measured numbers go to build/reports/load/load.json. They hold for the machine that
+2 s at p95). Of PRD-005 it judges NFR-001 (a step request of a recovery within 500 ms at p95),
+NFR-003 (at least 90% of the checks end within 60 s) and NFR-008 (at most 0.5% server errors). The measured numbers go to build/reports/load/load.json. They hold for the machine that
 ran it.
 
-Usage: test-load.py [--image service=ref ...] [--journeys N] [--minutes N] [--rate N] [--keep]
+Usage: test-load.py [--image service=ref ...] [--journeys N] [--minutes N] [--rate N]
+                    [--recoveries N] [--keep]
 An --image uses an image that is built already instead of building that service.
 Exit codes: 0 every target met, 1 a target missed, 2 the test could not run.
 """
@@ -55,7 +58,7 @@ WAITING_CASES = 1000
 SAMPLES = 60
 # The staff browser is one address to the gateway, which gives it 100 requests a minute.
 PACE = 0.75
-TARGETS = {"stepP95": 500, "addedP95": 50, "serverErrors": 0.005, "pageP95": 2000}
+TARGETS = {"stepP95": 500, "addedP95": 50, "serverErrors": 0.005, "pageP95": 2000, "checkedInTime": 0.9}
 
 
 def percentile(values, share):
@@ -90,12 +93,32 @@ def judge(load, rate, added, pages, restarted=()):
         ("containers restarted" + (f": {', '.join(restarted)}" if restarted else ""), len(restarted), 0,
          not restarted),
     ]
+    if load.get("recoveries", {}).get("asked"):
+        results += judge_recoveries(load)
     for name, (times, refused) in pages.items():
         p95 = percentile(times, 0.95)
         results.append((f"{name} p95 (ms)" + (f", {refused} refused" if refused else ""),
                         None if p95 is None else round(p95), TARGETS["pageP95"],
                         p95 is not None and not refused and p95 <= TARGETS["pageP95"]))
     return results
+
+
+def judge_recoveries(load):
+    """The targets of PRD-005 NFR-001, NFR-003 and NFR-008 (AC-022)."""
+    recoveries = load["recoveries"]
+    ended = recoveries["completed"] + recoveries["waiting"]
+    steps = load["recoverySteps"]["p95"]
+    in_time = recoveries["within60"] / recoveries["checked"] if recoveries["checked"] else None
+    errors = load["recoveryServerErrors"] / load["recoveryRequests"] if load["recoveryRequests"] else None
+    return [
+        ("recoveries that ended as required", ended, recoveries["asked"], ended == recoveries["asked"]),
+        ("recovery step request p95 (ms)", steps, TARGETS["stepP95"],
+         steps is not None and steps <= TARGETS["stepP95"]),
+        ("share of recovery checks within 60 s", None if in_time is None else round(in_time, 3),
+         TARGETS["checkedInTime"], in_time is not None and in_time >= TARGETS["checkedInTime"]),
+        ("share of server errors of recovery", None if errors is None else round(errors, 4),
+         TARGETS["serverErrors"], errors is not None and errors <= TARGETS["serverErrors"]),
+    ]
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -307,7 +330,7 @@ def start_generator(sh, env):
 def generate(addresses, args):
     """Runs the load generator and returns its result."""
     settings = {"LOAD_ADDRESSES": ",".join(addresses), "LOAD_JOURNEYS": args.journeys, "LOAD_MINUTES": args.minutes,
-                "LOAD_RATE": args.rate, "LOAD_RATE_MINUTES": args.rate_minutes}
+                "LOAD_RATE": args.rate, "LOAD_RATE_MINUTES": args.rate_minutes, "LOAD_RECOVERIES": args.recoveries}
     command = ["docker", "exec"]
     for name, value in settings.items():
         command += ["-e", f"{name}={value}"]
@@ -429,6 +452,8 @@ def main(argv):
     parser.add_argument("--minutes", type=int, default=60)
     parser.add_argument("--rate", type=int, default=50, help="status requests a second")
     parser.add_argument("--rate-minutes", type=int, default=10, help="for how long at that rate")
+    parser.add_argument("--recoveries", type=int, default=50,
+                        help="customers who replace their phone during the run (PRD-005 AC-022)")
     parser.add_argument("--keep", action="store_true", help="leave the stack running")
     args = parser.parse_args(argv)
     given = dict(entry.split("=", 1) for entry in args.image)

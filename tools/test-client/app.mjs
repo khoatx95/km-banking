@@ -59,12 +59,13 @@ const route = (path) => path.replace(/[0-9a-f-]{36}/g, "{id}").replace(/\/messag
  * @param options.from the source address of its requests, or none for the container's own
  * @param options.observe called for every answer of the gateway: route, method, status, milliseconds
  * @param options.minutes how long this phone keeps trying
+ * @param options.customer the person and number of another phone of the same customer, for a new one
  */
-export function app({ say = () => {}, from, observe = () => {}, minutes = 10 } = {}) {
+export function app({ say = () => {}, from, observe = () => {}, minutes = 10, customer } = {}) {
   const deadline = Date.now() + minutes * 60 * 1000;
   const phone = new Phone();
-  const someone = person();
-  const number = phoneNumber();
+  const someone = customer?.someone ?? person();
+  const number = customer?.number ?? phoneNumber();
   const pushToken = `journey-${randomUUID()}`;
   const confirmed = new Set();
   let application;
@@ -105,9 +106,16 @@ export function app({ say = () => {}, from, observe = () => {}, minutes = 10 } =
     }
   }
 
-  async function oneTimePassword() {
+  /** The code of the send that follows: the phone keeps every message it has received. */
+  async function oneTimePassword(send) {
+    const earlier = (await messages(number)).length;
+    const sent = await send();
+    return { ...sent, code: await received(earlier) };
+  }
+
+  async function received(earlier) {
     while (Date.now() < deadline) {
-      for (const message of await messages(number)) {
+      for (const message of (await messages(number)).slice(earlier)) {
         const code = /\b[0-9]{6}\b/.exec(message.text ?? "");
         if (code) return code[0];
       }
@@ -139,13 +147,18 @@ export function app({ say = () => {}, from, observe = () => {}, minutes = 10 } =
     }
   }
 
+  /** Confirms the number with a one-time password and returns the verification. */
+  async function verify(path) {
+    const { verificationId, code } = await oneTimePassword(
+      () => api("POST", path, { json: { phoneNumber: number } }));
+    await api("POST", `${path}/${verificationId}/attempts`, { json: { code } });
+    say("the phone number is confirmed");
+    return verificationId;
+  }
+
   /** From the phone number to an application that waits for the first step. */
   async function start() {
-    const { verificationId } = await api("POST", "/phone-verifications", { json: { phoneNumber: number } });
-    await api("POST", `/phone-verifications/${verificationId}/attempts`, {
-      json: { code: await oneTimePassword() },
-    });
-    say("the phone number is confirmed");
+    const verificationId = await verify("/phone-verifications");
     application = await api("POST", "/applications", {
       key: randomUUID(),
       json: { phoneVerificationId: verificationId, deviceKey: phone.deviceKey },
@@ -217,5 +230,10 @@ export function app({ say = () => {}, from, observe = () => {}, minutes = 10 } =
     status: () => step("GET", ""),
     /** What the attacks of the penetration test need of an honest phone. */
     held: async () => ({ path: own, phone, token: await stepToken() }),
+    /** What a recovery needs of a phone: its keys, its calls and whose it is. */
+    api,
+    verify,
+    phone,
+    customer: { someone, number },
   };
 }

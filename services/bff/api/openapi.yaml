@@ -1416,7 +1416,8 @@ paths:
       - recovery
       operationId: createOldDeviceChallenge
       summary: A challenge for the old device
-      description: A challenge for the old device. Relayed to identity.
+      description: "A challenge for the old device. Relayed to identity. The device key signs the text
+        PURPOSE:recoveryId:challenge; a passkey signs the challenge."
       x-idempotency: repeatable
       x-idempotency-reason: Each repeat gives a new challenge.
       security: []

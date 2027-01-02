@@ -30,7 +30,25 @@ free memory):
 ```bash
 python3 scripts/test-journey.py
 python3 scripts/test-journey.py --terms   # with terms acceptance on
+python3 scripts/test-journey.py --recovery   # then the phone is replaced (PRD-005)
 ```
+
+With `--recovery`, the app runs as the old and as a new phone of one customer
+([recovery.mjs](recovery.mjs), [PRD-005](../../docs/prd/PRD-005-credential-recovery.md)):
+
+- The signature of another device gets no recovery token, no capture is stored before the consent, and
+  the recovery token finds no application (AC-006).
+- Chip data with a genuine security object and a changed identity number, name or portrait is refused
+  each time, and the third failed capture ends the recovery (AC-009).
+- A person who holds the SIM card fails with an own genuine card, and with a face that matches the chip
+  portrait but not the onboarding selfie; the customer's reissued card passes (AC-010). The
+  synthetic images name the face they show, which the simulator compares.
+- The wait suspends the credentials, an objection of the old phone opens a review, a cancellation makes
+  the old credentials work again (AC-013, AC-014), a confirmation on the old phone replaces them
+  without a wait (AC-001, AC-002), and a suspension stops the new passkey (AC-003).
+
+The 24-hour wait does not end in this run: its start waits for a decision
+([DEC-048](../../knowledge/decisions/DEC-048-recovery-message-sent-event.md)).
 
 ## Load test
 
@@ -38,7 +56,7 @@ The load test of PRD-004 AC-016 runs the same app many times inside a throwaway 
 service ([scripts/test-load.py](../../scripts/test-load.py)):
 
 ```bash
-python3 scripts/test-load.py                                    # 1,000 applications in one hour
+python3 scripts/test-load.py                                    # 1,000 applications and 50 recoveries in one hour
 python3 scripts/test-load.py --journeys 100 --minutes 6 --rate-minutes 3   # a shorter look
 ```
 
@@ -51,6 +69,10 @@ python3 scripts/test-load.py --journeys 100 --minutes 6 --rate-minutes 3   # a s
   first minute are judged like all others.
 - Then 1,000 waiting cases are put into the review queue, two blocklists of 50,000 numbers and 20
   hold requests are made, and staff sign in and load the console's pages (NFR-003, NFR-007).
+- 50 of the customers replace their phone, spread over the hour (PRD-005 AC-022): every second one is
+  confirmed on the old phone and completes, the others reach the wait. It judges the response time of
+  their step requests, the share of checks that end within 60 seconds and their server errors
+  (NFR-001, NFR-003, NFR-008).
 - It exits 1 when a target is missed, or when Docker restarted a container during the run. The
   numbers go to `build/reports/load/load.json`, and they hold for the machine that ran it only. It
   needs about 12 GB of free memory and is not run by CI.

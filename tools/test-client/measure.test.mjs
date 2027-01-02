@@ -35,3 +35,17 @@ test("the load rises evenly from nothing and then keeps its rate", () => {
   assert.equal(due(660), 31_500);
   assert.equal(dueBy(2000, 50, 0), 100);
 });
+
+test("the operations of a recovery are counted on their own", () => {
+  const answer = (method, route, status, took) => ({ method, route, status, took, phase: "arrivals" });
+  const measured = measure([
+    answer("POST", "/recovery-verifications", 201, 10),
+    answer("POST", "/applications/{id}/recovery-confirmations", 503, 40),
+    answer("PUT", "/recoveries/{id}/files/{id}", 200, 900),
+    answer("GET", "/applications/{id}", 500, 20),
+  ]);
+  assert.equal(measured.recoveryRequests, 3);
+  assert.equal(measured.recoveryServerErrors, 1);
+  assert.equal(measured.recoverySteps.count, 2);
+  assert.equal(measured.recoverySteps.p95, 40);
+});

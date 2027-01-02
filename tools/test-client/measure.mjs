@@ -23,6 +23,9 @@ export function dueBy(elapsed, rate, rise) {
 /** A step request is every request but a file upload (NFR-001). */
 const isStep = (answer) => !(answer.method === "PUT" && answer.route.includes("/files/"));
 
+/** An operation of a recovery (PRD-005 NFR-001, NFR-008). */
+const ofRecovery = (answer) => answer.route.startsWith("/recover") || answer.route.includes("/recovery-");
+
 export function measure(answers) {
   const statuses = {};
   for (const answer of answers) statuses[answer.status] = (statuses[answer.status] ?? 0) + 1;
@@ -34,5 +37,8 @@ export function measure(answers) {
     stepsAtRate: times(answers.filter((answer) => answer.phase === "rate" && isStep(answer))),
     steps: times(answers.filter(isStep)),
     uploads: times(answers.filter((answer) => !isStep(answer))),
+    recoverySteps: times(answers.filter((answer) => ofRecovery(answer) && isStep(answer))),
+    recoveryRequests: answers.filter(ofRecovery).length,
+    recoveryServerErrors: answers.filter((answer) => ofRecovery(answer) && answer.status >= 500).length,
   };
 }

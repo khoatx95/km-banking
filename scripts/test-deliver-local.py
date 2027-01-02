@@ -608,6 +608,14 @@ slow = load_test.judge({**measured, "stepsAtRate": {"p95": 501}, "serverErrors":
                         "requests": {"sent": 2000, "seconds": 60}},
                        50, [], {"case queue": ([2100.0] * 60, 0), "waiting legal holds": ([], 60)}, ["gateway"])
 expect(not any(met for *_, met in slow), f"a missed or missing measure is a target that is not met: {slow}")
+recovering = {**measured, "recoveries": {"asked": 50, "completed": 25, "waiting": 25, "checked": 50, "within60": 45},
+              "recoverySteps": {"p95": 300}, "recoveryRequests": 1000, "recoveryServerErrors": 5}
+expect(all(met for *_, met in load_test.judge(recovering, 50, [20.0] * 100, {})),
+       "the targets of a recovery are met")
+late = {**recovering, "recoveries": {"asked": 50, "completed": 24, "waiting": 25, "checked": 50, "within60": 44},
+        "recoverySteps": {"p95": None}, "recoveryServerErrors": 6}
+expect(sum(not met for *_, met in load_test.judge(late, 50, [20.0] * 100, {})) == 4,
+       "each missed target of a recovery is reported")
 expect(load_test.restarted_since({"gateway": 1, "bff": 0}, {"gateway": 2, "bff": 0, "jaeger": 0}) == ["gateway"],
        "a container that Docker restarted during the load")
 

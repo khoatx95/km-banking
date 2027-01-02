@@ -72,4 +72,27 @@ export class Phone {
       },
     };
   }
+
+  /** The authentication response of the authenticator, with user verification. */
+  assert(challenge, rpId, origin) {
+    const client = Buffer.from(JSON.stringify({ type: "webauthn.get", challenge, origin }), "utf8");
+    // Flags: user present and verified; then a counter that stays 0, as a synced passkey reports it.
+    const authenticatorData = Buffer.concat([
+      createHash("sha256").update(rpId).digest(),
+      Buffer.from([0x05, 0, 0, 0, 0]),
+    ]);
+    const signed = Buffer.concat([authenticatorData, createHash("sha256").update(client).digest()]);
+    const id = this.#credentialId.toString("base64url");
+    return {
+      id,
+      rawId: id,
+      type: "public-key",
+      clientExtensionResults: {},
+      response: {
+        clientDataJSON: client.toString("base64url"),
+        authenticatorData: authenticatorData.toString("base64url"),
+        signature: sign("sha256", signed, this.#passkey.privateKey).toString("base64url"),
+      },
+    };
+  }
 }
