@@ -153,7 +153,8 @@ RISK_CONSUMED = ["onboarding.decision-requested.v1", "onboarding.status-changed.
 RISK_DEAD_LETTERS = ["risk." + topic.replace(".", "-", 1) + ".dlt" for topic in RISK_CONSUMED]
 # The events review consumes (SAD-001 Contracts): the command and status of onboarding.
 REVIEW_CONSUMED = ["onboarding.review-requested.v1", "onboarding.status-changed.v1",
-                   "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
+                   "provisioning.account-closed.v1", "audit.legal-hold-changed.v1",
+                   "identity.recovery-review-requested.v1", "identity.recovery-status-changed.v1"]
 REVIEW_DEAD_LETTERS = ["review." + topic.replace(".", "-", 1) + ".dlt" for topic in REVIEW_CONSUMED]
 # The events provisioning consumes (SAD-001 Contracts, DEC-033): the commands and status of
 # onboarding, and what risk, review and document publish about an application.
@@ -507,7 +508,7 @@ SERVICES = {
                       "write_prefixes": ["review."],
                       "read_topics": REVIEW_CONSUMED + REVIEW_DEAD_LETTERS, "groups": ["review"],
                       "topics": [(name, 3) for name in [
-                          "review.case-decided.v1",
+                          "review.case-decided.v1", "review.recovery-decided.v1",
                           "review.audit-recorded.v1", "review.audit-checkpointed.v1",
                           "review.heartbeat.review", *REVIEW_DEAD_LETTERS]]},
             # Its calls to risk, ekyc, screening and document: one token for each of them.

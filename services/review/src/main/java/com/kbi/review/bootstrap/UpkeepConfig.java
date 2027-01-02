@@ -3,6 +3,7 @@ package com.kbi.review.bootstrap;
 import com.kbi.review.application.port.out.AuditTrail;
 import com.kbi.review.application.port.out.Inbox;
 import com.kbi.review.application.port.out.MessageHousekeeping;
+import com.kbi.review.application.port.out.RecoveryRecords;
 import com.kbi.review.application.port.out.ReplaySwitch;
 import com.kbi.review.application.port.out.RetentionRepository;
 import com.kbi.review.application.port.out.Signals;
@@ -28,10 +29,11 @@ class UpkeepConfig {
   ErasureService erasureService(
       UnitOfWork unitOfWork,
       RetentionRepository retention,
+      RecoveryRecords recoveries,
       AuditTrail audit,
       Signals signals,
       Clock clock) {
-    return new ErasureService(unitOfWork, retention, audit, signals, clock);
+    return new ErasureService(unitOfWork, retention, recoveries, audit, signals, clock);
   }
 
   @Bean

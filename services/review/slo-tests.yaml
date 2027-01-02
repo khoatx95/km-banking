@@ -114,3 +114,22 @@ tests:
               service: review
             exp_annotations:
               summary: "A review case is older than 4 working hours."
+  # One recovery is overdue for erasure from minute 6 on (PRD-005 FR-029).
+  - interval: 1m
+    input_series:
+      - series: 'kbi_review_recoveries_overdue{job="kbi/review"}'
+        values: '0x5 1x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: RecoveryErasureOverdue
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: RecoveryErasureOverdue
+        exp_alerts:
+          - exp_labels:
+              alertname: RecoveryErasureOverdue
+              job: kbi/review
+              severity: warning
+              service: review
+            exp_annotations:
+              summary: "The cases of a recovery are overdue for erasure."

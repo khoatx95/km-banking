@@ -31,7 +31,16 @@ public class DocumentClient implements Files {
 
   @Override
   public List<FileRef> list(UUID applicationId) {
-    String path = "/v1/applications/" + applicationId + "/files?limit=100";
+    return files("/v1/applications/" + applicationId);
+  }
+
+  @Override
+  public List<FileRef> captures(UUID recoveryId) {
+    return files("/v1/recoveries/" + recoveryId);
+  }
+
+  private List<FileRef> files(String owner) {
+    String path = owner + "/files?limit=100";
     JsonNode page = Answered.object(json, client.call("GET", path, null, Map.of(), Map.of()));
     var files = new ArrayList<FileRef>();
     for (JsonNode item : Answered.array(page, "items")) {

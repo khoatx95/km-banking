@@ -21,6 +21,9 @@ public interface Cases {
   /** The case of the command. */
   Optional<ReviewCase> answering(UUID applicationId, UUID commandId);
 
+  /** The cases of the recovery that wait for a decision, locked. */
+  List<ReviewCase> waitingFor(UUID recoveryId);
+
   /** The cases of the application that still wait, locked. */
   List<ReviewCase> waiting(UUID applicationId);
 

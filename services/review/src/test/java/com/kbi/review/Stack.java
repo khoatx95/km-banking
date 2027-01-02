@@ -42,6 +42,10 @@ abstract class Stack {
           + Base64.getEncoder().encodeToString(PERSONAL.getBytes(StandardCharsets.UTF_8))
           + "\"}}";
 
+  static final String RECOVERY_REQUESTED = "identity.recovery-review-requested.v1";
+  static final String RECOVERY_STATUS = "identity.recovery-status-changed.v1";
+  static final String RECOVERY_DECIDED = "review.recovery-decided.v1";
+
   private static final AtomicLong SEQUENCE = new AtomicLong();
 
   @LocalServerPort int port;

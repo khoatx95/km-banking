@@ -103,6 +103,17 @@ The realm role `support` and its page are part of a later step, so until then no
 | Check by ID | `type` is `ONBOARDING` or `RECOVERY`; the thresholds shown are those of the match with the chip | SAD-005 asks for the type and the two scores |
 | Counter | Per recovery, apart from that of the application; it goes on after a request for information | FR-014 |
 
+### Review of a recovery
+
+| Topic | Choice | Reason |
+|---|---|---|
+| Command | `identity.recovery-review-requested.v1` with the command, recovery and check IDs, the reason codes and, if there is one, the objection: `CUSTOMER` or `SUPPORT`, its time, whether the wait had started, and who at support recorded it | SAD-005 asks that the case shows who objected and when |
+| Files | The newest selfie of the recovery, listed as `RECOVERY_SELFIE`, and that of the onboarding. No other file and no identity | FR-018 names the two selfies |
+| Priority, reasons, due time | As for other cases; the reasons are those of the command | NFR-007 has one alert for a case older than 4 working hours |
+| Replacing a case | A newer command, or the end of the recovery, closes the case that waits. A command about an ended recovery opens none | SAD-005 An objection; events of two topics can arrive in either order |
+| Status of onboarding | Closes no case about a recovery | The application of a recovery has long ended |
+| Decision | `review.recovery-decided.v1` with the reason codes of the other cases | SAD-005 keeps it from the consumers that open accounts |
+
 ## Trade-offs
 
 | Option | Benefits | Costs and risks | Requirements satisfied or unmet |
@@ -123,6 +134,8 @@ The realm role `support` and its page are part of a later step, so until then no
 - The same in `services/integration` and `services/review` tests the returned hashes and both file forms.
 - `./mvnw --batch-mode verify` in `services/ekyc` also tests the recovery check: a reissued card, another identity number,
   another face, a missing capture, a provider that is down and the erasure after 30 days.
+- `./mvnw --batch-mode verify` in `services/review` also tests the case of a recovery: both selfies and no other file, the
+  two-person rule, the replacement by an objection, the end of the recovery and the erasure after 30 days.
 - `node --test` in `tools/test-client` tests the files that the test client uploads.
 - `./mvnw --batch-mode verify` in `services/identity` tests that suspended credentials get no challenge, token or
   authentication, that support learns no customer data and that only both keys are accepted.

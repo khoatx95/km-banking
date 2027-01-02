@@ -1,7 +1,6 @@
 package com.kbi.review.application.service;
 
 import com.kbi.review.application.model.CaseDetails;
-import com.kbi.review.application.model.EkycFindings;
 import com.kbi.review.application.model.QueuePage;
 import com.kbi.review.application.model.RiskFindings;
 import com.kbi.review.application.model.ScreeningFindings;
@@ -12,6 +11,7 @@ import com.kbi.review.application.port.out.Files;
 import com.kbi.review.application.port.out.Findings;
 import com.kbi.review.application.port.out.Signals;
 import com.kbi.review.application.port.out.UnitOfWork;
+import com.kbi.review.domain.RecoveryReview;
 import com.kbi.review.domain.Refusal;
 import com.kbi.review.domain.RefusedException;
 import com.kbi.review.domain.ReviewCase;
@@ -57,22 +57,20 @@ public class QueueService implements QueueUseCase, LatenessUseCase {
     UUID decisionId = found.decisionId();
     RiskFindings risk =
         decisionId == null ? null : ports.findings().risk(applicationId, decisionId).orElse(null);
+    RecoveryReview recovery = found.recovery();
+    UUID ekycCheck =
+        recovery != null ? recovery.checkId() : risk == null ? null : risk.ekycCheckId();
     return new CaseDetails(
         found,
         risk,
-        ekyc(applicationId, risk),
+        ekycCheck == null ? null : ports.findings().ekyc(applicationId, ekycCheck).orElse(null),
         screening(applicationId, risk),
-        ports.files().list(applicationId));
+        CaseFiles.of(ports.files(), found));
   }
 
   @Override
   public void measureLateness() {
     ports.signals().late(ports.unitOfWork().execute(() -> ports.cases().late(clock.instant())));
-  }
-
-  private @Nullable EkycFindings ekyc(UUID applicationId, @Nullable RiskFindings risk) {
-    UUID check = risk == null ? null : risk.ekycCheckId();
-    return check == null ? null : ports.findings().ekyc(applicationId, check).orElse(null);
   }
 
   private @Nullable ScreeningFindings screening(UUID applicationId, @Nullable RiskFindings risk) {

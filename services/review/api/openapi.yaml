@@ -373,6 +373,7 @@ components:
       required:
       - caseId
       - applicationId
+      - type
       - priority
       - status
       - openedAt
@@ -381,6 +382,7 @@ components:
       - assigned
       - mine
       - proposal
+      - objection
       properties:
         caseId:
           type: string
@@ -388,6 +390,12 @@ components:
         applicationId:
           type: string
           format: uuid
+        type:
+          type: string
+          enum:
+          - ONBOARDING
+          - RECOVERY
+          description: Whether the case is about an application or a recovery (PRD-005 FR-018).
         priority:
           type: string
           enum:
@@ -419,6 +427,37 @@ components:
           oneOf:
           - type: 'null'
           - $ref: '#/components/schemas/Proposed'
+        objection:
+          description: The objection to a recovery; null without one.
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/Objection'
+    Objection:
+      type: object
+      additionalProperties: false
+      required:
+      - source
+      - at
+      - duringWait
+      - staff
+      properties:
+        source:
+          type: string
+          enum:
+          - CUSTOMER
+          - SUPPORT
+          description: The old device of the customer, or support for a caller.
+        at:
+          type: string
+          format: date-time
+        duringWait:
+          type: boolean
+          description: Whether the wait had started.
+        staff:
+          type:
+          - string
+          - 'null'
+          description: Who at support recorded it.
     Proposed:
       type: object
       additionalProperties: false
@@ -534,6 +573,7 @@ components:
       - outcome
       - reasonCodes
       - faceMatchScore
+      - onboardingFaceMatchScore
       - attackScore
       - textConfidence
       properties:
@@ -550,6 +590,13 @@ components:
           - 'null'
           minimum: 0
           maximum: 1
+        onboardingFaceMatchScore:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 1
+          description: Of a recovery, the new selfie against that of the onboarding.
         attackScore:
           type:
           - number

@@ -45,6 +45,7 @@ class MessagingConfig {
         Stream.of(
                 Stream.of(
                     "review.case-decided.v1",
+                    "review.recovery-decided.v1",
                     "review.audit-recorded.v1",
                     "review.audit-checkpointed.v1",
                     "review.heartbeat.review"),

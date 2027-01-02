@@ -10,11 +10,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class MicrometerSignals implements Signals {
   private final MeterRegistry registry;
   private final AtomicInteger late;
+  private final AtomicInteger overdue;
 
   /** Creates the signals from the registry. */
   public MicrometerSignals(MeterRegistry registry) {
     this.registry = registry;
     this.late = registry.gauge("kbi.review.cases.late", new AtomicInteger());
+    this.overdue = registry.gauge("kbi.review.recoveries.overdue", new AtomicInteger());
   }
 
   @Override
@@ -52,5 +54,15 @@ public class MicrometerSignals implements Signals {
   @Override
   public void erased() {
     registry.counter("kbi.review.erasures").increment();
+  }
+
+  @Override
+  public void recoveryErased() {
+    registry.counter("kbi.review.recovery.erasures").increment();
+  }
+
+  @Override
+  public void recoveriesOverdue(int recoveries) {
+    overdue.set(recoveries);
   }
 }

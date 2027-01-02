@@ -27,6 +27,24 @@ public final class Retention {
     };
   }
 
+  /** Whether a recovery in the status takes no decision any more. */
+  public static boolean recoveryEnded(String status) {
+    return endOfRecovery(status, Instant.EPOCH).isPresent()
+        || "COMPLETED".equals(status)
+        || "REJECTED".equals(status);
+  }
+
+  /**
+   * When the records of a recovery that reached the status end before those of its application:
+   * after an expiry or a cancellation only (PRD-005 FR-029).
+   */
+  public static Optional<Instant> endOfRecovery(String status, Instant at) {
+    return switch (status) {
+      case "EXPIRED", "CANCELLED" -> Optional.of(at.plus(AFTER_DRAFT));
+      default -> Optional.empty();
+    };
+  }
+
   /** The end of the period of an application whose account was closed on the day. */
   public static Instant endAfterClosing(LocalDate closedOn) {
     return closedOn.atStartOfDay(BANK).toInstant().plus(AFTER_DECISION);

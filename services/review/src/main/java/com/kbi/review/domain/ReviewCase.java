@@ -19,7 +19,9 @@ import org.jspecify.annotations.Nullable;
  * @param status where it is
  * @param openedAt when it was opened
  * @param dueAt from when on it is late (NFR-009)
+ * @param recovery what is known about the recovery; absent for a case about an application
  * @param assignee who holds it, when someone does
+ * @param recovery what is known about the recovery; absent for a case about an application
  * @param proposal what is proposed or was confirmed
  */
 public record ReviewCase(
@@ -33,7 +35,8 @@ public record ReviewCase(
     Instant openedAt,
     Instant dueAt,
     @Nullable String assignee,
-    @Nullable Proposal proposal) {
+    @Nullable Proposal proposal,
+    @Nullable RecoveryReview recovery) {
   /** The working time after which an undecided case is late. */
   public static final Duration LATE_AFTER = Duration.ofHours(4);
 
@@ -63,7 +66,30 @@ public record ReviewCase(
         now,
         WorkingTime.after(now, LATE_AFTER),
         null,
+        null,
         null);
+  }
+
+  /** A new case about a recovery, with the neutral reasons for the review. */
+  public static ReviewCase openRecovery(
+      UUID applicationId,
+      UUID commandId,
+      RecoveryReview recovery,
+      List<String> reasons,
+      Instant now) {
+    return new ReviewCase(
+        UUID.randomUUID(),
+        applicationId,
+        commandId,
+        null,
+        Priority.of(reasons),
+        reasons,
+        CaseStatus.OPEN,
+        now,
+        WorkingTime.after(now, LATE_AFTER),
+        null,
+        null,
+        recovery);
   }
 
   /** Whether a decision at {@code now} is within the working time that a case should take. */
@@ -144,6 +170,7 @@ public record ReviewCase(
         openedAt,
         dueAt,
         holder,
-        proposed);
+        proposed,
+        recovery);
   }
 }

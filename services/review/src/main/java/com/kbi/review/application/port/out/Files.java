@@ -11,6 +11,9 @@ public interface Files {
   /** The newest files of the application, the latest first. */
   List<FileRef> list(UUID applicationId);
 
+  /** The captures of the recovery, newest first. */
+  List<FileRef> captures(UUID recoveryId);
+
   /** The values on the chip that the CHIP file holds. */
   Identity identity(UUID applicationId, UUID fileId);
 

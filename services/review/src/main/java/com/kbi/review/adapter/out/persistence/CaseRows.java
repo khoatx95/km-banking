@@ -4,6 +4,7 @@ import com.kbi.review.domain.CaseStatus;
 import com.kbi.review.domain.Priority;
 import com.kbi.review.domain.Proposal;
 import com.kbi.review.domain.Reason;
+import com.kbi.review.domain.RecoveryReview;
 import com.kbi.review.domain.ReviewCase;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -30,7 +31,25 @@ final class CaseRows {
         Columns.instant(row.getTimestamp("opened_at")),
         Columns.instant(row.getTimestamp("due_at")),
         row.getString("reviewer"),
-        proposal(row));
+        proposal(row),
+        recovery(row));
+  }
+
+  private static @Nullable RecoveryReview recovery(ResultSet row) throws SQLException {
+    UUID recovery = row.getObject("recovery_id", UUID.class);
+    if (recovery == null) {
+      return null;
+    }
+    String source = row.getString("objection_source");
+    var objection =
+        source == null
+            ? null
+            : new RecoveryReview.Objection(
+                RecoveryReview.Source.valueOf(source),
+                Columns.instant(row.getTimestamp("objection_at")),
+                row.getBoolean("objection_during_wait"),
+                row.getString("objection_staff"));
+    return new RecoveryReview(recovery, row.getObject("check_id", UUID.class), objection);
   }
 
   private static @Nullable Proposal proposal(ResultSet row) throws SQLException {

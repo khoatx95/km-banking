@@ -89,7 +89,10 @@ public class CommandService implements CommandUseCase {
                   Retention.endOf(status, decided, at).orElse(null),
                   delivery.sequence());
           if (ENDED.contains(status)) {
-            ports.cases().waiting(delivery.applicationId()).forEach(this::close);
+            // A case about a recovery belongs to an application that has long ended.
+            ports.cases().waiting(delivery.applicationId()).stream()
+                .filter(found -> found.recovery() == null)
+                .forEach(this::close);
           }
         });
   }

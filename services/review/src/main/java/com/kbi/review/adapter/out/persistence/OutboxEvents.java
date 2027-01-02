@@ -22,8 +22,14 @@ public class OutboxEvents implements Events {
     Proposal proposal = Objects.requireNonNull(decided.proposal(), "proposal");
     Map<String, Object> data = new LinkedHashMap<>();
     data.put("commandId", decided.commandId().toString());
+    var recovery = decided.recovery();
+    if (recovery != null) {
+      data.put("recoveryId", recovery.recoveryId().toString());
+    }
     data.put("outcome", proposal.reason().outcome().name());
     data.put("reasonCodes", List.of(proposal.reason().code()));
-    outbox.write("case-decided", decided.applicationId(), 1, data);
+    // A channel of its own: nothing that opens accounts hears of a recovery (SAD-005).
+    String name = recovery == null ? "case-decided" : "recovery-decided";
+    outbox.write(name, decided.applicationId(), 1, data);
   }
 }

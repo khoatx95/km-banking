@@ -8,6 +8,7 @@ public record EkycFindings(
     String outcome,
     List<String> reasonCodes,
     @Nullable Double faceMatchScore,
+    @Nullable Double onboardingFaceMatchScore,
     @Nullable Double attackScore,
     @Nullable Double textConfidence) {
   /** Keeps an unchangeable copy of the codes. */

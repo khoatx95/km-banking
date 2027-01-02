@@ -7,6 +7,16 @@ Case review by two people
 queues one case for each, lets one reviewer at a time hold it, and reports the outcome only when a
 second person confirmed what the first proposed.
 
+It does the same for a recovery of credentials
+([SAD-005](../../docs/architecture/SAD-005-credential-recovery.md),
+[PRD-005](../../docs/prd/PRD-005-credential-recovery.md) FR-018) on a command of `identity`. The case
+is marked `RECOVERY`, names the reasons and an objection if there is one, and shows the new selfie
+and that of the onboarding, each opening audited; it opens no other file and no identity. A new
+command about the same recovery closes the case that still waits, as does the end of the recovery.
+The outcome goes to `review.recovery-decided.v1`, which nothing that opens accounts reads. The cases
+of an expired or cancelled recovery are erased after 30 days, the others with the application; a
+legal hold keeps both.
+
 What it does not have yet:
 
 - No review console: staff reach the API with a token of the role `reviewer`. The second factor at
@@ -26,8 +36,8 @@ What it does not have yet:
 | --- | --- | --- |
 | `OPEN` | Waits for a proposal | The reviewer who holds it proposes an outcome and a reason |
 | `PROPOSED` | Waits for a second person | Who holds it confirms, which decides it, or does not agree, which opens it again |
-| `DECIDED` | `review.case-decided.v1` was published | Nothing |
-| `CLOSED` | The application ended without a decision of this case | Nothing |
+| `DECIDED` | `review.case-decided.v1`, or `review.recovery-decided.v1` for a recovery, was published | Nothing |
+| `CLOSED` | The application or recovery ended, or a newer command replaced the case | Nothing |
 
 The proposer can neither take the case again nor confirm (HTTP 403). The reason is a code, which also
 names the outcome:

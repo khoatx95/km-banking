@@ -17,6 +17,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -55,6 +56,9 @@ final class Others {
   /** The files of document, by application ID. */
   final Map<String, List<File>> files = new ConcurrentHashMap<>();
 
+  /** The captures of each recovery in document, by recovery ID. */
+  final Map<String, List<File>> captures = new ConcurrentHashMap<>();
+
   private final Map<String, File> grants = new ConcurrentHashMap<>();
 
   private final HttpServer server;
@@ -89,8 +93,10 @@ final class Others {
     findings.put(
         check.toString(),
         common(check, application, "PASSED", List.of())
-            + ",\"evidence\":{\"chipAuthentic\":true,\"adult\":true,\"citizen\":true,"
-            + "\"faceMatchScore\":0.97,\"attackScore\":0.02,\"textConfidence\":null,"
+            + ",\"type\":\"ONBOARDING\",\"evidence\":{\"chipAuthentic\":true,\"adult\":true,"
+            + "\"citizen\":true,"
+            + "\"faceMatchScore\":0.97,\"onboardingFaceMatchScore\":null,"
+            + "\"attackScore\":0.02,\"textConfidence\":null,"
             + "\"modelVersions\":[\"face-1\"],\"thresholds\":{\"facePass\":0.8,"
             + "\"faceReview\":0.65,\"attackReview\":0.3,\"attackReject\":0.7,"
             + "\"textConfidence\":0.8}}}");
@@ -189,7 +195,10 @@ final class Others {
       return found == null ? Reply.missing() : Reply.json(200, found);
     }
     if (path.startsWith("/v1/applications/")) {
-      return list(segment(path, 3));
+      return list(files.getOrDefault(segment(path, 3), List.of()));
+    }
+    if (path.startsWith("/v1/recoveries/")) {
+      return list(captures.getOrDefault(segment(path, 3), List.of()));
     }
     if (path.equals("/v1/read-grants")) {
       return grant(body);
@@ -200,9 +209,9 @@ final class Others {
         : new Reply(200, granted.contentType(), granted.content());
   }
 
-  private Reply list(String application) {
+  private Reply list(List<File> stored) {
     var items = new ArrayList<Map<String, Object>>();
-    for (File file : files.getOrDefault(application, List.of())) {
+    for (File file : stored) {
       var item = new LinkedHashMap<String, Object>();
       item.put("fileId", file.fileId().toString());
       item.put("kind", file.kind());
@@ -219,7 +228,10 @@ final class Others {
     var wanted = Events.JSON.readTree(body);
     String application = wanted.get("applicationId").asString();
     String fileId = wanted.get("fileId").asString();
-    return files.getOrDefault(application, List.of()).stream()
+    // A grant is for a file of the application, a capture of its recovery included.
+    return Stream.concat(
+            files.getOrDefault(application, List.of()).stream(),
+            captures.values().stream().flatMap(List::stream))
         .filter(file -> file.fileId().toString().equals(fileId))
         .findFirst()
         .map(file -> {

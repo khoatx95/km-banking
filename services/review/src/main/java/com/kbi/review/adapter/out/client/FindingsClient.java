@@ -63,6 +63,7 @@ public class FindingsClient implements Findings {
               Answered.code(found, "outcome"),
               Answered.codes(found, "reasonCodes"),
               Answered.optionalNumber(evidence, "faceMatchScore"),
+              Answered.optionalNumber(evidence, "onboardingFaceMatchScore"),
               Answered.optionalNumber(evidence, "attackScore"),
               Answered.optionalNumber(evidence, "textConfidence"));
         });

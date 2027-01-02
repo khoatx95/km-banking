@@ -12,3 +12,12 @@ groups:
           service: review
         annotations:
           summary: "A review case is older than 4 working hours."
+      # PRD-005 FR-029: the cases of a recovery are overdue for erasure by more than a day.
+      - alert: RecoveryErasureOverdue
+        expr: kbi_review_recoveries_overdue{job="kbi/review"} > 0
+        for: 5m
+        labels:
+          severity: warning
+          service: review
+        annotations:
+          summary: "The cases of a recovery are overdue for erasure."

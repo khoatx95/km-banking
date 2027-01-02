@@ -28,7 +28,9 @@ public class DeadLetterConsumer {
               CommandConsumer.REVIEW_REQUESTED,
               CommandConsumer.STATUS_CHANGED,
               LifecycleConsumer.ACCOUNT_CLOSED,
-              LifecycleConsumer.LEGAL_HOLD_CHANGED)
+              LifecycleConsumer.LEGAL_HOLD_CHANGED,
+              RecoveryConsumer.REVIEW_REQUESTED,
+              RecoveryConsumer.STATUS_CHANGED)
           .map(DeadLetterConsumer::deadLetterOf)
           .toList();
 
@@ -36,15 +38,18 @@ public class DeadLetterConsumer {
 
   private final CommandConsumer commands;
   private final LifecycleConsumer lifecycle;
+  private final RecoveryConsumer recoveries;
   private final KafkaListenerEndpointRegistry listeners;
 
   /** Creates the dead letter consumer from its collaborators. */
   public DeadLetterConsumer(
       CommandConsumer commands,
       LifecycleConsumer lifecycle,
+      RecoveryConsumer recoveries,
       KafkaListenerEndpointRegistry listeners) {
     this.commands = commands;
     this.lifecycle = lifecycle;
+    this.recoveries = recoveries;
     this.listeners = listeners;
   }
 
@@ -73,6 +78,8 @@ public class DeadLetterConsumer {
             lifecycle.accountClosed(originalTopic, received.value());
         case LifecycleConsumer.LEGAL_HOLD_CHANGED ->
             lifecycle.legalHoldChanged(originalTopic, received.value());
+        case RecoveryConsumer.REVIEW_REQUESTED, RecoveryConsumer.STATUS_CHANGED ->
+            recoveries.handle(originalTopic, received.value());
         default -> commands.handle(originalTopic, received.value());
       }
     } catch (InvalidEventException broken) {

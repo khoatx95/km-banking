@@ -21,4 +21,10 @@ public interface Signals {
 
   /** The records of an application were erased. */
   void erased();
+
+  /** The cases of a recovery were erased. */
+  void recoveryErased();
+
+  /** How many recoveries are overdue for erasure now. */
+  void recoveriesOverdue(int recoveries);
 }

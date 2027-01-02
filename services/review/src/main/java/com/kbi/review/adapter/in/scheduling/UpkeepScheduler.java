@@ -41,6 +41,11 @@ public class UpkeepScheduler {
     lateness.measureLateness();
   }
 
+  @Scheduled(fixedDelayString = "${review.jobs.overdue-interval:1m}")
+  void measureOverdue() {
+    erasure.measureOverdue();
+  }
+
   @Scheduled(cron = "${review.jobs.erasure-cron:0 30 2 * * *}", zone = "UTC")
   void eraseExpired() {
     int erased = erasure.eraseExpired();

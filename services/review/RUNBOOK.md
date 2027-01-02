@@ -16,7 +16,8 @@ It serves `review` on `https://review:8080`, inside the network only.
 | Job | When (UTC) |
 | --- | --- |
 | Audit checkpoint and age of the cases | every minute |
-| Erasure of ended applications | 02:30 |
+| Erasure of ended applications and recoveries | 02:30 |
+| Count of overdue recovery erasures | every minute |
 | Clean-up of processed messages | 03:00 |
 
 ## Start and stop
@@ -43,7 +44,8 @@ seconds, and unread events stay in Kafka for 7 days.
 - Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/review`
   ([slo.yaml](slo.yaml)). Traces: Jaeger on `http://127.0.0.1:16686`.
 - review metrics: `kbi.review.cases.opened`, `.cases.decided` by `outcome` and `in_time`,
-  `.cases.late`, `.cases.postponed`, `.values.opened`, `.dead.letters`, `.erasures`.
+  `.cases.late`, `.cases.postponed`, `.values.opened`, `.dead.letters`, `.erasures`,
+  `.recovery.erasures`, `.recoveries.overdue`.
 - NFR-009: the share of `.cases.decided` with `in_time="true"` should be at least 95%.
 
 ## Common failures
@@ -51,6 +53,8 @@ seconds, and unread events stay in Kafka for 7 days.
 | Log message or symptom | Meaning | What to do |
 | --- | --- | --- |
 | Alert `ReviewCaseLate` | A case is older than 4 working hours | Ask reviewers to take the oldest cases; the Cases page of the [console](../console/README.md) shows the due time |
+| A recovery case with an objection of `SUPPORT` | A caller said that somebody else recovers the account | Weigh it with the check. A call to the registered number proves nothing, because an attacker may hold the SIM card |
+| Alert `RecoveryErasureOverdue` | The cases of an expired or cancelled recovery are more than a day past their 30 days | Read the log of the 02:30 job; check that the database accepts `erase_recovery` and that the job ran |
 | `cases.postponed` rises, applications wait in `IN_REVIEW` | `risk` or the token endpoint did not answer, or the circuit breaker is open | Check them; `onboarding` sends the command again |
 | A case or a value answers 503 | `risk`, `ekyc`, `screening` or `document` did not answer, or the database is unavailable | Check those services and `kbi-local-review-db-1`, then retry |
 | Opening a value answers 422 | The chip file of the applicant cannot be read | Propose `MORE_INFORMATION` with `image-unreadable` |

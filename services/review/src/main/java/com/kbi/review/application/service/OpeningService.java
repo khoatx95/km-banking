@@ -41,6 +41,10 @@ public class OpeningService implements OpeningUseCase {
   @Override
   public Identity identity(UUID caseId, String reviewer) {
     ReviewCase held = held(caseId, reviewer);
+    if (held.recovery() != null) {
+      // A case about a recovery shows the two selfies only.
+      throw new RefusedException(Refusal.UNKNOWN);
+    }
     UUID chip = fileOf(held, found -> "CHIP".equals(found.kind())).fileId();
     opening(caseId, reviewer, "identity-opened", chip);
     return files.identity(held.applicationId(), chip);
@@ -64,7 +68,7 @@ public class OpeningService implements OpeningUseCase {
   }
 
   private FileRef fileOf(ReviewCase held, Predicate<FileRef> wanted) {
-    return files.list(held.applicationId()).stream()
+    return CaseFiles.of(files, held).stream()
         .filter(wanted)
         .findFirst()
         .orElseThrow(() -> new RefusedException(Refusal.UNKNOWN));
