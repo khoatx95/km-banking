@@ -75,6 +75,29 @@ python3 scripts/test-penetration.py --image risk=kbi-check/risk:latest   # with 
   `build/reports/penetration/penetration.json`. It needs as much memory as the load test, and CI does not run it.
 - It repeats known attacks. It does not replace a test by people who look for new ones.
 
+## Recorded results
+
+Both tests ran on 2027-01-02 on the content of `main` at `5927f2e` (the same files as commit
+`ff4f840`), on one machine with 4 CPUs and 16 GB of memory. The figures hold for that machine only,
+not for a hosted environment, and they do not cover later changes.
+
+Load test, 1,000 applications in 60 minutes with 57,947 requests, every target met:
+
+| Measure | Measured | Target |
+|---|---|---|
+| Accounts opened | 1,000 | 1,000 |
+| Status requests a second | 50 | 50 |
+| Step requests at that rate, p95 | 49 ms | at most 500 ms |
+| Added by `gateway` and `bff`, p95 (18,045 traces) | 20 ms | at most 50 ms |
+| Share of server errors | 0 | at most 0.5% |
+| Containers restarted | 0 | 0 |
+| Console: case queue, p95 | 127 ms | at most 2,000 ms |
+| Console: audit search of one application, p95 | 96 ms | at most 2,000 ms |
+| Console: waiting legal holds, p95 | 76 ms | at most 2,000 ms |
+| Console: waiting blocklist imports, p95 | 229 ms | at most 2,000 ms |
+
+Penetration test: 266 attacks and controls, 0 not as required.
+
 Every platform setup builds its image, as `kbi-local/test-client`, because Compose needs one for each
 container that mounts a platform volume. Its own tests run in that build:
 
