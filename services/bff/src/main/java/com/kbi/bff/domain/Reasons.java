@@ -24,6 +24,8 @@ public final class Reasons {
           "DEVICE_CONFLICT",
           "KEY_REUSED",
           "NEW_APPLICATIONS_OFF",
+          "NOT_READY",
+          "NO_ACCOUNT",
           "NOT_ALLOWED_NOW",
           "NOT_VERIFIED",
           "NO_CONSENT",

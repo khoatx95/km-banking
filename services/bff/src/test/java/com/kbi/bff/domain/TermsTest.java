@@ -38,10 +38,25 @@ class TermsTest {
   }
 
   @Test
-  void onlyTheFiveStepsBeforeTheStepTokenUseBffsOwnToken() {
+  void onlyStepsWithoutAnAppTokenUseBffsOwnToken() {
     assertThat(Step.values())
         .filteredOn(step -> step.proof() == Step.Proof.SERVICE)
         .containsExactly(
-            Step.SEND_CODE, Step.CONFIRM_CODE, Step.START, Step.CHALLENGE, Step.STEP_TOKEN);
+            Step.SEND_CODE,
+            Step.CONFIRM_CODE,
+            Step.START,
+            Step.CHALLENGE,
+            Step.STEP_TOKEN,
+            Step.SEND_RECOVERY_CODE,
+            Step.CONFIRM_RECOVERY_CODE,
+            Step.SUSPEND,
+            Step.START_RECOVERY,
+            Step.RECOVERY_CHALLENGE,
+            Step.RECOVERY_TOKEN,
+            Step.OLD_DEVICE_CHALLENGE,
+            Step.RECOVERY_CONFIRMATION,
+            Step.RECOVERY_OBJECTION,
+            Step.AUTHENTICATION_CHALLENGE,
+            Step.AUTHENTICATION);
   }
 }

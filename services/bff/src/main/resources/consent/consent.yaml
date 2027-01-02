@@ -1,6 +1,11 @@
 # The consent texts that the app shows, one for each purpose, with who approved it (SAD-004 Texts).
 # The local stack and tests use placeholder texts; the bank's legal texts replace them.
 texts:
+  - purpose: RECOVERY
+    version: local-1
+    file: recovery-local-1.txt
+    approver: DEC-039 local stack
+    approvedAt: "2027-01-01T00:00:00Z"
   - purpose: DATA_PROCESSING
     version: local-1
     file: data-processing-local-1.txt

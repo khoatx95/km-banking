@@ -20,12 +20,18 @@ that owns it, with the caller's own proof, and that service checks it. It stores
 | Upload of a file | `document` | The step token |
 | Push target, push receipt | `notification` | The step token |
 | Current terms | `onboarding` and `document` | The step token |
-| Consent texts | bff | Public |
+| Consent texts, including that of a recovery | bff | Public |
+| Code for a recovery or suspension, suspension, start of a recovery, its device challenge and recovery token | `identity` | bff's own token |
+| Status, passkey, consent, submission and cancellation of a recovery | `identity` | The recovery token |
+| Upload of a capture of a recovery | `document` | The recovery token |
+| Push target of the new device | `notification` | The recovery token |
+| Confirmation and objection with an earlier device; challenge and check of an authentication | `identity` | bff's own token |
 
 The paths are those of the owner, so a step is easy to follow through the logs.
 
-- A customer step without a step token answers 401. A step before the step token takes no token and
-  answers 400, so bff never uses its own token for a request that came with one.
+- A step that needs a step token or a recovery token answers 401 without one. A step that bff sends
+  with its own token takes none from the app and answers 400, so bff never uses its own token for a
+  request that came with one.
 - A refusal keeps the status of the owner and one listed reason code; an unknown code becomes
   `REFUSED`, and the owner's text never reaches the app. A failure of an owner answers 503 with
   `Retry-After`.
@@ -35,6 +41,7 @@ The paths are those of the owner, so a step is easy to follow through the logs.
 - The `Idempotency-Key` of the app is passed as received; bff repeats nothing.
 
 A consent is passed on only when it names the current text of its purpose; another version answers 422.
+The text of a recovery consent is read from `/v1/recovery-consent-text`.
 The consent texts are files with version, approver and approval time under
 [resources/consent](src/main/resources/consent/consent.yaml); the service does not start when a
 purpose has no approved text. The texts of the local stack are placeholders.
@@ -43,8 +50,13 @@ purpose has no approved text. The texts of the local stack are placeholders.
 
 | Setting | Environment variable | Meaning |
 | --- | --- | --- |
-| `bff.features.journey-enabled` | `BFF_JOURNEY_ENABLED` | Off: every operation answers 503 |
+| `bff.features.journey-enabled` | `BFF_JOURNEY_ENABLED` | Off: every operation answers 503, except suspending and objecting (below) |
 | `bff.services.*` | `BFF_ONBOARDING_URL`, ..., `BFF_CLIENT_SECRET` | Owners, token endpoint and client |
+
+Blocking a stolen device or a false recovery has no switch
+([SAD-005](../../docs/architecture/SAD-005-credential-recovery.md) Deployment): the code for it, its
+confirmation, the suspension, and the challenge and objection of an earlier device are served with
+the journey switched off too.
 
 Time limits: 2 seconds to connect, 20 seconds for a step, 60 for a file; one circuit breaker for
 each owner.

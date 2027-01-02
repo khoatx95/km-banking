@@ -169,4 +169,30 @@ class TextsIT extends Stack {
                 "{\"purpose\":\"BIOMETRIC\",\"textVersion\":\"local-1\"}"
                     .getBytes(StandardCharsets.UTF_8)));
   }
+
+  private HttpResponse<String> recoveryConsent(String body) {
+    return send(
+        json(customer("/v1/recoveries/" + ID + "/consents"), "POST", body)
+            .header("Idempotency-Key", "k"));
+  }
+
+  @Test
+  @Tag("API-001")
+  @Tag("INPUT-01")
+  void theConsentToRecoveryHasItsOwnText() {
+    var answer = send(request("/v1/recovery-consent-text").GET());
+
+    assertThat(answer.statusCode()).isEqualTo(200);
+    assertThat(Contracts.problems("RecoveryText", answer.body())).isEmpty();
+    var text = Contracts.JSON.readTree(answer.body());
+    assertThat(text.get("digest").asString())
+        .isEqualTo(Upstream.hash(text.get("text").asString().getBytes(StandardCharsets.UTF_8)));
+    var old = recoveryConsent("{\"textVersion\":\"local-0\"}");
+    assertThat(old.statusCode()).isEqualTo(422);
+    assertThat(old.body()).contains("\"reason\":\"TEXT_NOT_CURRENT\"");
+    for (String body : new String[] {"{}", "null", "{\"textVersion\":\"local-1\",\"a\":1}"}) {
+      assertThat(recoveryConsent(body).statusCode()).as(body).isEqualTo(400);
+    }
+    assertThat(IDENTITY.received).isEmpty();
+  }
 }

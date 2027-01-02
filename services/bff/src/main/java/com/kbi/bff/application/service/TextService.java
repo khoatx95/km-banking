@@ -52,4 +52,18 @@ public class TextService implements ReadTextsUseCase {
       throw new RefusedException(Refusal.TEXT_NOT_CURRENT);
     }
   }
+
+  @Override
+  public ConsentText recoveryText() {
+    return consents.recovery();
+  }
+
+  @Override
+  public void requireCurrentRecovery(@Nullable String authorization, Optional<String> textVersion) {
+    CustomerProof.require(authorization);
+    String version = textVersion.orElseThrow(() -> new RefusedException(Refusal.INVALID));
+    if (!consents.recovery().version().equals(version)) {
+      throw new RefusedException(Refusal.TEXT_NOT_CURRENT);
+    }
+  }
 }

@@ -7,4 +7,7 @@ import java.util.List;
 public interface ConsentCatalog {
   /** All of them. */
   List<ConsentText> current();
+
+  /** The text of the consent to a recovery (PRD-005 FR-010). */
+  ConsentText recovery();
 }

@@ -27,6 +27,17 @@ class CompatibilityIT {
           Map.entry("Challenge", "identity"),
           Map.entry("Signature", "identity"),
           Map.entry("StepToken", "identity"),
+          Map.entry("Authentication", "identity"),
+          Map.entry("AuthenticationOutcome", "identity"),
+          Map.entry("CreationOptions", "identity"),
+          Map.entry("Credential", "identity"),
+          Map.entry("OldDeviceChallenge", "identity"),
+          Map.entry("Recovery", "identity"),
+          Map.entry("RecoveryConsentText", "identity"),
+          Map.entry("RecoveryProof", "identity"),
+          Map.entry("RecoveryPurpose", "identity"),
+          Map.entry("RecoveryStart", "identity"),
+          Map.entry("Suspension", "identity"),
           Map.entry("File", "document"),
           Map.entry("PushTarget", "notification"));
 
@@ -47,7 +58,8 @@ class CompatibilityIT {
         .containsExactlyInAnyOrderElementsOf(
             java.util.stream.Stream.concat(
                     OWNERS.keySet().stream(),
-                    java.util.stream.Stream.of("ConsentTexts", "Problem", "TermsText"))
+                    java.util.stream.Stream.of(
+                        "ConsentTexts", "Problem", "RecoveryText", "TermsText"))
                 .toList());
   }
 }

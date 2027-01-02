@@ -22,9 +22,11 @@ class LimitsIT extends Stack {
   @Tag("CON-007")
   @Tag("OBS-002")
   void theEleventhPasswordAndTheHundredAndFirstRequestGet429() {
-    for (int ask = 0; ask < 10; ask++) {
+    for (int ask = 0; ask < 9; ask++) {
       assertThat(post(PASSWORDS, "{}").statusCode()).isEqualTo(200);
     }
+    // A code for a recovery counts against the same limit (PRD-005 FR-002).
+    assertThat(post("/api/v1/recovery-verifications", "{}").statusCode()).isEqualTo(200);
 
     var eleventh = post(PASSWORDS, "{}");
     var encoded = post("/api/v1/phone%2Dverifications", "{}");
@@ -33,6 +35,7 @@ class LimitsIT extends Stack {
     assertThat(Long.parseLong(eleventh.headers().firstValue("Retry-After").orElseThrow()))
         .isBetween(3500L, 3600L);
     assertThat(encoded.statusCode()).isEqualTo(429);
+    assertThat(post("/api/v1/recovery-verifications/", "{}").statusCode()).isEqualTo(429);
     assertThat(APP.received).hasSize(10);
 
     // Ten requests are used; at the same time, exactly 90 of the next 120 are admitted.

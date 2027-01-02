@@ -132,6 +132,14 @@ The realm role `support` and its page are part of a later step, so until then no
 | Unanswered commands | Sent again after 1, 2, 4 ... minutes, then hourly, until the answer or the end of the step | SAD-005 Retries |
 | Start of the wait | `identity` has the use case; the event that calls it is pending | [DEC-048](DEC-048-recovery-message-sent-event.md) |
 
+### The API of the app
+
+| Topic | Choice | Reason |
+|---|---|---|
+| Consent text | Its own operation, `GET /v1/recovery-consent-text`, not a fifth entry of `/consent-texts` | The contract of that list closes its purposes, and SAD-005 adds no major version |
+| Journey switched off | Also served: the code for a recovery or suspension and its confirmation, the suspension, the challenge and the objection of an earlier device | SAD-005 names the code, the suspension and the objection. The challenge is part of the objection, and `bff` does not read its purpose from the body |
+| Journey switched off | Confirmation with an earlier device and authentication stay off | SAD-005 does not name them, and a refused one harms nobody |
+
 ## Trade-offs
 
 | Option | Benefits | Costs and risks | Requirements satisfied or unmet |

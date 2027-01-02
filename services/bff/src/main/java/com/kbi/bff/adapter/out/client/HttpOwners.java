@@ -68,7 +68,7 @@ public class HttpOwners implements Owners {
     OwnerPaths.Call call = OwnerPaths.of(step);
     var content = request.content();
     var body = new SentBody(content.stream(), content.length());
-    RestClient client = step == Step.UPLOAD ? files : steps;
+    RestClient client = step == Step.UPLOAD || step == Step.RECOVERY_UPLOAD ? files : steps;
     var spec =
         client
             .method(call.method())

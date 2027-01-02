@@ -32,9 +32,17 @@ class TextController {
 
   record ConsentResponses(List<ConsentResponse> texts) {}
 
+  record RecoveryText(String version, String digest, String text) {}
+
   @GetMapping("/consent-texts")
   ConsentResponses consentTexts() {
     return new ConsentResponses(texts.consentTexts().stream().map(ConsentResponse::of).toList());
+  }
+
+  @GetMapping("/recovery-consent-text")
+  RecoveryText recoveryConsentText() {
+    var consent = texts.recoveryText();
+    return new RecoveryText(consent.version(), consent.digest(), consent.text());
   }
 
   @GetMapping("/applications/{applicationId}/terms")

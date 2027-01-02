@@ -8,6 +8,7 @@ import org.springframework.http.HttpMethod;
 /** Where each step is in the contract of its owner. */
 final class OwnerPaths {
   static final String APPLICATION = "/v1/applications/{applicationId}";
+  private static final String RECOVERY = "/v1/recoveries/{recoveryId}";
 
   record Call(HttpMethod method, String path) {}
 
@@ -35,7 +36,42 @@ final class OwnerPaths {
           Map.entry(Step.PUSH_TARGET, new Call(HttpMethod.PUT, APPLICATION + "/push-target")),
           Map.entry(
               Step.PUSH_RECEIPT,
-              new Call(HttpMethod.POST, APPLICATION + "/messages/{messageId}/receipt")));
+              new Call(HttpMethod.POST, APPLICATION + "/messages/{messageId}/receipt")),
+          Map.entry(
+              Step.SEND_RECOVERY_CODE, new Call(HttpMethod.POST, "/v1/recovery-verifications")),
+          Map.entry(
+              Step.CONFIRM_RECOVERY_CODE,
+              new Call(HttpMethod.POST, "/v1/recovery-verifications/{verificationId}/attempts")),
+          Map.entry(Step.SUSPEND, new Call(HttpMethod.POST, "/v1/credential-suspensions")),
+          Map.entry(Step.START_RECOVERY, new Call(HttpMethod.POST, "/v1/recoveries")),
+          Map.entry(Step.RECOVERY_CHALLENGE, new Call(HttpMethod.POST, RECOVERY + "/challenges")),
+          Map.entry(Step.RECOVERY_TOKEN, new Call(HttpMethod.POST, RECOVERY + "/tokens")),
+          Map.entry(Step.RECOVERY_STATUS, new Call(HttpMethod.GET, RECOVERY + "/status")),
+          Map.entry(
+              Step.RECOVERY_PASSKEY_OPTIONS,
+              new Call(HttpMethod.POST, RECOVERY + "/passkey-options")),
+          Map.entry(Step.RECOVERY_PASSKEY, new Call(HttpMethod.POST, RECOVERY + "/passkeys")),
+          Map.entry(Step.RECOVERY_CONSENT, new Call(HttpMethod.POST, RECOVERY + "/consents")),
+          Map.entry(Step.RECOVERY_SUBMIT, new Call(HttpMethod.POST, RECOVERY + "/submission")),
+          Map.entry(Step.RECOVERY_CANCEL, new Call(HttpMethod.POST, RECOVERY + "/cancellation")),
+          Map.entry(
+              Step.RECOVERY_UPLOAD,
+              new Call(HttpMethod.PUT, RECOVERY + "/files/{fileId}?kind={kind}")),
+          Map.entry(Step.RECOVERY_PUSH_TARGET, new Call(HttpMethod.PUT, RECOVERY + "/push-target")),
+          Map.entry(
+              Step.OLD_DEVICE_CHALLENGE,
+              new Call(HttpMethod.POST, APPLICATION + "/recovery-challenges")),
+          Map.entry(
+              Step.RECOVERY_CONFIRMATION,
+              new Call(HttpMethod.POST, APPLICATION + "/recovery-confirmations")),
+          Map.entry(
+              Step.RECOVERY_OBJECTION,
+              new Call(HttpMethod.POST, APPLICATION + "/recovery-objections")),
+          Map.entry(
+              Step.AUTHENTICATION_CHALLENGE,
+              new Call(HttpMethod.POST, APPLICATION + "/authentication-challenges")),
+          Map.entry(
+              Step.AUTHENTICATION, new Call(HttpMethod.POST, APPLICATION + "/authentications")));
 
   private OwnerPaths() {}
 

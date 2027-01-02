@@ -13,10 +13,18 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * What holds for every operation of the API: nothing is stored (PRD-004 NFR-005), a body needs a
- * length that fits its kind, and with the journey switched off nothing is served.
+ * length that fits its kind, and with the journey switched off only suspending and objecting are
+ * served.
  */
 public class ApiFilter extends OncePerRequestFilter {
-  private static final Pattern FILE = Pattern.compile("/v1/applications/[^/]+/files/[^/]+");
+  private static final Pattern FILE =
+      Pattern.compile("/v1/(applications|recoveries)/[^/]+/files/[^/]+");
+  // What blocks a stolen device or a false recovery has no switch (SAD-005 Deployment). The
+  // challenge is part of an objection; a confirmation itself stays behind the flag.
+  private static final Pattern ALWAYS =
+      Pattern.compile(
+          "/v1/recovery-verifications(/[^/]+/attempts)?|/v1/credential-suspensions"
+              + "|/v1/applications/[^/]+/recovery-(challenges|objections)");
 
   private final boolean journeyEnabled;
   private final long jsonBytes;
@@ -40,7 +48,7 @@ public class ApiFilter extends OncePerRequestFilter {
       throws ServletException, IOException {
     response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
     long largest = FILE.matcher(request.getRequestURI()).matches() ? fileBytes : jsonBytes;
-    if (!journeyEnabled) {
+    if (!journeyEnabled && !ALWAYS.matcher(request.getRequestURI()).matches()) {
       response.setHeader(HttpHeaders.RETRY_AFTER, "60");
       Problems.write(response, HttpStatus.SERVICE_UNAVAILABLE, "The journey is switched off.");
     } else if (request.getHeader(HttpHeaders.TRANSFER_ENCODING) != null) {

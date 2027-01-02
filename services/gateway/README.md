@@ -15,7 +15,7 @@ to `bff` as `/v1/**` and `/console/**` to `console`, and nothing else. It checks
 
 | Step | Rule |
 | --- | --- |
-| Limits | 100 requests a minute and 10 one-time passwords in 60 minutes for one address, else 429 with `Retry-After`. One IPv6 /64 network is one address |
+| Limits | 100 requests a minute and 10 one-time passwords in 60 minutes for one address, those of onboarding and of recovery together, else 429 with `Retry-After`. One IPv6 /64 network is one address |
 | Path | A path or query that could be read two ways answers 400: dot segments, `;`, `\`, `//` and encoded separators |
 | Body | A declared length of at most 10 MB and 64 KB; no length answers 411, a longer one 413 |
 | Headers | What the client says about the connection or a trace is removed; the gateway sets `X-Forwarded-For`, `-Proto` and `-Host` from the connection and starts the trace |

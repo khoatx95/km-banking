@@ -9,14 +9,16 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /** The address limits, the path check and the size of the body, before a route is chosen. */
 public class GuardFilter extends OncePerRequestFilter {
-  /** The operation that sends a one-time password. */
-  private static final String ONE_TIME_CODE_PATH = "/api/v1/phone-verifications";
+  /** The operations that send a one-time password, for onboarding and for a recovery. */
+  private static final Set<String> ONE_TIME_CODE_PATHS =
+      Set.of("/api/v1/phone-verifications", "/api/v1/recovery-verifications");
 
   private final AdmitRequestUseCase admission;
   private final MeterRegistry metrics;
@@ -54,7 +56,8 @@ public class GuardFilter extends OncePerRequestFilter {
   }
 
   private boolean sends(String path) {
-    return ONE_TIME_CODE_PATH.equals(path) || (ONE_TIME_CODE_PATH + "/").equals(path);
+    String collection = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
+    return ONE_TIME_CODE_PATHS.contains(collection);
   }
 
   private void refuse(HttpServletResponse response, HttpStatus status, String reason, String detail)

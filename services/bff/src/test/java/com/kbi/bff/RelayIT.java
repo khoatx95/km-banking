@@ -55,6 +55,42 @@ class RelayIT extends Stack {
             false));
   }
 
+  private static final String RECOVERY = "/v1/recoveries/" + OTHER_ID;
+
+  /** The operations of PRD-005, which reach their owners in the same way. */
+  private static List<Expected> recoveryOperations() {
+    return List.of(
+        new Expected("POST", "/v1/recovery-verifications", IDENTITY, "{\"a\":1}", false, false),
+        new Expected(
+            "POST",
+            "/v1/recovery-verifications/" + OTHER_ID + "/attempts",
+            IDENTITY,
+            "{}",
+            false,
+            false),
+        new Expected("POST", "/v1/credential-suspensions", IDENTITY, "{\"b\":2}", false, true),
+        new Expected("POST", "/v1/recoveries", IDENTITY, "{\"c\":3}", false, true),
+        new Expected("POST", RECOVERY + "/challenges", IDENTITY, "", false, false),
+        new Expected("POST", RECOVERY + "/tokens", IDENTITY, "{\"d\":4}", false, false),
+        new Expected("GET", RECOVERY + "/status", IDENTITY, "", true, false),
+        new Expected("POST", RECOVERY + "/passkey-options", IDENTITY, "", true, false),
+        new Expected("POST", RECOVERY + "/passkeys", IDENTITY, "{\"e\":5}", true, true),
+        new Expected(
+            "POST", RECOVERY + "/consents", IDENTITY, "{\"textVersion\":\"local-1\"}", true, true),
+        new Expected("POST", RECOVERY + "/submission", IDENTITY, "", true, true),
+        new Expected("POST", RECOVERY + "/cancellation", IDENTITY, "", true, true),
+        new Expected("PUT", RECOVERY + "/push-target", NOTIFICATION, "{\"f\":6}", true, false),
+        new Expected(
+            "POST", APPLICATION + "/recovery-challenges", IDENTITY, "{\"g\":7}", false, false),
+        new Expected(
+            "POST", APPLICATION + "/recovery-confirmations", IDENTITY, "{\"h\":8}", false, true),
+        new Expected(
+            "POST", APPLICATION + "/recovery-objections", IDENTITY, "{\"i\":9}", false, true),
+        new Expected(
+            "POST", APPLICATION + "/authentication-challenges", IDENTITY, "", false, false),
+        new Expected("POST", APPLICATION + "/authentications", IDENTITY, "{}", false, false));
+  }
+
   @Test
   @Tag("API-001")
   @Tag("EXT-001")
@@ -63,7 +99,9 @@ class RelayIT extends Stack {
   @Tag("EXT-004")
   @Tag("EXT-005")
   void everyOperationReachesItsOwnerWithItsProof() {
-    for (Expected expected : operations()) {
+    var all = new java.util.ArrayList<>(operations());
+    all.addAll(recoveryOperations());
+    for (Expected expected : all) {
       var request = expected.customer() ? customer(expected.path()) : request(expected.path());
       if (expected.key()) {
         request.header("Idempotency-Key", "key-of-the-app");

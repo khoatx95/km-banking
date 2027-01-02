@@ -31,7 +31,16 @@ public final class YamlConsentCatalog implements ConsentCatalog {
 
   @Override
   public List<ConsentText> current() {
-    return texts;
+    return texts.stream().filter(text -> text.purpose() != ConsentPurpose.RECOVERY).toList();
+  }
+
+  @Override
+  public ConsentText recovery() {
+    // The start refuses a list without it.
+    return texts.stream()
+        .filter(text -> text.purpose() == ConsentPurpose.RECOVERY)
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("no consent text for a recovery"));
   }
 
   private static List<ConsentText> read(Resource list) {

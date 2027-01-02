@@ -5,9 +5,9 @@ info:
   description: 'The one API for the app (PRD-004 FR-004, SAD-004). bff keeps the paths of the owning service and
     relays
 
-    each step there once: with its own service token for the five steps before the app has a step token,
-
-    and with the step token of the app for everything else (FR-005). The gateway serves these paths under
+    each step there once: with its own service token where the app has no token yet or a signature in the
+    body is the proof, and with the step token or recovery token of the app for everything else (FR-005,
+    SAD-005). The gateway serves these paths under
 
     /api. An error keeps the status of the owner and a listed reason code, never its text (FR-009). With
 
@@ -25,6 +25,8 @@ tags:
   description: Steps of an application
 - name: device
   description: What the device sends
+- name: recovery
+  description: Suspending and replacing credentials, and signing in
 - name: texts
   description: What the customer agrees to
 paths:
@@ -805,8 +807,822 @@ paths:
                 $ref: '#/components/schemas/ConsentTexts'
         '503':
           $ref: '#/components/responses/Problem'
+  /v1/recovery-consent-text:
+    get:
+      tags:
+      - texts
+      operationId: getRecoveryConsentText
+      summary: The consent text of a recovery
+      description: The text that the customer agrees to before the captures of a recovery.
+      security: []
+      responses:
+        '200':
+          description: The current text.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryText'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recovery-verifications:
+    post:
+      tags:
+      - start
+      operationId: sendRecoveryCode
+      summary: Send a one-time password for a suspension or a recovery
+      description: Send a one-time password for a suspension or a recovery. Relayed to identity.
+      x-idempotency: repeatable
+      x-idempotency-reason: A repeat sends another code, within five a number and hour.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneNumber'
+      responses:
+        '201':
+          description: The code will be sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeSent'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recovery-verifications/{verificationId}/attempts:
+    post:
+      tags:
+      - start
+      operationId: confirmRecoveryCode
+      summary: Confirm the one-time password
+      description: Confirm the one-time password. Relayed to identity.
+      x-idempotency: repeatable
+      x-idempotency-reason: A confirmed number stays confirmed; a wrong entry counts against the limit of the code.
+      security: []
+      parameters:
+      - name: verificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Code'
+      responses:
+        '204':
+          description: The number is verified.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/credential-suspensions:
+    post:
+      tags:
+      - recovery
+      operationId: suspendOwnCredentials
+      summary: Suspend the device key and passkey of the customer
+      description: Suspend the device key and passkey of the customer. Relayed to identity.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Suspension'
+      responses:
+        '204':
+          description: The credentials do not work.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries:
+    post:
+      tags:
+      - recovery
+      operationId: startRecovery
+      summary: Start a recovery
+      description: Start a recovery. Relayed to identity.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryStart'
+      responses:
+        '201':
+          description: The recovery, new or the open one of this device.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recovery'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/challenges:
+    post:
+      tags:
+      - recovery
+      operationId: createRecoveryChallenge
+      summary: A challenge for the new device
+      description: A challenge for the new device. Relayed to identity.
+      x-idempotency: repeatable
+      x-idempotency-reason: Each repeat gives a new challenge.
+      security: []
+      parameters:
+      - name: recoveryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '201':
+          description: Sign its bytes with the new device key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Challenge'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/tokens:
+    post:
+      tags:
+      - recovery
+      operationId: createRecoveryToken
+      summary: A recovery token for a signed challenge
+      description: A recovery token for a signed challenge. Relayed to identity.
+      x-idempotency: repeatable
+      x-idempotency-reason: A challenge is used once, so a repeat is refused without effect.
+      security: []
+      parameters:
+      - name: recoveryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Signature'
+      responses:
+        '201':
+          description: Valid for five minutes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StepToken'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/status:
+    get:
+      tags:
+      - recovery
+      operationId: getRecoveryStatus
+      summary: Where the recovery is
+      description: Where the recovery is. Relayed to identity.
+      security:
+      - recoveryStep: []
+      parameters:
+      - name: recoveryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The status and what to do next.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recovery'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/passkey-options:
+    post:
+      tags:
+      - recovery
+      operationId: recoveryPasskeyOptions
+      summary: Options for the new passkey
+      description: Options for the new passkey. Relayed to identity.
+      x-idempotency: repeatable
+      x-idempotency-reason: Each repeat gives a new challenge and replaces nothing that works.
+      security:
+      - recoveryStep: []
+      parameters:
+      - name: recoveryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The options of the WebAuthn registration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreationOptions'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/passkeys:
+    post:
+      tags:
+      - recovery
+      operationId: registerRecoveryPasskey
+      summary: Register the new passkey
+      description: Register the new passkey. Relayed to identity.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      security:
+      - recoveryStep: []
+      parameters:
+      - name: recoveryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credential'
+      responses:
+        '204':
+          description: The passkey is stored.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/consents:
+    post:
+      tags:
+      - recovery
+      operationId: recordRecoveryConsent
+      summary: Consent to the processing of the captures
+      description: Consent to the processing of the captures. Relayed to identity.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      security:
+      - recoveryStep: []
+      parameters:
+      - name: recoveryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryConsentText'
+      responses:
+        '200':
+          description: The consent is recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recovery'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/submission:
+    post:
+      tags:
+      - recovery
+      operationId: submitRecovery
+      summary: Submit the evidence
+      description: Submit the evidence. Relayed to identity.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      security:
+      - recoveryStep: []
+      parameters:
+      - name: recoveryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The checks run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recovery'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/cancellation:
+    post:
+      tags:
+      - recovery
+      operationId: cancelRecovery
+      summary: Cancel the recovery
+      description: Cancel the recovery. Relayed to identity.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      security:
+      - recoveryStep: []
+      parameters:
+      - name: recoveryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The recovery is cancelled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recovery'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/files/{fileId}:
+    put:
+      tags:
+      - device
+      operationId: uploadRecoveryFile
+      summary: Upload a capture of a recovery
+      description: Upload a capture of a recovery. Relayed to document.
+      security:
+      - recoveryStep: []
+      parameters:
+      - name: recoveryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: kind
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - SELFIE
+          - PORTRAIT
+          - CHIP
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              contentMediaType: application/octet-stream
+              maxLength: 10485760
+          image/png:
+            schema:
+              type: string
+              contentMediaType: application/octet-stream
+              maxLength: 10485760
+          application/json:
+            schema:
+              type: string
+              contentMediaType: application/octet-stream
+              maxLength: 10485760
+      responses:
+        '200':
+          description: The stored file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/File'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/push-target:
+    put:
+      tags:
+      - device
+      operationId: setRecoveryPushTarget
+      summary: Where the new device of a recovery takes push messages
+      description: Where the new device of a recovery takes push messages. Relayed to notification.
+      security:
+      - recoveryStep: []
+      parameters:
+      - name: recoveryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushTarget'
+      responses:
+        '204':
+          description: Stored.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/recovery-challenges:
+    post:
+      tags:
+      - recovery
+      operationId: createOldDeviceChallenge
+      summary: A challenge for the old device
+      description: A challenge for the old device. Relayed to identity.
+      x-idempotency: repeatable
+      x-idempotency-reason: Each repeat gives a new challenge.
+      security: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryPurpose'
+      responses:
+        '201':
+          description: The challenge and the recovery it is for.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OldDeviceChallenge'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/recovery-confirmations:
+    post:
+      tags:
+      - recovery
+      operationId: confirmRecovery
+      summary: Confirm a recovery with an earlier credential
+      description: Confirm a recovery with an earlier credential. Relayed to identity.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      security: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryProof'
+      responses:
+        '204':
+          description: The confirmation is recorded.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/recovery-objections:
+    post:
+      tags:
+      - recovery
+      operationId: objectToRecovery
+      summary: Object to a recovery with an earlier credential
+      description: Object to a recovery with an earlier credential. Relayed to identity.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      security: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryProof'
+      responses:
+        '204':
+          description: The objection is recorded.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/authentication-challenges:
+    post:
+      tags:
+      - recovery
+      operationId: createAuthenticationChallenge
+      summary: A challenge for an authentication
+      description: A challenge for an authentication. Relayed to identity.
+      x-idempotency: repeatable
+      x-idempotency-reason: Each repeat gives a new challenge.
+      security: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '201':
+          description: Sign it with both keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Challenge'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/authentications:
+    post:
+      tags:
+      - recovery
+      operationId: checkAuthentication
+      summary: Check an authentication
+      description: Check an authentication. Relayed to identity.
+      x-idempotency: repeatable
+      x-idempotency-reason: A challenge is used once, so a repeat is refused without effect.
+      security: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Authentication'
+      responses:
+        '200':
+          description: Accepted or refused, without a reason.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationOutcome'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '411':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
 components:
   securitySchemes:
+    recoveryStep:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The recovery token of identity; the owner of the step checks it.
     customerStep:
       type: http
       scheme: bearer
@@ -829,6 +1645,205 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    Authentication:
+      type: object
+      additionalProperties: false
+      required:
+      - challengeId
+      - signature
+      - assertion
+      properties:
+        challengeId:
+          x-proof:
+            owner: identity
+            lifetime: PT5M
+            use: once
+          type: string
+          format: uuid
+        signature:
+          type: string
+          pattern: ^[A-Za-z0-9+/]{40,200}={0,2}$
+        assertion:
+          type: object
+          description: AuthenticationResponseJSON of WebAuthn.
+    AuthenticationOutcome:
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      properties:
+        outcome:
+          type: string
+          enum:
+          - ACCEPTED
+          - REFUSED
+    CreationOptions:
+      type: object
+      description: PublicKeyCredentialCreationOptions of WebAuthn.
+    Credential:
+      type: object
+      description: RegistrationResponseJSON of WebAuthn.
+    OldDeviceChallenge:
+      type: object
+      additionalProperties: false
+      required:
+      - recoveryId
+      - challengeId
+      - challenge
+      - expiresAt
+      properties:
+        recoveryId:
+          type: string
+          format: uuid
+        challengeId:
+          type: string
+          format: uuid
+        challenge:
+          type: string
+          maxLength: 64
+        expiresAt:
+          type: string
+          format: date-time
+    Recovery:
+      type: object
+      additionalProperties: false
+      required:
+      - recoveryId
+      - status
+      - nextAction
+      - reason
+      - applicationId
+      properties:
+        recoveryId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - STARTED
+          - CHECKING
+          - IN_REVIEW
+          - WAITING
+          - COMPLETED
+          - REJECTED
+          - EXPIRED
+          - CANCELLED
+        nextAction:
+          type: string
+          enum:
+          - REGISTER_PASSKEY
+          - GIVE_CONSENT
+          - SUBMIT_EVIDENCE
+          - WAIT
+          - SIGN_IN
+          - NONE
+        reason:
+          type:
+          - string
+          - 'null'
+          description: The same words whatever sent the recovery to review or back.
+          enum:
+          - CAPTURE_AGAIN
+          - UNDER_REVIEW
+          - IDENTITY_NOT_CONFIRMED
+          - null
+        applicationId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Named only once the recovery is completed.
+    RecoveryConsentText:
+      type: object
+      additionalProperties: false
+      required:
+      - textVersion
+      properties:
+        textVersion:
+          x-proof:
+            owner: bff
+            lifetime: current
+            use: repeatable
+          type: string
+          pattern: ^[A-Za-z0-9_.-]{1,40}$
+    RecoveryProof:
+      type: object
+      additionalProperties: false
+      description: A signature of the device key or a passkey assertion, and not both.
+      required:
+      - challengeId
+      properties:
+        challengeId:
+          x-proof:
+            owner: identity
+            lifetime: PT5M
+            use: once
+          type: string
+          format: uuid
+        signature:
+          type: string
+          pattern: ^[A-Za-z0-9+/]{40,200}={0,2}$
+        assertion:
+          type: object
+          description: The authentication response of the authenticator.
+    RecoveryPurpose:
+      type: object
+      additionalProperties: false
+      required:
+      - purpose
+      properties:
+        purpose:
+          type: string
+          enum:
+          - CONFIRM
+          - OBJECT
+    RecoveryStart:
+      type: object
+      additionalProperties: false
+      required:
+      - verificationId
+      - deviceKey
+      properties:
+        verificationId:
+          x-proof:
+            owner: identity
+            lifetime: PT30M
+            use: once
+          type: string
+          format: uuid
+        deviceKey:
+          type: string
+          pattern: ^[A-Za-z0-9+/]{40,1000}={0,2}$
+    Suspension:
+      type: object
+      additionalProperties: false
+      required:
+      - verificationId
+      properties:
+        verificationId:
+          x-proof:
+            owner: identity
+            lifetime: PT30M
+            use: repeatable
+          type: string
+          format: uuid
+    RecoveryText:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      - digest
+      - text
+      properties:
+        version:
+          type: string
+          pattern: ^[A-Za-z0-9_.-]{1,40}$
+        digest:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        text:
+          type: string
+          maxLength: 4000
     Application:
       type: object
       additionalProperties: false

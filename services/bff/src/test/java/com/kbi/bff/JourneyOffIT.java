@@ -26,4 +26,29 @@ class JourneyOffIT extends Stack {
     assertThat(ONBOARDING.received).isEmpty();
     assertThat(KEYCLOAK.received).isEmpty();
   }
+
+  @Test
+  @Tag("CFG-007")
+  void suspendingAndObjectingHaveNoSwitch() {
+    String application = "/v1/applications/" + ID;
+    for (var answer :
+        java.util.List.of(
+            send(json(request("/v1/recovery-verifications"), "POST", "{}")),
+            send(json(request("/v1/recovery-verifications/" + ID + "/attempts"), "POST", "{}")),
+            send(
+                json(request("/v1/credential-suspensions"), "POST", "{}")
+                    .header("Idempotency-Key", "k")),
+            send(json(request(application + "/recovery-challenges"), "POST", "{}")),
+            send(
+                json(request(application + "/recovery-objections"), "POST", "{}")
+                    .header("Idempotency-Key", "k")))) {
+      assertThat(answer.statusCode()).isEqualTo(200);
+    }
+
+    var recovery =
+        send(json(request("/v1/recoveries"), "POST", "{}").header("Idempotency-Key", "k"));
+
+    assertThat(recovery.statusCode()).isEqualTo(503);
+    assertThat(IDENTITY.received).hasSize(5);
+  }
 }

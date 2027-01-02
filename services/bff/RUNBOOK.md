@@ -24,7 +24,9 @@ python3 scripts/deliver-local.py bff
 Delivery issues the certificate, creates the Keycloak client `bff` with its two audiences and starts
 the service. Stop with `docker stop kbi-local-bff-1`; it finishes the requests in hand within 20
 seconds. To stop the app without stopping the service, set `BFF_JOURNEY_ENABLED=false` and deliver:
-every operation answers 503, and the console and running workflows continue.
+every operation answers 503, and the console and running workflows continue. Suspending credentials
+and objecting to a recovery stay served, with the one-time password that they need: a customer can
+still block a stolen device. To stop new recoveries only, set `IDENTITY_RECOVERY_ENABLED=false`.
 
 ## Health and diagnostics
 
@@ -43,7 +45,7 @@ every operation answers 503, and the console and running workflows continue.
 | Steps of one area answer 503 | Its owner is down, slow, or its breaker is open | Check that service; the breaker tries again after 10 seconds |
 | Start, phone verification and step token answer 503, other steps work | bff gets no token of its own, or the owner refuses it | Check Keycloak and the client `bff`; deliver again if the secret changed |
 | `the text of the terms does not have the digest that is sent for signing` | `onboarding` and `document` are configured with different terms | Give both the same approved version and text, then deliver them |
-| Every operation answers 503 "The journey is switched off." | `BFF_JOURNEY_ENABLED` is false | Set it and deliver |
+| Operations answer 503 "The journey is switched off." | `BFF_JOURNEY_ENABLED` is false | Set it and deliver |
 | The start fails with `every purpose needs a consent text` or `a consent text needs ...` | A consent text is missing or not approved | Correct `consent.yaml` and release |
 
 ## Backup and restore

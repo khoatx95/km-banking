@@ -9,5 +9,10 @@ public enum ConsentPurpose {
   /** Comparing the face with the document. */
   BIOMETRIC,
   /** Checking the data with the national population database. */
-  NATIONAL_ID_DATA
+  NATIONAL_ID_DATA,
+  /**
+   * Processing the captures of a recovery (PRD-005 FR-010). Its text is read apart from those of
+   * onboarding, whose list of purposes the contract of the app closes.
+   */
+  RECOVERY
 }

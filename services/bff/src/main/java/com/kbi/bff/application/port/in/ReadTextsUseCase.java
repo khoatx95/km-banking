@@ -23,4 +23,10 @@ public interface ReadTextsUseCase {
    * @param choice what the app sent; empty when it cannot be read
    */
   void requireCurrent(@Nullable String authorization, Optional<ConsentChoice> choice);
+
+  /** The text of the consent to a recovery. */
+  ConsentText recoveryText();
+
+  /** Refuses a recovery consent without the token or with another than the current version. */
+  void requireCurrentRecovery(@Nullable String authorization, Optional<String> textVersion);
 }

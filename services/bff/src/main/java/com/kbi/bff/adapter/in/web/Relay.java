@@ -7,13 +7,16 @@ import com.kbi.bff.application.port.in.RelayStepUseCase;
 import com.kbi.bff.domain.Step;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 
 /** Turns a request of the app into a step, and the owner's success back into an answer. */
 @Component
@@ -39,6 +42,17 @@ class Relay {
             ? Content.none()
             : new Content(request.getContentType(), body.length, new ByteArrayInputStream(body));
     return send(step, request, idempotencyKey, content, names(ids));
+  }
+
+  /** A file, which is read from the connection while it is sent on and kept nowhere. */
+  ResponseEntity<byte[]> file(Step step, HttpServletRequest request, List<String> ids)
+      throws IOException {
+    long length = request.getContentLengthLong();
+    if (length <= 0) {
+      throw new ResponseStatusException(HttpStatus.LENGTH_REQUIRED, "The file needs a length.");
+    }
+    var content = new Content(request.getContentType(), length, request.getInputStream());
+    return send(step, request, null, content, ids);
   }
 
   ResponseEntity<byte[]> send(
