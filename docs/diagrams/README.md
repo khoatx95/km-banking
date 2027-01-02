@@ -7,15 +7,12 @@ flows below.
 
 ## State of the diagrams
 
-- They are a snapshot, made from the code, the migrations and the Compose file at commit `217abf9`,
-  plus the `review` service at commit `a79fed7`, which was not on `dev` at that time.
+- They are a snapshot, made from the code, the migrations and the Compose file at commit `ff4f840`.
 - They are explanations, not a source of rules. The approved [PRDs](../prd/README.md) and
   [architecture documents](../architecture/README.md) and the
   [C4 model](../../knowledge/architecture/c4/workspace.dsl) take precedence. No check compares the images
   with the code.
-- The diagrams mark the provisioning and notification services, the mobile app with its BFF and the
-  review console as not built. The two services, the BFF and the console have been built since; the
-  diagrams have not been redrawn. The mobile app is still not built.
+- The mobile app is not built. The diagrams mark it; in the local stack a test client does its steps.
 
 ## Architecture
 
@@ -37,6 +34,11 @@ flows below.
 | S-8 | [review: cases decided by two people](1-architecture/14-service-review.png) |
 | S-9 | [integration: every outside system behind an adapter](1-architecture/15-service-integration.png) |
 | S-10 | [audit: the log that shows every change](1-architecture/16-service-audit.png) |
+| S-11 | [provisioning: the customer record and the account](1-architecture/17-service-provisioning.png) |
+| S-12 | [notification: push, SMS and email](1-architecture/18-service-notification.png) |
+| S-13 | [gateway: the only way in](1-architecture/19-service-gateway.png) |
+| S-14 | [bff: the API of the mobile app](1-architecture/20-service-bff.png) |
+| S-15 | [console: the pages for staff](1-architecture/21-service-console.png) |
 
 ## Entity relationship
 
@@ -53,6 +55,9 @@ flows below.
 | ER-8 | [Review database](2-entity-relationship/08-review.png) |
 | ER-9 | [Integration database](2-entity-relationship/09-integration.png) |
 | ER-10 | [Audit database](2-entity-relationship/10-audit.png) |
+| ER-11 | [Provisioning database](2-entity-relationship/11-provisioning.png) |
+| ER-12 | [Notification database](2-entity-relationship/12-notification.png) |
+| ER-13 | [Console database](2-entity-relationship/13-console.png) |
 
 ## Use case flows
 
@@ -94,6 +99,8 @@ flows below.
 | ONB-7 | [Take in a result](3-flows/02-onboarding/ONB-7-take-in-a-result.png) |
 | ONB-8 | [Run due timers and resend commands](3-flows/02-onboarding/ONB-8-run-due-timers-and-resend-commands.png) |
 | ONB-9 | [Retry or abandon after a failure](3-flows/02-onboarding/ONB-9-retry-or-abandon-after-a-failure.png) |
+| ONB-10 | [Show and accept the terms](3-flows/02-onboarding/ONB-10-show-and-accept-the-terms.png) |
+| ONB-11 | [List stopped applications](3-flows/02-onboarding/ONB-11-list-stopped-applications.png) |
 
 ### application
 
@@ -113,6 +120,7 @@ flows below.
 | DOC-4 | [Finish the signing](3-flows/04-document/DOC-4-finish-the-signing.png) |
 | DOC-5 | [Void the signed terms](3-flows/04-document/DOC-5-void-the-signed-terms.png) |
 | DOC-6 | [Erase the files](3-flows/04-document/DOC-6-erase-the-files.png) |
+| DOC-7 | [Show the terms](3-flows/04-document/DOC-7-show-the-terms.png) |
 
 ### ekyc
 
@@ -169,6 +177,50 @@ flows below.
 | AUD-7 | [Watch the erasures](3-flows/10-audit/AUD-7-watch-the-erasures.png) |
 | AUD-8 | [Remove ended months](3-flows/10-audit/AUD-8-remove-ended-months.png) |
 | AUD-9 | [Check a restored backup](3-flows/10-audit/AUD-9-check-a-restored-backup.png) |
+
+### provisioning
+
+| ID | Diagram |
+|---|---|
+| PRV-1 | [Open the account](3-flows/11-provisioning/PRV-1-open-the-account.png) |
+| PRV-2 | [Keep and check the evidence](3-flows/11-provisioning/PRV-2-keep-and-check-the-evidence.png) |
+| PRV-3 | [Close the account](3-flows/11-provisioning/PRV-3-close-the-account.png) |
+| PRV-4 | [Show the state of an opening](3-flows/11-provisioning/PRV-4-show-the-state-of-an-opening.png) |
+
+### notification
+
+| ID | Diagram |
+|---|---|
+| NTF-1 | [Plan the messages of a status](3-flows/12-notification/NTF-1-plan-the-messages-of-a-status.png) |
+| NTF-2 | [Send what is due](3-flows/12-notification/NTF-2-send-what-is-due.png) |
+| NTF-3 | [Register the push target and confirm a push](3-flows/12-notification/NTF-3-register-the-push-target-and-confirm-a-push.png) |
+
+### gateway
+
+| ID | Diagram |
+|---|---|
+| GTW-1 | [Admit a request](3-flows/13-gateway/GTW-1-admit-a-request.png) |
+| GTW-2 | [Route a request](3-flows/13-gateway/GTW-2-route-a-request.png) |
+
+### bff
+
+| ID | Diagram |
+|---|---|
+| BFF-1 | [Pass on a step](3-flows/14-bff/BFF-1-pass-on-a-step.png) |
+| BFF-2 | [Show the terms](3-flows/14-bff/BFF-2-show-the-terms.png) |
+| BFF-3 | [Show the consent texts and check a consent](3-flows/14-bff/BFF-3-show-the-consent-texts-and-check-a-consent.png) |
+
+### console
+
+| ID | Diagram |
+|---|---|
+| CON-1 | [Sign in](3-flows/15-console/CON-1-sign-in.png) |
+| CON-2 | [Call a service as the person](3-flows/15-console/CON-2-call-a-service-as-the-person.png) |
+| CON-3 | [End a session](3-flows/15-console/CON-3-end-a-session.png) |
+| CON-4 | [Work on a case](3-flows/15-console/CON-4-work-on-a-case.png) |
+| CON-5 | [Recover a stopped application](3-flows/15-console/CON-5-recover-a-stopped-application.png) |
+| CON-6 | [Search the log and handle legal holds](3-flows/15-console/CON-6-search-the-log-and-handle-legal-holds.png) |
+| CON-7 | [Propose and approve a blocklist](3-flows/15-console/CON-7-propose-and-approve-a-blocklist.png) |
 
 ## Order of the use cases in practice
 
