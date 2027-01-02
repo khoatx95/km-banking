@@ -2,10 +2,13 @@
 id: PRD-005
 title: Credential Recovery
 service: identity
-status: draft
+status: approved
 owner: Repository owner
 reviewers:
   - Repository owner (security review)
+approvers:
+  - Repository owner
+approved_at: 2027-01-02
 target_release: 0.3.0
 security_impact: true
 data_classification: restricted
