@@ -91,7 +91,9 @@ final class Containers {
                 "onboarding.credential-disable-requested.v1",
                 "onboarding.status-changed.v1",
                 "provisioning.account-closed.v1",
-                "audit.legal-hold-changed.v1")
+                "audit.legal-hold-changed.v1",
+                "ekyc.recovery-checked.v1",
+                "review.recovery-decided.v1")
             .map(name -> new NewTopic(name, 3, (short) 1))
             .toList();
     try (Admin admin =

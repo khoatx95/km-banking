@@ -22,7 +22,9 @@ public class EventContract {
           "CredentialDisableRequested",
           "StatusChanged",
           "AccountClosed",
-          "LegalHoldChanged");
+          "LegalHoldChanged",
+          "RecoveryChecked",
+          "RecoveryDecided");
 
   private final JsonMapper json;
   private final Map<String, Schema> schemas;

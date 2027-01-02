@@ -49,6 +49,8 @@ while it is still valid (3 minutes).
 - Identity metrics: `kbi.identity.codes.requested`, `.codes.limited`, `.step.tokens`,
   `.proofs.refused`, `.erasures`, `.suspensions` (label `cause`: `CUSTOMER`, `SUPPORT`),
   `.authentications` (label `outcome`: `ACCEPTED`, `REFUSED`).
+- Recovery metrics: `kbi.identity.recoveries.started`, `.finished` (label `status`), `.objections` (label `source`),
+  `.duration` (label `step`: the status that ended), `.two.accounts`, `.overdue`.
 
 ## Common failures
 
@@ -56,7 +58,13 @@ while it is still valid (3 minutes).
 | --- | --- | --- |
 | A customer gets no code | The message could not be sent, or the number had 5 codes within 60 minutes | Check `integration`; a waiting code is sent again every 15 seconds while it is valid |
 | `codes.limited` rises | Someone asks for codes faster than the limit | Check the calls of the BFF; the limit of a number ends by itself |
-| A customer gets no challenge or step token (404) | Their credentials are suspended, or their application has no binding | Check the audit trail of the application for `credentials-suspended` and `credentials-suspension-requested`. No operation ends a suspension (PRD-005 FR-004); only a completed recovery will |
+| A customer gets no challenge or step token (404) | Their credentials are suspended, or their application has no binding | Check the audit trail of the application for `credentials-suspended` and `credentials-suspension-requested`. No operation ends a suspension (PRD-005 FR-004); only a completed recovery does |
+| Alert `RecoveryObjection` | A customer or support objected to a recovery | It is in review, or goes there when its checks end. Look at the audit trail of the application and at the case in `console`; a wave can mean that SIM cards were taken over |
+| Alert `IdentityRecoveryErasureOverdue` | Expired or cancelled recoveries are older than 31 days | Check that the erasure job runs and that no statement of `erase_recovery` fails |
+| A recovery stays in `WAITING` | The wait starts with the first accepted message about it (PRD-005 FR-025) | Until DEC-048 is decided nothing reports the message, so the wait does not start by itself |
+| A recovery stays in `CHECKING` or `IN_REVIEW` | A command is not answered | It is sent again after 1, 2, 4 ... minutes and then hourly; check `ekyc`, `review` and the connector. After 24 hours without an answer of the checks it goes back to `STARTED` |
+| A start answers 503 with no fault elsewhere | The feature flag is off | Expected outside the local stack (PRD-005 Rollout) |
+| `recoveries.two.accounts` rises | A customer has two open accounts | It must not happen; check the subject's applications |
 | `suspensions` rises | Many customers or support suspend credentials | Check the audit trail for who asked; a wave can mean fraud, or a support account that is misused |
 | `proofs.refused` rises | Signatures or passkey responses do not verify | Check the app version; repeated refusals for one application need a look at its audit trail |
 | `a phone owner check waits for another service` | `application` or the token endpoint did not answer, or its circuit breaker is open | Check that service; `onboarding` sends the command again |
@@ -84,6 +92,12 @@ while it is still valid (3 minutes).
 Delivery redeploys the previous digest by itself when the new one is not healthy; the deployed and
 previous digests are recorded in `deploy/local/.state/`. To go back from a healthy release, revert
 the change in a commit and deliver it. Migrations only add, so a rollback keeps the data.
+
+Recovery has a flag, `identity.features.recovery-enabled` (`IDENTITY_RECOVERY_ENABLED`). Turn it off when a
+credential was replaced for the wrong person, when a customer has two active credentials, or when the server error
+rate exceeds 0.5% for 5 minutes (PRD-005 Rollout). No recovery starts then, open ones stop before the replacement
+and go on when the flag is on again, and suspensions stay. `IDENTITY_RECOVERY_REVIEW_EVERY_CASE=true` sends every
+recovery to review, as for the first 4 weeks after a launch.
 
 ## Secrets and keys
 

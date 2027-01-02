@@ -3,6 +3,8 @@ package com.kbi.identity.application.service;
 import com.kbi.identity.application.port.in.EraseExpiredUseCase;
 import com.kbi.identity.application.port.out.ApplicationRecords;
 import com.kbi.identity.application.port.out.AuditTrail;
+import com.kbi.identity.application.port.out.RecoveryErasures;
+import com.kbi.identity.application.port.out.RecoverySignals;
 import com.kbi.identity.application.port.out.RetentionRepository;
 import com.kbi.identity.application.port.out.Signals;
 import com.kbi.identity.application.port.out.UnitOfWork;
@@ -21,6 +23,10 @@ public class ErasureService implements EraseExpiredUseCase {
   private final AuditTrail audit;
   private final Signals signals;
   private final Clock clock;
+  private final Recoveries recoveries;
+
+  /** The expired and cancelled recoveries, which end earlier than their application. */
+  public record Recoveries(RecoveryErasures erasures, RecoverySignals signals) {}
 
   /** Creates the erasure service from its collaborators. */
   public ErasureService(
@@ -29,13 +35,15 @@ public class ErasureService implements EraseExpiredUseCase {
       RetentionRepository retention,
       AuditTrail audit,
       Signals signals,
-      Clock clock) {
+      Clock clock,
+      Recoveries recoveries) {
     this.unitOfWork = unitOfWork;
     this.records = records;
     this.retention = retention;
     this.audit = audit;
     this.signals = signals;
     this.clock = clock;
+    this.recoveries = recoveries;
   }
 
   @Override
@@ -54,7 +62,28 @@ public class ErasureService implements EraseExpiredUseCase {
       erased += now;
       // A batch in which nothing could be erased would come back unchanged.
     } while (due.size() == BATCH && now > 0);
+    eraseRecoveries();
     return erased;
+  }
+
+  @Override
+  public void measureOverdue() {
+    recoveries.signals().overdue(unitOfWork.execute(() -> recoveries.erasures().overdue()));
+  }
+
+  private void eraseRecoveries() {
+    for (UUID recoveryId : unitOfWork.execute(() -> recoveries.erasures().due(BATCH))) {
+      // A hold that was placed since the list was read keeps the recovery.
+      unitOfWork.execute(() -> {
+        if (recoveries.erasures().erase(recoveryId)) {
+          audit.write(
+              new AuditFact(
+                  "identity", "recovery-erased", "COMPLETED", List.of(), recoveryId.toString()),
+              null);
+        }
+        return true;
+      });
+    }
   }
 
   private boolean erase(UUID applicationId) {

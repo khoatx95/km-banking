@@ -3,6 +3,7 @@ package com.kbi.identity.application.service;
 import com.kbi.identity.application.model.StepToken;
 import com.kbi.identity.application.port.out.DeviceSignatures;
 import com.kbi.identity.application.port.out.OneTimeSecrets;
+import com.kbi.identity.application.port.out.RecoveryCredentials;
 import com.kbi.identity.application.port.out.Signals;
 import com.kbi.identity.application.port.out.StepTokens;
 import com.kbi.identity.application.port.out.Subjects;
@@ -21,6 +22,7 @@ public class DeviceProofs {
   private final OneTimeSecrets secrets;
   private final Subjects subjects;
   private final Signals signals;
+  private final RecoveryCredentials replaced;
 
   /** Creates the proofs from their collaborators. */
   public DeviceProofs(
@@ -28,17 +30,21 @@ public class DeviceProofs {
       StepTokens tokens,
       OneTimeSecrets secrets,
       Subjects subjects,
-      Signals signals) {
+      Signals signals,
+      RecoveryCredentials replaced) {
     this.signatures = signatures;
     this.tokens = tokens;
     this.secrets = secrets;
     this.subjects = subjects;
     this.signals = signals;
+    this.replaced = replaced;
   }
 
-  /** Refuses a text that is no key, and a customer who does not exist. */
+  /** Refuses a text that is no key, a replaced key, and a customer who does not exist. */
   void requireUsable(String deviceKey, UUID subjectId) {
-    if (!signatures.isKey(deviceKey) || subjects.phoneNumber(subjectId).isEmpty()) {
+    if (!signatures.isKey(deviceKey)
+        || replaced.revoked(deviceKey)
+        || subjects.phoneNumber(subjectId).isEmpty()) {
       throw new RefusedException(Refusal.DEVICE_CONFLICT);
     }
   }

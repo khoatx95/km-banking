@@ -51,6 +51,9 @@ final class Settings {
         "identity.keys.step-public", encoder.encodeToString(STEP_KEY.getPublic().getEncoded()));
     settings.put("identity.sms.send-delay", "100ms");
     settings.put("identity.jobs.checkpoint-interval", "1h");
+    settings.put("identity.features.recovery-enabled", "true");
+    settings.put("identity.jobs.due-interval", "200ms");
+    settings.put("identity.jobs.owner-check-interval", "200ms");
     settings.put("identity.jobs.erasure-cron", "-");
     settings.put("identity.jobs.cleanup-cron", "-");
     settings.put("management.otlp.metrics.export.enabled", "false");

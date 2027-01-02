@@ -33,14 +33,17 @@ public record ServiceProperties(
     @NotNull @Valid Keys keys,
     @NotNull @Valid RelyingParty passkey,
     @NotEmpty List<String> stepAudiences,
-    @DefaultValue("identity_relay") String relaySlot) {
+    @DefaultValue("identity_relay") String relaySlot,
+    @NotNull @Valid Features features,
+    @NotNull @Valid RecoverySettings recovery) {
 
   /** The client IDs that may call, by the part of the API (SAD-001 REST). */
   public record Callers(
       @NotEmpty List<String> onboarding,
       @NotEmpty List<String> bff,
       @NotEmpty List<String> ownerCheck,
-      @NotEmpty List<String> contact) {}
+      @NotEmpty List<String> contact,
+      @NotEmpty List<String> recoveryRecord) {}
 
   /**
    * Who issues the tokens of the callers.
@@ -100,4 +103,10 @@ public record ServiceProperties(
 
   /** The domain of the passkeys and the origins the app answers from. */
   public record RelyingParty(@NotBlank String id, @NotEmpty List<String> origins) {}
+
+  /** What is switched on; recovery is off until a release turns it on (PRD-005 Rollout). */
+  public record Features(@DefaultValue("false") boolean recoveryEnabled) {}
+
+  /** The setting for the first weeks after a launch. */
+  public record RecoverySettings(@DefaultValue("false") boolean reviewEveryCase) {}
 }

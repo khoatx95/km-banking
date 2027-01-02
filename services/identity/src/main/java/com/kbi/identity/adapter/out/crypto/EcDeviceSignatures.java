@@ -1,6 +1,7 @@
 package com.kbi.identity.adapter.out.crypto;
 
 import com.kbi.identity.application.port.out.DeviceSignatures;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.Signature;
@@ -16,6 +17,15 @@ public class EcDeviceSignatures implements DeviceSignatures {
   @Override
   public boolean isKey(String deviceKey) {
     return key(deviceKey).isPresent();
+  }
+
+  @Override
+  public boolean verifyText(String deviceKey, String text, String signature) {
+    String encoded =
+        Base64.getUrlEncoder()
+            .withoutPadding()
+            .encodeToString(text.getBytes(StandardCharsets.UTF_8));
+    return verify(deviceKey, encoded, signature);
   }
 
   @Override

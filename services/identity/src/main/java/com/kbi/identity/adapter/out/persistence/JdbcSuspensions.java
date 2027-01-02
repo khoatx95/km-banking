@@ -2,6 +2,7 @@ package com.kbi.identity.adapter.out.persistence;
 
 import com.kbi.identity.application.port.out.Suspensions;
 import com.kbi.identity.domain.Suspension;
+import com.kbi.identity.domain.SuspensionCause;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -59,5 +60,38 @@ public class JdbcSuspensions implements Suspensions {
         .param("application", applicationId)
         .query(Boolean.class)
         .single();
+  }
+
+  @Override
+  public boolean suspendedByOwnerSince(UUID applicationId, Instant since) {
+    return jdbc.sql(
+            "select exists (select 1 from credential_suspension where application_id ="
+                + " :application and cause in ('CUSTOMER', 'SUPPORT') and started_at >= :since)")
+        .param("application", applicationId)
+        .param("since", Columns.timestamp(since))
+        .query(Boolean.class)
+        .single();
+  }
+
+  @Override
+  public void end(UUID applicationId, SuspensionCause cause, Instant at) {
+    jdbc.sql(
+            "update credential_suspension set ended_at = :at, updated_at = now(), updated_by ="
+                + " 'identity' where application_id = :application and cause = :cause and"
+                + " ended_at is null")
+        .param("application", applicationId)
+        .param("cause", cause.name())
+        .param("at", Columns.timestamp(at))
+        .update();
+  }
+
+  @Override
+  public void endAll(UUID applicationId, Instant at) {
+    jdbc.sql(
+            "update credential_suspension set ended_at = :at, updated_at = now(), updated_by ="
+                + " 'identity' where application_id = :application and ended_at is null")
+        .param("application", applicationId)
+        .param("at", Columns.timestamp(at))
+        .update();
   }
 }

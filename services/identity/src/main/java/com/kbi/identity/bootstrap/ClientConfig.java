@@ -1,9 +1,11 @@
 package com.kbi.identity.bootstrap;
 
+import com.kbi.identity.adapter.out.client.ApplicationConsentClient;
 import com.kbi.identity.adapter.out.client.CustomerDataClient;
 import com.kbi.identity.adapter.out.client.IntegrationClient;
 import com.kbi.identity.adapter.out.client.ServiceClient;
 import com.kbi.identity.adapter.out.client.ServiceTokens;
+import com.kbi.identity.application.port.out.ConsentGateway;
 import com.kbi.identity.application.port.out.CustomerDataGateway;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
@@ -25,6 +27,14 @@ class ClientConfig {
       ServiceProperties properties, SslBundles bundles, JsonMapper json, Clock clock) {
     var services = properties.services();
     return new CustomerDataClient(
+        client("application", services.application(), services, bundles, json, clock), json);
+  }
+
+  @Bean
+  ConsentGateway consents(
+      ServiceProperties properties, SslBundles bundles, JsonMapper json, Clock clock) {
+    var services = properties.services();
+    return new ApplicationConsentClient(
         client("application", services.application(), services, bundles, json, clock), json);
   }
 

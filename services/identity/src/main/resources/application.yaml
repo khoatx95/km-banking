@@ -87,6 +87,7 @@ identity:
     bff: bff
     owner-check: risk
     contact: notification
+    recovery-record: document
   security:
     issuer: ${IDENTITY_TOKEN_ISSUER:https://localhost:18443/realms/kbi}
     jwk-set-uri: ${IDENTITY_TOKEN_KEYS_URI:https://localhost:18443/realms/kbi/protocol/openid-connect/certs}
@@ -108,3 +109,8 @@ identity:
     origins: ${IDENTITY_PASSKEY_ORIGINS:https://localhost}
   # Every service that checks a step token is one of its audiences.
   step-audiences: onboarding,document,notification
+  features:
+    # PRD-005 Rollout: off, and turning it off is the rollback.
+    recovery-enabled: ${IDENTITY_RECOVERY_ENABLED:false}
+  recovery:
+    review-every-case: ${IDENTITY_RECOVERY_REVIEW_EVERY_CASE:false}

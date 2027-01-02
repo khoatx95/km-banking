@@ -37,6 +37,14 @@ final class Phone {
     }
   }
 
+  /** The signature of the device key over a text. */
+  String signText(String text) {
+    return sign(
+        Base64.getUrlEncoder()
+            .withoutPadding()
+            .encodeToString(text.getBytes(StandardCharsets.UTF_8)));
+  }
+
   /** The registration response of the authenticator, with user verification or without it. */
   String register(String challenge, String origin, boolean userVerified) {
     Base64.Encoder url = Base64.getUrlEncoder().withoutPadding();

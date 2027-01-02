@@ -7,4 +7,7 @@ public interface DeviceSignatures {
 
   /** Whether the signature over the challenge is from the key. */
   boolean verify(String deviceKey, String challenge, String signature);
+
+  /** Whether the signature is one of the key over the text. */
+  boolean verifyText(String deviceKey, String text, String signature);
 }

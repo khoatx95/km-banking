@@ -14,6 +14,9 @@ public final class Retention {
   /** After a draft that ended before any decision. */
   public static final Duration AFTER_DRAFT = Duration.ofDays(30);
 
+  /** How long an expired or cancelled recovery is kept (PRD-005 FR-029). */
+  public static final Duration AFTER_UNFINISHED_RECOVERY = Duration.ofDays(30);
+
   private static final ZoneId BANK = ZoneId.of("Asia/Ho_Chi_Minh");
 
   private Retention() {}

@@ -24,6 +24,10 @@ public enum Refusal {
   SIGNATURE_WRONG,
   /** The passkey does not pass its verification (PRD-001 FR-019). */
   PASSKEY_REFUSED,
+  /** The status of the recovery does not allow this step. */
+  NOT_ALLOWED_NOW,
+  /** The passkey or the consent that the submission needs is missing. */
+  NOT_READY,
   /** A service that is needed cannot be used now. */
   UNAVAILABLE
 }

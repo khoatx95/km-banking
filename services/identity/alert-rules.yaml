@@ -1,0 +1,22 @@
+# Alerts of identity that no service level objective expresses; delivery copies them into Prometheus
+# and slo-tests.yaml tests them.
+groups:
+  - name: identity-recoveries
+    rules:
+      # PRD-005 Rollout: an objection to a recovery alerts above 0.
+      - alert: RecoveryObjection
+        expr: sum by (job) (increase(kbi_identity_recoveries_objections_total{job="kbi/identity"}[15m])) > 0
+        labels:
+          severity: warning
+          service: identity
+        annotations:
+          summary: "Someone objected to a recovery."
+      # PRD-005 FR-029: expired or cancelled recoveries are overdue for erasure by more than a day.
+      - alert: IdentityRecoveryErasureOverdue
+        expr: kbi_identity_recoveries_overdue{job="kbi/identity"} > 0
+        for: 5m
+        labels:
+          severity: warning
+          service: identity
+        annotations:
+          summary: "Expired or cancelled recoveries are overdue for erasure."

@@ -8,6 +8,7 @@ import com.kbi.identity.application.port.out.Devices;
 import com.kbi.identity.application.port.out.OneTimeSecrets;
 import com.kbi.identity.application.port.out.PasskeyCeremony;
 import com.kbi.identity.application.port.out.Passkeys;
+import com.kbi.identity.application.port.out.RecoveryCredentials;
 import com.kbi.identity.application.port.out.Signals;
 import com.kbi.identity.application.port.out.SmsGateway;
 import com.kbi.identity.application.port.out.StepTokens;
@@ -52,8 +53,9 @@ class UseCaseConfig {
       StepTokens tokens,
       OneTimeSecrets secrets,
       Subjects subjects,
-      Signals signals) {
-    return new DeviceProofs(signatures, tokens, secrets, subjects, signals);
+      Signals signals,
+      RecoveryCredentials replaced) {
+    return new DeviceProofs(signatures, tokens, secrets, subjects, signals, replaced);
   }
 
   @Bean

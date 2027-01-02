@@ -1,5 +1,6 @@
 package com.kbi.identity.bootstrap;
 
+import com.kbi.identity.application.port.out.StepTokens;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -7,6 +8,8 @@ import java.util.Map;
 import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
@@ -28,6 +31,28 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
   private static final String ONE = "/v1/applications/*";
+
+  /** The steps of the new device, which only a recovery token opens (PRD-005 FR-007). */
+  @Bean
+  @Order(Ordered.HIGHEST_PRECEDENCE)
+  SecurityFilterChain recoverySteps(HttpSecurity http, StepTokens tokens) {
+    String one = "/v1/recoveries/*";
+    return stateless(http)
+        .securityMatcher(
+            one + "/status",
+            one + "/passkey-options",
+            one + "/passkeys",
+            one + "/consents",
+            one + "/submission",
+            one + "/cancellation")
+        .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
+        .oauth2ResourceServer(server ->
+            server
+                .jwt(jwt -> jwt.decoder(TokenDecoders.recovery(tokens)))
+                .authenticationEntryPoint(SecurityEvents.unauthenticated())
+                .accessDeniedHandler(SecurityEvents.denied()))
+        .build();
+  }
 
   @Bean
   SecurityFilterChain api(HttpSecurity http, ServiceProperties properties, SslBundles bundles) {
@@ -52,9 +77,18 @@ class SecurityConfig {
                     ONE + "/authentications",
                     "/v1/recovery-verifications",
                     "/v1/recovery-verifications/*/attempts",
-                    "/v1/credential-suspensions")
+                    "/v1/credential-suspensions",
+                    "/v1/recoveries",
+                    "/v1/recoveries/*/challenges",
+                    "/v1/recoveries/*/tokens",
+                    ONE + "/recovery-challenges",
+                    ONE + "/recovery-confirmations",
+                    ONE + "/recovery-objections")
                 .access(client(callers.bff()))
-                .requestMatchers(HttpMethod.POST, "/v1/support-suspensions")
+                .requestMatchers(HttpMethod.GET, "/v1/recoveries/*")
+                .access(client(callers.recoveryRecord()))
+                .requestMatchers(
+                    HttpMethod.POST, "/v1/support-suspensions", "/v1/support-objections")
                 .hasRole("support")
                 .requestMatchers(HttpMethod.GET, ONE + "/phone-owner-check")
                 .access(client(callers.ownerCheck()))

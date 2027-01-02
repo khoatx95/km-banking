@@ -990,6 +990,8 @@ services:
       # The domain of the passkeys and the origins of the app; no app exists yet.
       IDENTITY_PASSKEY_RP_ID: ${IDENTITY_PASSKEY_RP_ID:-localhost}
       IDENTITY_PASSKEY_ORIGINS: ${IDENTITY_PASSKEY_ORIGINS:-https://localhost}
+      # Release 0.3.0 turns recovery on in this stack only; false is the rollback (PRD-005 Rollout).
+      IDENTITY_RECOVERY_ENABLED: ${IDENTITY_RECOVERY_ENABLED:-true}
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: https://prometheus:9090/api/v1/otlp/v1/metrics
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: https://jaeger:4318/v1/traces
       # Traces and metrics travel over TLS that only the local authority may sign (PRD-003 NFR-006).

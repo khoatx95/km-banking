@@ -136,7 +136,8 @@ ONBOARDING_COMMANDS = ["onboarding." + command + "-requested.v1" for command in 
     "closure", "terms-void")]
 # The events identity consumes (SAD-001 Contracts): the commands and status of onboarding.
 IDENTITY_CONSUMED = ["onboarding.phone-owner-requested.v1", "onboarding.credential-disable-requested.v1",
-                     "onboarding.status-changed.v1", "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
+                     "onboarding.status-changed.v1", "provisioning.account-closed.v1", "audit.legal-hold-changed.v1",
+                     "ekyc.recovery-checked.v1", "review.recovery-decided.v1"]
 IDENTITY_DEAD_LETTERS = ["identity." + topic.replace(".", "-", 1) + ".dlt" for topic in IDENTITY_CONSUMED]
 # The events screening consumes (SAD-001 Contracts): the command and status of onboarding.
 SCREENING_CONSUMED = ["onboarding.screening-requested.v1", "onboarding.status-changed.v1",
@@ -333,7 +334,8 @@ SERVICES = {
                       "topics": [(name, 3) for name in [
                           "identity.phone-owner-checked.v1", "identity.credential-disabled.v1",
                           "identity.credentials-suspended.v1",
-                          "identity.recovery-status-changed.v1",
+                          "identity.recovery-status-changed.v1", "identity.recovery-check-requested.v1",
+                          "identity.recovery-review-requested.v1", "identity.credentials-replaced.v1",
                           "identity.audit-recorded.v1", "identity.audit-checkpointed.v1",
                           "identity.heartbeat.identity", *IDENTITY_DEAD_LETTERS]]},
             # Its calls to application and integration: one token for each of them.

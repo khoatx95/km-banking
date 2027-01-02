@@ -3,7 +3,7 @@ info:
   title: Identity API
   version: 1.0.0
   description: Phone verification, device binding, passkeys, step tokens (PRD-001 FR-016 to FR-019),
-    suspension and authentication checks (PRD-005 FR-001 to FR-004, FR-022).
+    suspension, authentication checks and recovery (PRD-005).
     Each operation takes a token of one caller.
   contact:
     name: Repository owner
@@ -14,6 +14,8 @@ servers:
 - url: https://identity.kbi.internal:8080
   description: The local stack.
 tags:
+- name: recoveries
+  description: Replacing the credentials of a customer (PRD-005).
 - name: phone
   description: Proving the phone number.
 - name: registration
@@ -579,6 +581,512 @@ paths:
           description: The request is larger than any request of this API.
         '503':
           $ref: '#/components/responses/Problem'
+  /v1/recoveries:
+    post:
+      tags:
+      - recoveries
+      operationId: startRecovery
+      summary: Start a recovery
+      description: BFF only. Needs a confirmed recovery verification; the recovery is bound to the new device key (PRD-005 FR-005 to FR-008).
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryStart'
+      responses:
+        '201':
+          description: The recovery, new or the open one of this device.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recovery'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}:
+    parameters:
+    - $ref: '#/components/parameters/RecoveryId'
+    get:
+      tags:
+      - recoveries
+      operationId: getRecovery
+      summary: What document needs about a recovery
+      description: document only.
+      responses:
+        '200':
+          description: The application, the status and whether the consent is recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryRecord'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/challenges:
+    parameters:
+    - $ref: '#/components/parameters/RecoveryId'
+    post:
+      tags:
+      - recoveries
+      operationId: createRecoveryChallenge
+      summary: A challenge for the new device
+      description: BFF only.
+      x-idempotency: repeatable
+      x-idempotency-reason: Each repeat gives a new challenge.
+      responses:
+        '201':
+          description: Sign its bytes with the new device key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Challenge'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/tokens:
+    parameters:
+    - $ref: '#/components/parameters/RecoveryId'
+    post:
+      tags:
+      - recoveries
+      operationId: createRecoveryToken
+      summary: A recovery token for a signed challenge
+      description: BFF only. A challenge allows one attempt.
+      x-idempotency: repeatable
+      x-idempotency-reason: A challenge is used once, so a repeat is refused without effect.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Signature'
+      responses:
+        '201':
+          description: Valid for five minutes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StepToken'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/status:
+    parameters:
+    - $ref: '#/components/parameters/RecoveryId'
+    get:
+      tags:
+      - recoveries
+      operationId: getRecoveryStatus
+      summary: Where the recovery is
+      description: The token of this recovery.
+      security:
+      - recovery: []
+      responses:
+        '200':
+          description: The status and what to do next.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recovery'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/passkey-options:
+    parameters:
+    - $ref: '#/components/parameters/RecoveryId'
+    post:
+      tags:
+      - recoveries
+      operationId: recoveryPasskeyOptions
+      summary: Options for the new passkey
+      description: The token of this recovery.
+      x-idempotency: repeatable
+      x-idempotency-reason: Each repeat gives a new challenge and replaces nothing that works.
+      security:
+      - recovery: []
+      responses:
+        '200':
+          description: The options of the WebAuthn registration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreationOptions'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/passkeys:
+    parameters:
+    - $ref: '#/components/parameters/RecoveryId'
+    post:
+      tags:
+      - recoveries
+      operationId: registerRecoveryPasskey
+      summary: Register the new passkey
+      description: The token of this recovery. It stays apart from the credentials in force until the completion.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      security:
+      - recovery: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credential'
+      responses:
+        '204':
+          description: The passkey is stored.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/consents:
+    parameters:
+    - $ref: '#/components/parameters/RecoveryId'
+    post:
+      tags:
+      - recoveries
+      operationId: recordRecoveryConsentStep
+      summary: Consent to the processing of the captures
+      description: The token of this recovery. application records the consent.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      security:
+      - recovery: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryConsentText'
+      responses:
+        '200':
+          description: The consent is recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recovery'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/submission:
+    parameters:
+    - $ref: '#/components/parameters/RecoveryId'
+    post:
+      tags:
+      - recoveries
+      operationId: submitRecovery
+      summary: Submit the evidence
+      description: The token of this recovery.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      security:
+      - recovery: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The checks run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recovery'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/cancellation:
+    parameters:
+    - $ref: '#/components/parameters/RecoveryId'
+    post:
+      tags:
+      - recoveries
+      operationId: cancelRecovery
+      summary: Cancel the recovery
+      description: The token of this recovery.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      security:
+      - recovery: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The recovery is cancelled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recovery'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/recovery-challenges:
+    parameters:
+    - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags:
+      - recoveries
+      operationId: createOldDeviceChallenge
+      summary: A challenge for the old device
+      description: BFF only. The device key signs the text PURPOSE:recoveryId:challenge; a passkey signs the challenge.
+      x-idempotency: repeatable
+      x-idempotency-reason: Each repeat gives a new challenge.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryPurpose'
+      responses:
+        '201':
+          description: The challenge and the recovery it is for.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OldDeviceChallenge'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/recovery-confirmations:
+    parameters:
+    - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags:
+      - recoveries
+      operationId: confirmRecovery
+      summary: Confirm a recovery with an earlier credential
+      description: BFF only. Removes the wait, never a check (PRD-005 FR-016).
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryProof'
+      responses:
+        '204':
+          description: The confirmation is recorded.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/recovery-objections:
+    parameters:
+    - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags:
+      - recoveries
+      operationId: objectToRecovery
+      summary: Object to a recovery with an earlier credential
+      description: BFF only. Accepted also while the credentials are suspended (PRD-005 FR-017).
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryProof'
+      responses:
+        '204':
+          description: The objection is recorded.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/support-objections:
+    post:
+      tags:
+      - recoveries
+      operationId: objectByPhoneNumber
+      summary: Record the objection of a caller
+      description: Role support. The answer holds no customer data.
+      x-idempotency: repeatable
+      x-idempotency-reason: The first objection counts; a repeat adds an audit entry.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ObjectionNumber'
+      responses:
+        '200':
+          description: Whether there was an account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportOutcome'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
   /v1/keys:
     get:
       tags:
@@ -619,6 +1127,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access tokens of Keycloak.
+    recovery:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Recovery token of identity for one recovery (SAD-005 Recovery token).
   parameters:
     VerificationId:
       name: verificationId
@@ -629,6 +1142,13 @@ components:
         format: uuid
     ApplicationId:
       name: applicationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RecoveryId:
+      name: recoveryId
       in: path
       required: true
       schema:
@@ -858,3 +1378,126 @@ components:
         reason:
           type: string
           pattern: ^[A-Z_]{1,40}$
+    RecoveryStart:
+      type: object
+      additionalProperties: false
+      required:
+      - verificationId
+      - deviceKey
+      properties:
+        verificationId:
+          x-proof: {owner: identity, lifetime: PT30M, use: once}
+          type: string
+          format: uuid
+        deviceKey:
+          type: string
+          pattern: ^[A-Za-z0-9+/]{40,1000}={0,2}$
+    Recovery:
+      type: object
+      additionalProperties: false
+      required:
+      - recoveryId
+      - status
+      - nextAction
+      - reason
+      - applicationId
+      properties:
+        recoveryId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [STARTED, CHECKING, IN_REVIEW, WAITING, COMPLETED, REJECTED, EXPIRED, CANCELLED]
+        nextAction:
+          type: string
+          enum: [REGISTER_PASSKEY, GIVE_CONSENT, SUBMIT_EVIDENCE, WAIT, SIGN_IN, NONE]
+        reason:
+          type: [string, 'null']
+          description: The same words whatever sent the recovery to review or back.
+          enum: [CAPTURE_AGAIN, UNDER_REVIEW, IDENTITY_NOT_CONFIRMED, null]
+        applicationId:
+          type: [string, 'null']
+          format: uuid
+          description: Named only once the recovery is completed.
+    RecoveryRecord:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - status
+      - consentRecorded
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [STARTED, CHECKING, IN_REVIEW, WAITING, COMPLETED, REJECTED, EXPIRED, CANCELLED]
+        consentRecorded:
+          type: boolean
+    RecoveryConsentText:
+      type: object
+      additionalProperties: false
+      required:
+      - textVersion
+      properties:
+        textVersion:
+          x-proof: {owner: bff, lifetime: current, use: repeatable}
+          type: string
+          pattern: ^[A-Za-z0-9_.-]{1,40}$
+    RecoveryPurpose:
+      type: object
+      additionalProperties: false
+      required:
+      - purpose
+      properties:
+        purpose:
+          type: string
+          enum: [CONFIRM, OBJECT]
+    OldDeviceChallenge:
+      type: object
+      additionalProperties: false
+      required:
+      - recoveryId
+      - challengeId
+      - challenge
+      - expiresAt
+      properties:
+        recoveryId:
+          type: string
+          format: uuid
+        challengeId:
+          type: string
+          format: uuid
+        challenge:
+          type: string
+          maxLength: 64
+        expiresAt:
+          type: string
+          format: date-time
+    RecoveryProof:
+      type: object
+      additionalProperties: false
+      description: A signature of the device key or a passkey assertion, and not both.
+      required:
+      - challengeId
+      properties:
+        challengeId:
+          x-proof: {owner: identity, lifetime: PT5M, use: once}
+          type: string
+          format: uuid
+        signature:
+          type: string
+          pattern: ^[A-Za-z0-9+/]{40,200}={0,2}$
+        assertion:
+          type: object
+          description: The authentication response of the authenticator.
+    ObjectionNumber:
+      type: object
+      additionalProperties: false
+      required:
+      - phoneNumber
+      properties:
+        phoneNumber:
+          type: string
+          pattern: ^\+[1-9][0-9]{7,14}$

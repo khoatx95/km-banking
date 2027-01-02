@@ -1,5 +1,6 @@
 rule_files:
   - slo-rules.yaml
+  - alert-rules.yaml
 evaluation_interval: 1m
 tests:
   # One request in ten fails: the availability budget burns fast.
@@ -94,3 +95,37 @@ tests:
       - eval_time: 80m
         alertname: IdentitySlowRequests
         exp_alerts: []
+  # An objection and an overdue erasure each alert (PRD-005 Rollout, FR-029).
+  - interval: 1m
+    input_series:
+      - series: 'kbi_identity_recoveries_objections_total{job="kbi/identity",source="SUPPORT"}'
+        values: '0x5 1x30'
+      - series: 'kbi_identity_recoveries_overdue{job="kbi/identity"}'
+        values: '0x5 2x30'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: RecoveryObjection
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: RecoveryObjection
+        exp_alerts:
+          - exp_labels:
+              alertname: RecoveryObjection
+              job: kbi/identity
+              severity: warning
+              service: identity
+            exp_annotations:
+              summary: "Someone objected to a recovery."
+      - eval_time: 8m
+        alertname: IdentityRecoveryErasureOverdue
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: IdentityRecoveryErasureOverdue
+        exp_alerts:
+          - exp_labels:
+              alertname: IdentityRecoveryErasureOverdue
+              job: kbi/identity
+              severity: warning
+              service: identity
+            exp_annotations:
+              summary: "Expired or cancelled recoveries are overdue for erasure."

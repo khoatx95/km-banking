@@ -45,6 +45,12 @@ final class RefusalAnswers {
               Refusal.PASSKEY_REFUSED,
               new Answer(HttpStatus.UNPROCESSABLE_CONTENT, "The passkey was not accepted.")),
           Map.entry(
+              Refusal.NOT_ALLOWED_NOW,
+              new Answer(HttpStatus.CONFLICT, "The recovery does not allow this step now.")),
+          Map.entry(
+              Refusal.NOT_READY,
+              new Answer(HttpStatus.CONFLICT, "The passkey or the consent is missing.")),
+          Map.entry(
               Refusal.UNAVAILABLE,
               new Answer(
                   HttpStatus.SERVICE_UNAVAILABLE,

@@ -119,6 +119,9 @@ final class Others {
     if (path.endsWith("/data")) {
       return data;
     }
+    if (path.endsWith("/recovery-consents")) {
+      return "{\"consentId\":\"" + UUID.randomUUID() + "\"}";
+    }
     String result = path.endsWith("sim-owner-checks") ? ",\"result\":\"" + owner + "\"" : "";
     return "{\"operationId\":\""
         + UUID.randomUUID()

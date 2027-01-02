@@ -79,6 +79,42 @@ channels:
     messages:
       auditLegalHoldChanged:
         $ref: '#/components/messages/auditLegalHoldChanged'
+  identityRecoveryStatusChanged:
+    address: identity.recovery-status-changed.v1
+    description: Status of a recovery.
+    messages:
+      identityRecoveryStatusChanged:
+        $ref: '#/components/messages/identityRecoveryStatusChanged'
+  identityRecoveryCheckRequested:
+    address: identity.recovery-check-requested.v1
+    description: Check the captures of a recovery.
+    messages:
+      identityRecoveryCheckRequested:
+        $ref: '#/components/messages/identityRecoveryCheckRequested'
+  identityRecoveryReviewRequested:
+    address: identity.recovery-review-requested.v1
+    description: Let two people decide about a recovery.
+    messages:
+      identityRecoveryReviewRequested:
+        $ref: '#/components/messages/identityRecoveryReviewRequested'
+  identityCredentialsReplaced:
+    address: identity.credentials-replaced.v1
+    description: The credentials of an application were replaced.
+    messages:
+      identityCredentialsReplaced:
+        $ref: '#/components/messages/identityCredentialsReplaced'
+  ekycRecoveryChecked:
+    address: ekyc.recovery-checked.v1
+    description: The captures of a recovery were checked.
+    messages:
+      ekycRecoveryChecked:
+        $ref: '#/components/messages/ekycRecoveryChecked'
+  reviewRecoveryDecided:
+    address: review.recovery-decided.v1
+    description: Two people decided about a recovery.
+    messages:
+      reviewRecoveryDecided:
+        $ref: '#/components/messages/reviewRecoveryDecided'
 operations:
   sendIdentityPhoneOwnerChecked:
     action: send
@@ -140,6 +176,42 @@ operations:
       $ref: '#/channels/auditLegalHoldChanged'
     summary: A confirmed change of a legal hold.
     description: A confirmed change of a legal hold.
+  sendIdentityRecoveryStatusChanged:
+    action: send
+    channel:
+      $ref: '#/channels/identityRecoveryStatusChanged'
+    summary: Status of a recovery.
+    description: document, ekyc, review and notification follow it.
+  sendIdentityRecoveryCheckRequested:
+    action: send
+    channel:
+      $ref: '#/channels/identityRecoveryCheckRequested'
+    summary: Check the captures of a recovery.
+    description: ekyc answers on ekyc.recovery-checked.v1.
+  sendIdentityRecoveryReviewRequested:
+    action: send
+    channel:
+      $ref: '#/channels/identityRecoveryReviewRequested'
+    summary: Let two people decide about a recovery.
+    description: review answers on review.recovery-decided.v1.
+  sendIdentityCredentialsReplaced:
+    action: send
+    channel:
+      $ref: '#/channels/identityCredentialsReplaced'
+    summary: The credentials of an application were replaced.
+    description: For services that limit transactions after a recovery (PRD-005 FR-023).
+  receiveEkycRecoveryChecked:
+    action: receive
+    channel:
+      $ref: '#/channels/ekycRecoveryChecked'
+    summary: The captures of a recovery were checked.
+    description: The result of the check.
+  receiveReviewRecoveryDecided:
+    action: receive
+    channel:
+      $ref: '#/channels/reviewRecoveryDecided'
+    summary: Two people decided about a recovery.
+    description: The decision of the review.
 components:
   messages:
     identityPhoneOwnerChecked:
@@ -192,6 +264,36 @@ components:
       summary: A confirmed change of a legal hold.
       payload:
         $ref: '#/components/schemas/LegalHoldChanged'
+    identityRecoveryStatusChanged:
+      name: com.kbi.identity.recovery-status-changed.v1
+      summary: Status of a recovery.
+      payload:
+        $ref: '#/components/schemas/RecoveryStatusChanged'
+    identityRecoveryCheckRequested:
+      name: com.kbi.identity.recovery-check-requested.v1
+      summary: Check the captures of a recovery.
+      payload:
+        $ref: '#/components/schemas/RecoveryCheckRequested'
+    identityRecoveryReviewRequested:
+      name: com.kbi.identity.recovery-review-requested.v1
+      summary: Let two people decide about a recovery.
+      payload:
+        $ref: '#/components/schemas/RecoveryReviewRequested'
+    identityCredentialsReplaced:
+      name: com.kbi.identity.credentials-replaced.v1
+      summary: The credentials of an application were replaced.
+      payload:
+        $ref: '#/components/schemas/CredentialsReplaced'
+    ekycRecoveryChecked:
+      name: com.kbi.ekyc.recovery-checked.v1
+      summary: The captures of a recovery were checked.
+      payload:
+        $ref: '#/components/schemas/RecoveryChecked'
+    reviewRecoveryDecided:
+      name: com.kbi.review.recovery-decided.v1
+      summary: Two people decided about a recovery.
+      payload:
+        $ref: '#/components/schemas/RecoveryDecided'
   schemas:
     Envelope:
       type: object
@@ -451,3 +553,205 @@ components:
               changedAt:
                 type: string
                 format: date-time
+    RecoveryStatusChanged:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - recoveryId
+            - status
+            properties:
+              recoveryId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              status:
+                enum:
+                - STARTED
+                - CHECKING
+                - IN_REVIEW
+                - WAITING
+                - COMPLETED
+                - REJECTED
+                - EXPIRED
+                - CANCELLED
+    RecoveryCheckRequested:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - commandId
+            - recoveryId
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              recoveryId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+    RecoveryReviewRequested:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - commandId
+            - recoveryId
+            - checkId
+            - reasonCodes
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              recoveryId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              checkId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              reasonCodes:
+                type: array
+                minItems: 1
+                maxItems: 16
+                items:
+                  type: string
+                  pattern: ^[a-z0-9-]{1,40}$
+              objection:
+                type: object
+                additionalProperties: false
+                required:
+                - source
+                - at
+                - duringWait
+                properties:
+                  source:
+                    enum:
+                    - CUSTOMER
+                    - SUPPORT
+                  at:
+                    type: string
+                    format: date-time
+                    pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$
+                  duringWait:
+                    type: boolean
+                  staff:
+                    type: string
+                    pattern: ^[A-Za-z0-9._:-]{1,100}$
+    CredentialsReplaced:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - recoveryId
+            - reasonCode
+            - replacedAt
+            properties:
+              recoveryId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              reasonCode:
+                enum:
+                - WAIT_ENDED
+                - EARLIER_CREDENTIAL
+                - REVIEW_DECIDED
+              replacedAt:
+                type: string
+                format: date-time
+                pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$
+    RecoveryChecked:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            required:
+            - commandId
+            - recoveryId
+            - outcome
+            - checkId
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              recoveryId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              outcome:
+                enum:
+                - PASSED
+                - INCONCLUSIVE
+                - RECAPTURE
+                - FAILED
+              checkId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+    RecoveryDecided:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            required:
+            - commandId
+            - recoveryId
+            - outcome
+            - reasonCodes
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              recoveryId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              outcome:
+                enum:
+                - APPROVE
+                - REJECT
+                - MORE_INFORMATION
+              reasonCodes:
+                type: array
+                minItems: 1
+                maxItems: 16
+                items:
+                  type: string
+                  pattern: ^[a-z0-9-]{1,40}$

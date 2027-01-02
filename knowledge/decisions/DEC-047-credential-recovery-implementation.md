@@ -114,6 +114,24 @@ The realm role `support` and its page are part of a later step, so until then no
 | Status of onboarding | Closes no case about a recovery | The application of a recovery has long ended |
 | Decision | `review.recovery-decided.v1` with the reason codes of the other cases | SAD-005 keeps it from the consumers that open accounts |
 
+### Recovery in identity
+
+| Topic | Choice | Reason |
+|---|---|---|
+| State machine | A table of status and event in `domain`; the check results, warning signs, objection and confirmation are stored and turned into one event | SAD-005 From the results to a status |
+| Replacement | One local transaction that a timer row makes due: revoke, write the new key and passkey, end every suspension, status, audit and events | FR-020; a stop at any write leaves the earlier set and the timer |
+| Replaced credentials | A keyed hash of each; a replaced device key can be bound to no application, and a replaced passkey cannot be registered | FR-020 |
+| New passkey | Stored apart from the one in force, with a random user handle and a challenge of the recovery | An authenticator must not overwrite the earlier passkey |
+| Text that a device signs | `CONFIRM:` or `OBJECT:`, the recovery ID and the challenge; the token challenge is signed as its bytes | A signature for one use cannot serve the other |
+| Application ID | Named to the new device only once the recovery is `COMPLETED` | FR-007 |
+| Reasons shown | `CAPTURE_AGAIN`, `UNDER_REVIEW` or `IDENTITY_NOT_CONFIRMED` | FR-014 and AC-012: no response names a check or a sign |
+| Same verification | May suspend and then start one recovery within its 30 minutes | FR-001 and FR-005 set no order |
+| Support objection | `DONE` also when no recovery is open, `NO_ACCOUNT` otherwise, each with an audit entry | FR-002: the answer holds no customer data |
+| Objection during review | The case is asked for again with the objection; a later objection is recorded and changes nothing | FR-018: repeated objections must not block the customer |
+| Flag off | A start answers 503 and a due replacement waits | PRD-005 Rollout |
+| Unanswered commands | Sent again after 1, 2, 4 ... minutes, then hourly, until the answer or the end of the step | SAD-005 Retries |
+| Start of the wait | `identity` has the use case; the event that calls it is pending | [DEC-048](DEC-048-recovery-message-sent-event.md) |
+
 ## Trade-offs
 
 | Option | Benefits | Costs and risks | Requirements satisfied or unmet |
@@ -139,3 +157,4 @@ The realm role `support` and its page are part of a later step, so until then no
 - `node --test` in `tools/test-client` tests the files that the test client uploads.
 - `./mvnw --batch-mode verify` in `services/identity` tests that suspended credentials get no challenge, token or
   authentication, that support learns no customer data and that only both keys are accepted.
+- The same tests the recovery flows, and stops the database connection at each write of the replacement.

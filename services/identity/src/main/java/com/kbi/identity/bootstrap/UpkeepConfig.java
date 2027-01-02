@@ -4,6 +4,8 @@ import com.kbi.identity.application.port.out.ApplicationRecords;
 import com.kbi.identity.application.port.out.AuditTrail;
 import com.kbi.identity.application.port.out.Inbox;
 import com.kbi.identity.application.port.out.MessageHousekeeping;
+import com.kbi.identity.application.port.out.RecoveryErasures;
+import com.kbi.identity.application.port.out.RecoverySignals;
 import com.kbi.identity.application.port.out.ReplaySwitch;
 import com.kbi.identity.application.port.out.RetentionRepository;
 import com.kbi.identity.application.port.out.Signals;
@@ -33,8 +35,17 @@ class UpkeepConfig {
       RetentionRepository retention,
       AuditTrail audit,
       Signals signals,
-      Clock clock) {
-    return new ErasureService(unitOfWork, records, retention, audit, signals, clock);
+      Clock clock,
+      RecoveryErasures erasures,
+      RecoverySignals recoveries) {
+    return new ErasureService(
+        unitOfWork,
+        records,
+        retention,
+        audit,
+        signals,
+        clock,
+        new ErasureService.Recoveries(erasures, recoveries));
   }
 
   @Bean
