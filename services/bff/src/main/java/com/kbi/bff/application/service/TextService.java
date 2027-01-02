@@ -4,12 +4,14 @@ import com.kbi.bff.application.port.in.ReadTextsUseCase;
 import com.kbi.bff.application.port.out.ConsentCatalog;
 import com.kbi.bff.application.port.out.Owners;
 import com.kbi.bff.application.port.out.Signals;
+import com.kbi.bff.domain.ConsentChoice;
 import com.kbi.bff.domain.ConsentText;
 import com.kbi.bff.domain.Refusal;
 import com.kbi.bff.domain.RefusedException;
 import com.kbi.bff.domain.Terms;
 import com.kbi.bff.domain.TermsReference;
 import java.util.List;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /** Returns the terms only as they will be signed, and the approved consent texts. */
@@ -40,5 +42,14 @@ public class TextService implements ReadTextsUseCase {
   @Override
   public List<ConsentText> consentTexts() {
     return consents.current();
+  }
+
+  @Override
+  public void requireCurrent(@Nullable String authorization, Optional<ConsentChoice> choice) {
+    CustomerProof.require(authorization);
+    ConsentChoice made = choice.orElseThrow(() -> new RefusedException(Refusal.INVALID));
+    if (consents.current().stream().noneMatch(made::names)) {
+      throw new RefusedException(Refusal.TEXT_NOT_CURRENT);
+    }
   }
 }

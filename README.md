@@ -44,9 +44,11 @@ Install the Conventional Commits hook once per clone:
 ./scripts/install-hooks.sh
 ```
 
-GitHub Actions runs every check on each pushed branch and each pull request to `main`, except that
-the long jobs (image, platform, integration, test quality, SonarQube) run only for `dev` and `main`; no
-check runs before a commit ([DEC-009](knowledge/decisions/DEC-009-local-verification-hooks.md)). To run
+GitHub Actions runs every check on each pushed branch and each pull request to `dev` or `main`, except
+that the long jobs (image, platform, integration, test quality, SonarQube) run only on those pull
+requests, and SonarQube again after the merge. No check runs before a commit
+([DEC-009](knowledge/decisions/DEC-009-local-verification-hooks.md)). `dev` and `main` accept only pull
+requests whose checks pass, once the [branch ruleset](config/github/README.md) is imported in GitHub. To run
 checks by hand, see `python3 scripts/verify-local.py pre-commit --list PATH...`.
 
 The SonarQube job needs the `SONAR_HOST_URL` variable and the `SONAR_TOKEN` secret, and for

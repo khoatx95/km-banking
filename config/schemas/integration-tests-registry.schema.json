@@ -82,6 +82,13 @@
               },
               "contracts": {
                 "type": "boolean"
+              },
+              "settings": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[\\w-]+$"
+                }
               }
             }
           }

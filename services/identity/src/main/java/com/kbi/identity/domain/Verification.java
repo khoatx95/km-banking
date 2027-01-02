@@ -14,9 +14,25 @@ import org.jspecify.annotations.Nullable;
  * @param expiresAt until when the code can be entered
  * @param failures wrong entries so far
  * @param subjectId the customer, once the code was confirmed
+ * @param confirmedAt when the code was confirmed
  */
 public record Verification(
-    UUID id, String codeHash, Instant expiresAt, int failures, @Nullable UUID subjectId) {
+    UUID id,
+    String codeHash,
+    Instant expiresAt,
+    int failures,
+    @Nullable UUID subjectId,
+    @Nullable Instant confirmedAt) {
+
+  /** The customer, for as long as the confirmation counts. */
+  public UUID customer(Instant now) {
+    if (subjectId == null
+        || confirmedAt == null
+        || !now.isBefore(confirmedAt.plus(OtpPolicy.PROOF_LIFETIME))) {
+      throw new RefusedException(Refusal.NOT_VERIFIED);
+    }
+    return subjectId;
+  }
 
   /** Refuses an entry that does not confirm the number. */
   public void check(String enteredHash, Instant now) {

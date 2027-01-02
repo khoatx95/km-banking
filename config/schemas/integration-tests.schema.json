@@ -47,6 +47,7 @@
           "messaging",
           "multi-tenant",
           "observability",
+          "oidc-client",
           "password-authentication",
           "rate-limiter",
           "rbac",

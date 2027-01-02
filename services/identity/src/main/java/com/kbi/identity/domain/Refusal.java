@@ -10,7 +10,7 @@ public enum Refusal {
   CODE_EXPIRED,
   /** The entered code is not the sent one. */
   CODE_WRONG,
-  /** The phone number was not verified. */
+  /** The phone number was not verified, or too long ago. */
   NOT_VERIFIED,
   /** The application is bound to another device or customer. */
   DEVICE_CONFLICT,

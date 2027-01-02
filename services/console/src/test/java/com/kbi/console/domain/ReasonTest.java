@@ -37,4 +37,11 @@ class ReasonTest {
         .containsExactlyInAnyOrder(Role.REVIEWER, Role.COMPLIANCE);
     assertThat(Role.of(List.of())).isEmpty();
   }
+
+  @Test
+  void everyStateOfLegalHoldHasItsOwnWords() {
+    assertThat(Arrays.stream(HoldStatus.values()).map(HoldStatus::label))
+        .doesNotContain("")
+        .doesNotHaveDuplicates();
+  }
 }

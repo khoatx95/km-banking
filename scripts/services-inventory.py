@@ -258,9 +258,13 @@ def integration_facts(directory, architecture, contracts, adapters, poms, files,
                if f.suffix == ".java" and "/src/main/java/" in "/" + f.as_posix()]
     dependencies = {d for pom in poms.values() for d in pom.get("runtimeDependencies", [])}
     communication = architecture.get("communication", []) if isinstance(architecture, dict) else []
+    settings = integration_tests.setting_names(
+        (directory / f).read_text(encoding="utf-8", errors="replace") for f in files
+        if f.name.startswith("application") and f.suffix in (".yaml", ".yml", ".properties")
+        and "/src/main/resources/" in "/" + f.as_posix())
     detected = integration_tests.detect_capabilities(
         catalog, set(communication) if isinstance(communication, list) else set(), set(adapters), dependencies,
-        integration_tests.production_annotations(sources), set(patterns), bool(contracts))
+        integration_tests.production_annotations(sources), set(patterns), bool(contracts), settings)
     declared = config.get("capabilities", []) if isinstance(config, dict) else []
     return {"present": path.is_file(),
             "declared": declared if isinstance(declared, list) else [],

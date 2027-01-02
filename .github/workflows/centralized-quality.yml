@@ -3,7 +3,7 @@ name: Centralized quality
 on:
   # GitHub verifies every pushed branch; no pre-commit hook runs locally (DEC-009). '**' leaves out tags.
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   push:
     branches: ['**']
   workflow_dispatch:
@@ -24,8 +24,8 @@ jobs:
   # The analysis inputs of each service are built in parallel groups (scripts/analysis_builds.py);
   # the sonarqube job unpacks them and analyzes the repository once.
   analysis-build:
-    # A long job: it runs only for dev and main, a pull request by its source branch (DEC-009).
-    if: github.event_name != 'pull_request' && (!vars.SONAR_BRANCH || github.ref_name == vars.SONAR_BRANCH) && contains(fromJSON('["dev", "main"]'), github.head_ref || github.ref_name)
+    # A long job: it runs for a pull request to dev or main, and again after the merge (DEC-009).
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && contains(fromJSON('["dev", "main"]'), github.ref_name) && (!vars.SONAR_BRANCH || github.ref_name == vars.SONAR_BRANCH))
     needs: integration-tests
     runs-on: ubuntu-latest
     strategy:
@@ -54,14 +54,15 @@ jobs:
           if-no-files-found: warn  # a failed build packs nothing and has already failed or warned
 
   sonarqube:
-    # Only dev and main are analyzed, each under its own name (DEC-009, DEC-013 K18 Q2). Pull requests are
-    # left out to avoid sending tokens to PR code. Set SONAR_BRANCH to publish one branch only, which
-    # Community Build needs because it has no branch analysis.
-    if: github.event_name != 'pull_request' && (!vars.SONAR_BRANCH || github.ref_name == vars.SONAR_BRANCH) && contains(fromJSON('["dev", "main"]'), github.head_ref || github.ref_name)
+    # A pull request to dev or main is analyzed before the merge, and the merged branch is published
+    # under its own name (DEC-009, DEC-013 K18 Q2). A pull request from a fork gets no token, so it
+    # fails here. Set SONAR_BRANCH to publish one branch only after the merge.
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && contains(fromJSON('["dev", "main"]'), github.ref_name) && (!vars.SONAR_BRANCH || github.ref_name == vars.SONAR_BRANCH))
     needs: analysis-build
     runs-on: ubuntu-latest
     concurrency:
-      group: sonarqube-${{ github.repository }}
+      # One queue per pull request or branch: a shared queue cancels a waiting run.
+      group: sonarqube-${{ github.repository }}-${{ github.event.pull_request.number || github.ref_name }}
       cancel-in-progress: false
     env:
       SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY || 'km-banking' }}
@@ -136,3 +137,17 @@ jobs:
             build/reports/sonarqube/
             tools/archunit/target/surefire-reports/
           if-no-files-found: warn
+
+  # The status check the branch ruleset requires (config/github/README.md, DEC-009): it passes only
+  # when every job above passed. A push run has another name, so it never satisfies a pull request.
+  gate:
+    name: ${{ github.event_name == 'pull_request' && 'merge gate' || 'push result' }} (centralized-quality)
+    needs: [integration-tests, analysis-build, sonarqube]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job of this workflow to pass
+        if: >-
+          contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') ||
+          (github.event_name == 'pull_request' && contains(needs.*.result, 'skipped'))
+        run: exit 1

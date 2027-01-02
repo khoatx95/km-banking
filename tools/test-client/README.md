@@ -55,6 +55,26 @@ python3 scripts/test-load.py --journeys 100 --minutes 6 --rate-minutes 3   # a s
   numbers go to `build/reports/load/load.json`, and they hold for the machine that ran it only. It
   needs about 12 GB of free memory and is not run by CI.
 
+## Penetration test
+
+Attacks a throwaway stack of every service through the gateway, as a stranger, a customer and a member of staff
+would, and removes it afterwards ([scripts/test-penetration.py](../../scripts/test-penetration.py)):
+
+```bash
+python3 scripts/test-penetration.py
+python3 scripts/test-penetration.py --image risk=kbi-check/risk:latest   # with images that exist already
+```
+
+- As a customer ([attack.mjs](attack.mjs)): reads and changes another customer's application, forges and
+  replays tokens and challenges, guesses one-time passwords, skips steps, sends fields and files that no app
+  sends, and goes past the limits per address. In the end the attacked customer must still get an account.
+- From outside and as staff: TLS versions, paths of the inside, smuggled requests, false host names, the identity
+  provider, stolen and ended sessions, the role of each page, forged forms, the second person of a
+  decision, and script in names. Then it searches the logs for secrets and personal data.
+- It exits 1 when a defence did not hold and 2 when it could not run to its end. The results go to
+  `build/reports/penetration/penetration.json`. It needs as much memory as the load test, and CI does not run it.
+- It repeats known attacks. It does not replace a test by people who look for new ones.
+
 Every platform setup builds its image, as `kbi-local/test-client`, because Compose needs one for each
 container that mounts a platform volume. Its own tests run in that build:
 

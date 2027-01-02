@@ -28,6 +28,8 @@ final class Others {
   /** Path fragments that are answered with a status instead. */
   final Map<String, Integer> failing = new ConcurrentHashMap<>();
 
+  private final Once once = new Once();
+
   /** Path fragments whose answer is late by so many milliseconds. */
   final Map<String, Long> delayed = new ConcurrentHashMap<>();
 
@@ -90,14 +92,19 @@ final class Others {
     String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
     requests.add(new Request(exchange.getRequestMethod(), path, headers, body));
     wait(path);
-    Integer refused =
+    int status =
         failing.entrySet().stream()
             .filter(entry -> path.contains(entry.getKey()))
             .map(Map.Entry::getValue)
             .findFirst()
-            .orElse(null);
-    if (refused != null) {
-      answer(exchange, refused, "");
+            .orElse(200);
+    var stored = once.earlier(path, body, status);
+    if (stored.isPresent()) {
+      answer(exchange, stored.get().status(), stored.get().body());
+      return;
+    }
+    if (status != 200) {
+      answer(exchange, status, "");
       return;
     }
     answer(exchange, 200, route(path));

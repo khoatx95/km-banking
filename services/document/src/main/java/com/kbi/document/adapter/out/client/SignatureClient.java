@@ -72,12 +72,13 @@ public class SignatureClient implements SignatureGateway {
     try {
       return Optional.of(
           json.readTree(
-              client.call(
-                  "POST",
+              client.callOnce(
                   path,
-                  json.writeValueAsString(
-                      Map.of("applicationId", applicationId, "reference", reference, "data", data)),
-                  Map.of(),
+                  reference,
+                  numbered ->
+                      json.writeValueAsString(
+                          Map.of(
+                              "applicationId", applicationId, "reference", numbered, "data", data)),
                   Map.of())));
     } catch (RefusedException | JacksonException unavailable) {
       return Optional.empty();

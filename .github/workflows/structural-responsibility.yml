@@ -3,7 +3,7 @@ name: Structural responsibility
 on:
   # GitHub verifies every pushed branch; no pre-commit hook runs locally (DEC-009). '**' leaves out tags.
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   push:
     branches: ['**']
   workflow_dispatch:
@@ -31,3 +31,17 @@ jobs:
           name: pmd-structure
           path: build/reports/pmd/structure.*
           if-no-files-found: ignore
+
+  # The status check the branch ruleset requires (config/github/README.md, DEC-009): it passes only
+  # when every job above passed. A push run has another name, so it never satisfies a pull request.
+  gate:
+    name: ${{ github.event_name == 'pull_request' && 'merge gate' || 'push result' }} (structural-responsibility)
+    needs: [pmd]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job of this workflow to pass
+        if: >-
+          contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') ||
+          (github.event_name == 'pull_request' && contains(needs.*.result, 'skipped'))
+        run: exit 1

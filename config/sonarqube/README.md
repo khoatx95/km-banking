@@ -79,9 +79,11 @@ The image is pinned to the [November 2026 release](https://community.sonarsource
 review support and security updates when maintaining the server.
 
 1. Create a project with key `km-banking` (or use `SONAR_PROJECT_KEY`).
-   Set its main branch to `main`. CI publishes only `dev` and `main`, each under its own name
+   Set its main branch to `main`. CI analyzes pull requests to `dev` and `main`, and publishes only
+   those two branches, each under its own name
    ([DEC-009](../../knowledge/decisions/DEC-009-local-verification-hooks.md)). A Community Build has no
-   branch analysis: set the GitHub variable `SONAR_BRANCH` to `main`.
+   branch or pull request analysis, so the pull request check fails there; CI expects SonarQube
+   Cloud ([DEC-013](../../knowledge/decisions/DEC-013-factory-rules.md) K18).
 2. In **Quality Profiles**, restore [java-srp-profile.xml](java-srp-profile.xml)
    and assign **KBI Java SRP** to this new project's Java analysis. It enables
    `java:S3776` with `Threshold=15`, `java:S1309` to expose warning suppression,
@@ -211,15 +213,16 @@ Configure these repository Actions settings:
 | `SONAR_HOST_URL` | Variable | HTTPS server URL reachable by the runner |
 | `SONAR_PROJECT_KEY` | Variable | Project key; default `km-banking` |
 | `SONAR_ORGANIZATION` | Variable | Organization key; required for SonarQube Cloud |
-| `SONAR_BRANCH` | Variable | Designated publishing branch; default `main`. It must be `dev` or `main`, or the job is skipped |
+| `SONAR_BRANCH` | Variable | Optional. Publishes only this branch after a merge; `dev` or `main`. Unset publishes both |
 | `SONAR_TOKEN` | Secret | Project analysis token |
 
 The [centralized quality workflow](../../.github/workflows/centralized-quality.yml)
-runs converter/runner regression tests on pushes and PRs. It publishes only pushes
-or manual runs on the designated branch, compatible with a Community Build main
-branch project. No token is used on PR events. Other branches retain the existing
-PMD/ArchUnit checks; native Sonar analysis of PRs is not configured here. Require
-the PMD and ArchUnit checks before merge and the publishing job before release.
+runs converter/runner regression tests on pushes and PRs. It analyzes every pull
+request to `dev` or `main`, and a failed Quality Gate blocks the merge. After the
+merge it publishes the branch. The token is therefore available to the pull request
+code of branches in this repository; a pull request from a fork gets no token and
+fails. Other pushes keep the PMD/ArchUnit checks
+([branch ruleset](../github/README.md)).
 
 In CI the services are built before the publishing job, in parallel `analysis-build` jobs
 ([service groups](../verification/README.md#parallel-groups-in-ci)). Each runs the architecture and

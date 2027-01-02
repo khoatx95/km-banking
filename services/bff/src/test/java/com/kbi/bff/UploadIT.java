@@ -73,6 +73,19 @@ class UploadIT extends Stack {
   }
 
   @Test
+  @Tag("ERR-002")
+  @Tag("INPUT-04")
+  void refusalOfWholeUploadReachesTheCallerThatStillSends() throws IOException {
+    int tenMebibytes = 10 * 1024 * 1024;
+    String noToken = head("PUT", FILE, "image/jpeg", tenMebibytes).replace(APP_TOKEN, "");
+
+    assertThat(answerTo(noToken, file(tenMebibytes))).startsWith("HTTP/1.1 401");
+    assertThat(answerTo(head("PUT", FILE, "image/jpeg", 10_551_297), file(10_551_297)))
+        .startsWith("HTTP/1.1 413");
+    assertThat(DOCUMENT.received).isEmpty();
+  }
+
+  @Test
   @Tag("API-006")
   @Tag("INPUT-09")
   void onlyKnownContentTypesAndKindsAreTaken() {
@@ -129,9 +142,14 @@ class UploadIT extends Stack {
   }
 
   private String answerTo(String head) throws IOException {
+    return answerTo(head, new byte[0]);
+  }
+
+  private String answerTo(String head, byte[] body) throws IOException {
     try (var socket = new Socket(InetAddress.getLoopbackAddress(), port)) {
       socket.setSoTimeout(10_000);
       socket.getOutputStream().write(head.getBytes(StandardCharsets.US_ASCII));
+      socket.getOutputStream().write(body);
       socket.getOutputStream().flush();
       return new String(socket.getInputStream().readNBytes(12), StandardCharsets.US_ASCII);
     }

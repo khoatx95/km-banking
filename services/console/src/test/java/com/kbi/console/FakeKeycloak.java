@@ -42,6 +42,7 @@ final class FakeKeycloak {
   final Set<String> ended = ConcurrentHashMap.newKeySet();
   final Map<String, Login> sessions = new ConcurrentHashMap<>();
   volatile long accessSeconds = 300;
+  volatile long identitySeconds = 300;
   volatile String nonceOverride = "";
   volatile String issuer = ISSUER;
   volatile String audience = "console";
@@ -64,6 +65,7 @@ final class FakeKeycloak {
     ended.clear();
     sessions.clear();
     accessSeconds = 300;
+    identitySeconds = 300;
     nonceOverride = "";
     issuer = ISSUER;
     audience = "console";
@@ -123,6 +125,7 @@ final class FakeKeycloak {
             .claim("acr", code.login().level())
             .claim("auth_time", code.login().authenticatedAt().getEpochSecond())
             .claim("preferred_username", code.login().name())
+            .expirationTime(Date.from(Instant.now().plusSeconds(identitySeconds)))
             .build();
     return tokens(code.login(), refresh, sign(identity));
   }

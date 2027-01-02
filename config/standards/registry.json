@@ -1121,11 +1121,17 @@
         "OpenID Foundation conformance suite",
         "integration tests"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "identity-federation",
-      "verifiers": [],
-      "manualReview": "Verify discovery, ID token validation, nonce and state for every flow of a service that is an OpenID Connect client.",
-      "applicableWhen": "A service is an OpenID Connect client. Its discovery, ID token and flow tests are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "manualReview": "Review the sign-in of a client that reads discovery metadata, uses several providers or back-channel logout.",
+      "unverified": "Rules AUTHN-13 to AUTHN-16 of knowledge/standards/16-security-gates.md, required by oidc-client (DEC-041). Discovery is not checked: console has fixed addresses. The OpenID Foundation conformance suite is not adopted. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
       "id": "STD-SEC-05",
@@ -2241,7 +2247,7 @@
           "check": "scripts/check-policies.sh"
         }
       ],
-      "manualReview": "Whether the unit tests assert the behavior that matters; coverage and mutation results are report-only (DEC-001)."
+      "manualReview": "Whether the unit tests assert the behavior that matters; coverage is report-only (DEC-001) and the mutation score of the domain code is gated at 90% (DEC-042)."
     },
     {
       "id": "STD-TEST-02",
@@ -2329,7 +2335,7 @@
           "check": ".github/workflows/delivery-verification.yml"
         }
       ],
-      "unverified": "Each service's end-to-end tests (classes named *E2E) run against its deployed image: by delivery before it deploys, and by CI for dev and main only (DEC-009, DEC-013 K25). Which workflows are critical is a review question."
+      "unverified": "Each service's end-to-end tests (classes named *E2E) run against its deployed image: by delivery before it deploys, and by CI on pull requests to dev and main (DEC-009, DEC-013 K25). Which workflows are critical is a review question."
     },
     {
       "id": "STD-TEST-05",
@@ -2374,10 +2380,9 @@
         "Gatling",
         "JMeter"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "load-environment",
+      "state": "manual",
       "verifiers": [],
-      "applicableWhen": "A load environment exists: k6 scripts with thresholds under performance/ (config/k6/README.md)."
+      "manualReview": "Before a release, run python3 scripts/test-load.py and meet every target: p95 response times, requests a second and server errors of PRD-004 on its fixed load. No workflow runs it (DEC-041)."
     },
     {
       "id": "STD-TEST-07",
@@ -2460,6 +2465,7 @@
           "check": "scripts/check-integration-tests.py"
         }
       ],
+      "manualReview": "Before a release, run python3 scripts/test-penetration.py: every defence holds. No workflow runs it (DEC-042).",
       "unverified": "Access-control and abuse scenarios are the behavioral rules of knowledge/standards/16-security-gates.md. ZAP waits for a deployed service (SEC-13, trigger deployment). The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
     },
     {
@@ -2478,7 +2484,7 @@
         "JaCoCo check",
         "PIT (optional mutation testing)"
       ],
-      "state": "report-only",
+      "state": "enforced",
       "verifiers": [
         {
           "tool": "jacoco",
@@ -2495,11 +2501,11 @@
         {
           "tool": "pit",
           "rule": "mutation-score",
-          "gate": false,
+          "gate": true,
           "check": "scripts/check-test-quality.py"
         }
       ],
-      "unverified": "No factory-wide threshold is decided (DEC-001); a service may set one through a decided record."
+      "unverified": "Every service keeps a 90% mutation score of its domain code (DEC-042). No line or branch threshold is decided (DEC-001); a service may set one through a decided record."
     },
     {
       "id": "STD-TEST-09",
@@ -3277,7 +3283,7 @@
           "check": "scripts/verify-local.py"
         }
       ],
-      "manualReview": "Whether these workflows are required status checks for merging; branch protection is a GitHub setting outside the repository files. The workflows run on pull requests to main and on every pushed branch, but the long jobs run only for dev and main; no check runs before a commit, so a finding is seen only after the push (DEC-009)."
+      "manualReview": "Whether config/github/branch-ruleset.json, which requires these checks for merging into dev and main, is imported and active; a ruleset is a GitHub setting outside the repository files. The long jobs run only on pull requests to dev and main; no check runs before a commit, so a finding is seen only after the push (DEC-009)."
     },
     {
       "id": "STD-DEP-09",

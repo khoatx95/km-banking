@@ -141,7 +141,8 @@ class ClientIT extends Stack {
   void codeWaitsWhileTheMessageCannotBeSentAndIsSentLater() {
     String number = newNumber();
     others().failing.put("/v1/telco/sms", 503);
-    assertThat(sendCode(number).status()).isEqualTo(201);
+    Api.Answer asked = sendCode(number);
+    assertThat(asked.status()).isEqualTo(201);
     await().atMost(Duration.ofSeconds(10)).until(() -> !others().messagesTo(number).isEmpty());
     others().reset();
     int refused = others().messagesTo(number).size();
@@ -155,9 +156,24 @@ class ClientIT extends Stack {
                     owner()
                         .sql(
                             "select count(*) from phone_verification where code_cipher is not"
-                                + " null")
+                                + " null and verification_id = :id")
+                        .param("id", verificationId(asked))
                         .query(Long.class)
                         .single())
                 .isZero());
+  }
+
+  @Test
+  @Tag("RESOURCE-003")
+  void codeThatMayHaveArrivedIsNotSentUnderNewReference() {
+    String number = newNumber();
+    others().failing.put("/v1/telco/sms", 504);
+    assertThat(sendCode(number).status()).isEqualTo(201);
+
+    await().atMost(Duration.ofSeconds(40)).until(() -> others().messagesTo(number).size() >= 2);
+    others().reset();
+
+    // The stored outcome stays unknown, so every request names the first attempt.
+    assertThat(others().messagesTo(number).stream().distinct()).hasSize(1);
   }
 }

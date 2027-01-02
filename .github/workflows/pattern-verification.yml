@@ -8,7 +8,7 @@ name: Pattern verification
 on:
   # GitHub verifies every pushed branch; no pre-commit hook runs locally (DEC-009). '**' leaves out tags.
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   push:
     branches: ['**']
   workflow_dispatch:
@@ -25,3 +25,17 @@ jobs:
         run: python3 scripts/verification_mode.py run --name "Verify the pattern registry validator" -- python3 scripts/test-pattern-registry.py
       - name: Validate pattern registry coverage, relationships, references and CI wiring
         run: python3 scripts/verification_mode.py run --name "Validate pattern registry coverage, relationships, references and CI wiring" -- python3 scripts/check-pattern-registry.py
+
+  # The status check the branch ruleset requires (config/github/README.md, DEC-009): it passes only
+  # when every job above passed. A push run has another name, so it never satisfies a pull request.
+  gate:
+    name: ${{ github.event_name == 'pull_request' && 'merge gate' || 'push result' }} (pattern-verification)
+    needs: [registry]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job of this workflow to pass
+        if: >-
+          contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') ||
+          (github.event_name == 'pull_request' && contains(needs.*.result, 'skipped'))
+        run: exit 1

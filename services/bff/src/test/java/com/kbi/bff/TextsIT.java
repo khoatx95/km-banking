@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /** The terms and consent texts that the app shows (PRD-004 FR-008, AC-008). */
 class TextsIT extends Stack {
+  private static final String CONSENTS = "/v1/applications/" + ID + "/consents";
   private static final String TERMS = "/v1/applications/" + ID + "/terms";
   private static final String TEXT = "Terms of the account.\nĐiều khoản — second line.\n";
 
@@ -113,5 +114,58 @@ class TextsIT extends Stack {
           .isEqualTo(Upstream.hash(text.get("text").asString().getBytes(StandardCharsets.UTF_8)));
     }
     assertThat(ONBOARDING.received).isEmpty();
+  }
+
+  private HttpResponse<String> consent(String body) {
+    return send(json(customer(CONSENTS), "POST", body).header("Idempotency-Key", "k"));
+  }
+
+  @Test
+  @Tag("INPUT-01")
+  @Tag("INPUT-09")
+  void consentToAnythingButTheCurrentTextIsRefused() {
+    for (String version : new String[] {"local-0", "LOCAL-1", "never-shown", ""}) {
+      var answer = consent("{\"purpose\":\"BIOMETRIC\",\"textVersion\":\"" + version + "\"}");
+
+      assertThat(answer.statusCode()).as(version).isEqualTo(422);
+      assertThat(answer.body()).contains("\"reason\":\"TEXT_NOT_CURRENT\"");
+    }
+    assertThat(ONBOARDING.received).isEmpty();
+  }
+
+  @Test
+  @Tag("INPUT-03")
+  void consentThatCannotBeReadIsRefused() {
+    String[] bodies = {
+      "{}",
+      "null",
+      "[]",
+      "{",
+      "{\"purpose\":\"BIOMETRIC\"}",
+      "{\"textVersion\":\"local-1\"}",
+      "{\"purpose\":\"OTHER\",\"textVersion\":\"local-1\"}",
+      "{\"purpose\":\"BIOMETRIC\",\"textVersion\":\"local-1\",\"status\":\"COMPLETED\"}",
+      "{\"purpose\":\"BIOMETRIC\",\"textVersion\":\"local-1\"}{}"
+    };
+    for (String body : bodies) {
+      assertThat(consent(body).statusCode()).as(body).isEqualTo(400);
+    }
+    assertThat(ONBOARDING.received).isEmpty();
+  }
+
+  @Test
+  @Tag("INPUT-01")
+  void theOwnerSeesTheConsentThatWasChecked() {
+    var answer =
+        consent(
+            "{\"purpose\":\"BIOMETRIC\", \"textVersion\":\"never-shown\","
+                + " \"textVersion\":\"local-1\"}");
+
+    assertThat(answer.statusCode()).isEqualTo(200);
+    assertThat(ONBOARDING.last().digest())
+        .isEqualTo(
+            Upstream.hash(
+                "{\"purpose\":\"BIOMETRIC\",\"textVersion\":\"local-1\"}"
+                    .getBytes(StandardCharsets.UTF_8)));
   }
 }

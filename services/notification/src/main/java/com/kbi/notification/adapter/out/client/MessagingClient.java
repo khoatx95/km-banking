@@ -5,7 +5,6 @@ import com.kbi.notification.domain.Message;
 import com.kbi.notification.domain.Refusal;
 import com.kbi.notification.domain.RefusedException;
 import com.kbi.notification.domain.SendResult;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -68,13 +67,18 @@ public class MessagingClient implements Gateway {
 
   private SendResult send(
       ServiceClient integration, String path, Message message, Map<String, String> data) {
-    Map<String, Object> request = new LinkedHashMap<>();
-    request.put("applicationId", message.applicationId().toString());
-    request.put("reference", message.id().toString());
-    request.put("data", data);
     try {
       String answer =
-          integration.call("POST", path, json.writeValueAsString(request), Map.of(), REFUSALS);
+          integration.callOnce(
+              path,
+              message.id().toString(),
+              reference ->
+                  json.writeValueAsString(
+                      Map.of(
+                          "applicationId", message.applicationId(),
+                          "reference", reference,
+                          "data", data)),
+              REFUSALS);
       return json.readTree(answer).path("outcome").asString("").equals("SUCCEEDED")
           ? SendResult.SENT
           : SendResult.REFUSED;
