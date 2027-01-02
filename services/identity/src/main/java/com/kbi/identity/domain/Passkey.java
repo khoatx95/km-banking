@@ -8,4 +8,12 @@ package com.kbi.identity.domain;
  * @param publicKey the attested credential data, Base64
  * @param signCount the signature counter at registration
  */
-public record Passkey(String credentialId, String publicKey, long signCount) {}
+public record Passkey(String credentialId, String publicKey, long signCount) {
+  /**
+   * Whether the signature counter of an authentication shows no copy of the authenticator: it has
+   * increased, or the authenticator keeps none and always says 0.
+   */
+  public boolean acceptsCounter(long next) {
+    return next > signCount || (next == 0 && signCount == 0);
+  }
+}

@@ -7,6 +7,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -101,6 +102,52 @@ class SecurityIT extends Stack {
   }
 
   @Test
+  @Tag("AUTHZ-002")
+  @Tag("AUTHZ-004")
+  void onlySupportSuspendsByNumberAndOnlyTheBffActsForTheCustomer() {
+    String number = newNumber();
+    String body = "{\"phoneNumber\":\"" + number + "\",\"reasonCode\":\"LOST_DEVICE\"}";
+    for (String token :
+        List.of(bff(), onboarding(), operator(), Settings.ISSUER.person("rita", "reviewer"))) {
+      assertThat(api().post("/v1/support-suspensions", token, body).status()).isEqualTo(403);
+    }
+    for (String token : List.of(onboarding(), support(), operator())) {
+      assertThat(suspendOwn(UUID.randomUUID(), "key-1", token).status()).isEqualTo(403);
+      assertThat(api().post("/v1/recovery-verifications", token, numberBody(number)).status())
+          .isEqualTo(403);
+    }
+    assertThat(
+            api()
+                .post(path(UUID.randomUUID(), "authentication-challenges"), onboarding(), "")
+                .status())
+        .isEqualTo(403);
+  }
+
+  /** No role ends a suspension or activates a credential: there is no such operation (AC-004). */
+  @Test
+  @Tag("CONFIG-07")
+  @Tag("AUTHZ-08")
+  void noOperationEndsSuspension() {
+    assertThat(
+            api()
+                .send("DELETE", "/v1/support-suspensions", support(), null, "application/json")
+                .status())
+        .isIn(403, 405);
+    assertThat(
+            api()
+                .send("DELETE", "/v1/credential-suspensions", support(), null, "application/json")
+                .status())
+        .isIn(403, 405);
+    var operations =
+        handlers.getHandlerMethods().keySet().stream()
+            .filter(
+                info -> info.getPatternValues().stream().anyMatch(p -> p.contains("suspension")))
+            .map(info -> info.getMethodsCondition().getMethods().iterator().next().name())
+            .toList();
+    assertThat(operations).containsExactly("POST", "POST");
+  }
+
+  @Test
   @Tag("CONFIG-07")
   @Tag("CONFIG-01")
   @Tag("CONFIG-02")
@@ -123,7 +170,7 @@ class SecurityIT extends Stack {
             .filter(info -> !info.getPatternValues().contains("/v1/keys"))
             .toList();
 
-    assertThat(operations).hasSize(11);
+    assertThat(operations).hasSize(17);
     for (var operation : operations) {
       String path =
           operation

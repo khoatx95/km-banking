@@ -31,6 +31,12 @@ channels:
     messages:
       identityCredentialDisabled:
         $ref: '#/components/messages/identityCredentialDisabled'
+  identityCredentialsSuspended:
+    address: identity.credentials-suspended.v1
+    description: The credentials of an application do not work.
+    messages:
+      identityCredentialsSuspended:
+        $ref: '#/components/messages/identityCredentialsSuspended'
   identityAuditRecorded:
     address: identity.audit-recorded.v1
     description: Audit events of the service.
@@ -86,6 +92,12 @@ operations:
       $ref: '#/channels/identityCredentialDisabled'
     summary: The passkey is disabled.
     description: The passkey is disabled.
+  sendIdentityCredentialsSuspended:
+    action: send
+    channel:
+      $ref: '#/channels/identityCredentialsSuspended'
+    summary: The credentials of an application do not work.
+    description: The customer or support suspended them. notification tells the customer.
   sendIdentityAuditRecorded:
     action: send
     channel:
@@ -140,6 +152,11 @@ components:
       summary: The passkey is disabled.
       payload:
         $ref: '#/components/schemas/CredentialDisabled'
+    identityCredentialsSuspended:
+      name: com.kbi.identity.credentials-suspended.v1
+      summary: The credentials of an application do not work.
+      payload:
+        $ref: '#/components/schemas/CredentialsSuspended'
     identityAuditRecorded:
       name: com.kbi.identity.audit-recorded.v1
       summary: Audit events of the service.
@@ -267,6 +284,23 @@ components:
                 items:
                   type: string
                   pattern: ^[A-Za-z0-9_.-]{1,60}$
+    CredentialsSuspended:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - cause
+            properties:
+              cause:
+                enum:
+                - CUSTOMER
+                - SUPPORT
     AuditRecorded:
       allOf:
       - $ref: '#/components/schemas/Envelope'

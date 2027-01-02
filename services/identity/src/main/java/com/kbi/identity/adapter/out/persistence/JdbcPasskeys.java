@@ -2,6 +2,7 @@ package com.kbi.identity.adapter.out.persistence;
 
 import com.kbi.identity.application.port.out.Passkeys;
 import com.kbi.identity.domain.Passkey;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -37,6 +38,34 @@ public class JdbcPasskeys implements Passkeys {
                 "update credential set state = 'ACTIVE', updated_at = now() where application_id ="
                     + " :application and state = 'INACTIVE'")
             .param("application", applicationId)
+            .update()
+        == 1;
+  }
+
+  @Override
+  public Optional<Passkey> active(UUID applicationId) {
+    return jdbc.sql(
+            "select credential_id, public_key, sign_count from credential where application_id ="
+                + " :application and state = 'ACTIVE'")
+        .param("application", applicationId)
+        .query((row, number) ->
+            new Passkey(
+                row.getString("credential_id"),
+                row.getString("public_key"),
+                row.getLong("sign_count")))
+        .optional();
+  }
+
+  @Override
+  public boolean counted(UUID applicationId, Passkey checked, long counter) {
+    return jdbc.sql(
+                "update credential set sign_count = :counter, updated_at = now() where"
+                    + " application_id = :application and state = 'ACTIVE' and credential_id ="
+                    + " :credential and sign_count = :before")
+            .param("counter", counter)
+            .param("application", applicationId)
+            .param("credential", checked.credentialId())
+            .param("before", checked.signCount())
             .update()
         == 1;
   }

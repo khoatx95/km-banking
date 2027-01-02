@@ -3,15 +3,17 @@
 ## Overview
 
 `identity` verifies phone numbers, binds a device and a passkey to each application and issues step
-tokens ([SAD-001](../../docs/architecture/SAD-001-onboarding-core.md)), with its own PostgreSQL
-database. It serves `onboarding`, the BFF, `risk` and `notification` on `https://identity:8080`, inside the network only.
+tokens ([SAD-001](../../docs/architecture/SAD-001-onboarding-core.md)), suspends credentials and
+checks authentications ([SAD-005](../../docs/architecture/SAD-005-credential-recovery.md)), with its
+own PostgreSQL database. It serves `onboarding`, the BFF, `risk` and `notification` on
+`https://identity:8080`, inside the network only.
 
 | Part | Where |
 | --- | --- |
 | Containers | `kbi-local-identity-1`, `kbi-local-identity-db-1`; `application`, `integration`, and the shared Kafka, Kafka Connect and Keycloak ([platform](../../deploy/local/README.md#platform)) |
 | Volumes | `kbi-local_identity-db-data`, `kbi-local_identity-db-backups`, `kbi-local_identity-certs`, `kbi-local_identity-db-certs` |
 | Outbox relay | Connector `identity` in Kafka Connect, publishing `identity.*` |
-| Callers | The clients `onboarding`, `bff`, `risk` and `notification`; staff with the role `operator`; anyone for the public keys `GET /v1/keys` |
+| Callers | The clients `onboarding`, `bff`, `risk` and `notification`; staff with the role `operator` or `support`; anyone for the public keys `GET /v1/keys` |
 
 | Job | When (UTC) |
 | --- | --- |
@@ -45,7 +47,8 @@ while it is still valid (3 minutes).
 - Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/identity`
   ([slo.yaml](slo.yaml)). Traces: Jaeger on `http://127.0.0.1:16686`.
 - Identity metrics: `kbi.identity.codes.requested`, `.codes.limited`, `.step.tokens`,
-  `.proofs.refused`, `.erasures`.
+  `.proofs.refused`, `.erasures`, `.suspensions` (label `cause`: `CUSTOMER`, `SUPPORT`),
+  `.authentications` (label `outcome`: `ACCEPTED`, `REFUSED`).
 
 ## Common failures
 
@@ -53,6 +56,8 @@ while it is still valid (3 minutes).
 | --- | --- | --- |
 | A customer gets no code | The message could not be sent, or the number had 5 codes within 60 minutes | Check `integration`; a waiting code is sent again every 15 seconds while it is valid |
 | `codes.limited` rises | Someone asks for codes faster than the limit | Check the calls of the BFF; the limit of a number ends by itself |
+| A customer gets no challenge or step token (404) | Their credentials are suspended, or their application has no binding | Check the audit trail of the application for `credentials-suspended` and `credentials-suspension-requested`. No operation ends a suspension (PRD-005 FR-004); only a completed recovery will |
+| `suspensions` rises | Many customers or support suspend credentials | Check the audit trail for who asked; a wave can mean fraud, or a support account that is misused |
 | `proofs.refused` rises | Signatures or passkey responses do not verify | Check the app version; repeated refusals for one application need a look at its audit trail |
 | `a phone owner check waits for another service` | `application` or the token endpoint did not answer, or its circuit breaker is open | Check that service; `onboarding` sends the command again |
 | Requests answer 503 without a reason | The database is unavailable, locked or out of connections | Check `kbi-local-identity-db-1` |

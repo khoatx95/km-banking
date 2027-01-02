@@ -11,6 +11,7 @@ import com.kbi.identity.domain.OtpPolicy;
 import com.kbi.identity.domain.Refusal;
 import com.kbi.identity.domain.RefusedException;
 import com.kbi.identity.domain.Verification;
+import com.kbi.identity.domain.VerificationPurpose;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -42,7 +43,7 @@ public class PhoneService implements PhoneUseCase {
   }
 
   @Override
-  public CodeSent send(String phoneNumber) {
+  public CodeSent send(String phoneNumber, VerificationPurpose purpose) {
     String number = secrets.hash("number:" + phoneNumber);
     UUID id = UUID.randomUUID();
     String code = secrets.code();
@@ -55,7 +56,8 @@ public class PhoneService implements PhoneUseCase {
           if (verifications.sentSince(number, since) >= OtpPolicy.MAX_SENDS) {
             return false;
           }
-          var verification = new Verification(id, hashOf(id, code), expires, 0, null, null);
+          var verification =
+              new Verification(id, hashOf(id, code), expires, 0, null, null, purpose);
           verifications.add(verification, number, phoneNumber, code);
           return true;
         });
@@ -68,9 +70,9 @@ public class PhoneService implements PhoneUseCase {
   }
 
   @Override
-  public void confirm(UUID verificationId, String code) {
+  public void confirm(UUID verificationId, String code, VerificationPurpose purpose) {
     Optional<Refusal> refused =
-        unitOfWork.execute(() -> check(verificationId, hashOf(verificationId, code)));
+        unitOfWork.execute(() -> check(verificationId, hashOf(verificationId, code), purpose));
     // Thrown after the commit, so that a wrong entry stays counted.
     refused.ifPresent(reason -> {
       throw new RefusedException(reason);
@@ -81,13 +83,17 @@ public class PhoneService implements PhoneUseCase {
   public UUID subjectOf(UUID verificationId) {
     return unitOfWork
         .execute(() -> verifications.lock(verificationId))
+        .filter(verification -> verification.purpose() == VerificationPurpose.ONBOARDING)
         .orElseThrow(() -> new RefusedException(Refusal.UNKNOWN))
         .customer(clock.instant());
   }
 
-  private Optional<Refusal> check(UUID verificationId, String hash) {
+  private Optional<Refusal> check(UUID verificationId, String hash, VerificationPurpose purpose) {
     Verification verification =
-        verifications.lock(verificationId).orElseThrow(() -> new RefusedException(Refusal.UNKNOWN));
+        verifications
+            .lock(verificationId)
+            .filter(found -> found.purpose() == purpose)
+            .orElseThrow(() -> new RefusedException(Refusal.UNKNOWN));
     try {
       verification.check(hash, clock.instant());
     } catch (RefusedException refused) {
@@ -96,9 +102,13 @@ public class PhoneService implements PhoneUseCase {
       }
       return Optional.of(refused.refusal());
     }
-    if (verification.subjectId() == null) {
-      verifications.confirmed(
-          verificationId, subjects.subjectOfVerification(verificationId), clock.instant());
+    if (verification.confirmedAt() == null) {
+      // A number that is not known becomes a customer only when it starts an onboarding.
+      var subject =
+          purpose == VerificationPurpose.ONBOARDING
+              ? subjects.subjectOfVerification(verificationId)
+              : subjects.knownSubjectOfVerification(verificationId).orElse(null);
+      verifications.confirmed(verificationId, subject, clock.instant());
     }
     return Optional.empty();
   }

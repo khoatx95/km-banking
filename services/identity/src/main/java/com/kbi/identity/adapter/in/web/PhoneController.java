@@ -2,6 +2,7 @@ package com.kbi.identity.adapter.in.web;
 
 import com.kbi.identity.application.model.CodeSent;
 import com.kbi.identity.application.port.in.PhoneUseCase;
+import com.kbi.identity.domain.VerificationPurpose;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -26,13 +27,13 @@ class PhoneController {
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
   CodeSent send(@Valid @RequestBody PhoneNumberBody body) {
-    return phones.send(body.phoneNumber());
+    return phones.send(body.phoneNumber(), VerificationPurpose.ONBOARDING);
   }
 
   @PostMapping("/{verificationId}/attempts")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void confirm(@PathVariable UUID verificationId, @Valid @RequestBody CodeBody body) {
-    phones.confirm(verificationId, body.code());
+    phones.confirm(verificationId, body.code(), VerificationPurpose.ONBOARDING);
   }
 
   @GetMapping("/{verificationId}")

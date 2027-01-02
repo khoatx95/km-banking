@@ -22,7 +22,8 @@ the local stack hold, or which reason codes a failed check has.
 
 ## Where
 
-`services/integration/`, `services/ekyc/`, `services/review/`, the provider simulator and the test client.
+`services/integration/`, `services/ekyc/`, `services/review/`, `services/identity/`, the provider simulator and the
+test client.
 
 ## When
 
@@ -49,6 +50,19 @@ No question was open for the user. The tables hold what Claude chose; the user c
 | Reason codes | `chip-not-authentic`, `chip-data-changed` (a group that differs, is unsigned or is missing), `portrait-not-from-chip` | The app can ask for the right capture |
 | Identity shown to reviewers | `review` reads group 13, and the older file as it was | Cases opened before the change stay readable |
 
+### Suspension and authentication
+
+| Topic | Choice | Reason |
+|---|---|---|
+| Reason codes of support | `LOST_DEVICE`, `STOLEN_DEVICE`, `SIM_LOST`, `SUSPECTED_FRAUD`, `CUSTOMER_REQUEST` | PRD-005 FR-002 asks for a code and names none. A closed list holds no free text |
+| Answer to a customer's suspension | HTTP 204; HTTP 404 with `NO_ACCOUNT` when the number has no open account | The same code as a start (SAD-005 Starting) |
+| A suspended application | Challenge, step token and authentication challenge answer HTTP 404, as for a disabled binding | Nothing tells a caller why |
+| `identity.credentials-suspended.v1` | Only `cause`, and only when a suspension of that cause is newly opened | A repeat must not send the message again |
+| Support search without an account | Audit entry without an application ID | Trying numbers stays visible |
+| Signature counter of a passkey | Must increase, unless the authenticator always reports 0 | WebAuthn; synced passkeys report 0 |
+
+The realm role `support` and its page are part of a later step, so until then no person can call the operation.
+
 ## Trade-offs
 
 | Option | Benefits | Costs and risks | Requirements satisfied or unmet |
@@ -68,3 +82,5 @@ No question was open for the user. The tables hold what Claude chose; the user c
   portrait file and a file without data groups.
 - The same in `services/integration` and `services/review` tests the returned hashes and both file forms.
 - `node --test` in `tools/test-client` tests the files that the test client uploads.
+- `./mvnw --batch-mode verify` in `services/identity` tests that suspended credentials get no challenge, token or
+  authentication, that support learns no customer data and that only both keys are accepted.

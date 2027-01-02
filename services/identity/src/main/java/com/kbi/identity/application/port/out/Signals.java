@@ -1,5 +1,7 @@
 package com.kbi.identity.application.port.out;
 
+import com.kbi.identity.domain.SuspensionCause;
+
 /** Counts of what the service did. */
 public interface Signals {
   /** A code was asked for and will be sent. */
@@ -16,4 +18,10 @@ public interface Signals {
 
   /** An application was erased. */
   void erased();
+
+  /** The credentials of an application were suspended. */
+  void suspended(SuspensionCause cause);
+
+  /** An authentication was checked. */
+  void authenticationChecked(boolean accepted);
 }

@@ -2,6 +2,7 @@ package com.kbi.identity.adapter.out.persistence;
 
 import com.kbi.identity.application.port.out.Verifications;
 import com.kbi.identity.domain.Verification;
+import com.kbi.identity.domain.VerificationPurpose;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -47,8 +48,9 @@ public class JdbcVerifications implements Verifications {
     UUID id = verification.id();
     jdbc.sql(
             "insert into phone_verification (verification_id, number_hash, phone_cipher,"
-                + " code_hash, code_cipher, expires_at, created_at) values (:id, :number, :phone,"
-                + " :hash, :code, :expires, :created)")
+                + " code_hash, code_cipher, expires_at, created_at, purpose) values (:id, :number,"
+                + " :phone, :hash, :code, :expires, :created, :purpose)")
+        .param("purpose", verification.purpose().name())
         .param("id", id)
         .param("number", numberHash)
         .param("phone", cipher.encrypt(phoneNumber, id))
@@ -62,7 +64,7 @@ public class JdbcVerifications implements Verifications {
   @Override
   public Optional<Verification> lock(UUID verificationId) {
     return jdbc.sql(
-            "select code_hash, expires_at, failures, subject_id, confirmed_at from"
+            "select code_hash, expires_at, failures, subject_id, confirmed_at, purpose from"
                 + " phone_verification where verification_id = :id for update")
         .param("id", verificationId)
         .query((row, number) ->
@@ -72,7 +74,8 @@ public class JdbcVerifications implements Verifications {
                 row.getTimestamp("expires_at").toInstant(),
                 row.getInt("failures"),
                 row.getObject("subject_id", UUID.class),
-                instant(row.getTimestamp("confirmed_at"))))
+                instant(row.getTimestamp("confirmed_at")),
+                VerificationPurpose.valueOf(row.getString("purpose"))))
         .optional();
   }
 
@@ -86,7 +89,7 @@ public class JdbcVerifications implements Verifications {
   }
 
   @Override
-  public void confirmed(UUID verificationId, UUID subjectId, Instant at) {
+  public void confirmed(UUID verificationId, @Nullable UUID subjectId, Instant at) {
     jdbc.sql(
             "update phone_verification set subject_id = :subject, confirmed_at = :at, code_cipher"
                 + " = null, updated_at = now() where verification_id = :id")
@@ -103,6 +106,10 @@ public class JdbcVerifications implements Verifications {
   @Override
   public void forgetBefore(Instant time) {
     jdbc.sql("delete from phone_verification where created_at < :before")
+        .param("before", Columns.timestamp(time))
+        .update();
+    // The answers of the steps that a verification took end with it.
+    jdbc.sql("delete from step_request where created_at < :before")
         .param("before", Columns.timestamp(time))
         .update();
   }

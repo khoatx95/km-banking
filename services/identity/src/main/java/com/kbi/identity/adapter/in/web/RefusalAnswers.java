@@ -18,6 +18,12 @@ final class RefusalAnswers {
                   "Too many codes were sent to this number. Try again later.")),
           Map.entry(Refusal.UNKNOWN, new Answer(HttpStatus.NOT_FOUND, "No such resource.")),
           Map.entry(
+              Refusal.NO_ACCOUNT,
+              new Answer(HttpStatus.NOT_FOUND, "There is no open account with this number.")),
+          Map.entry(
+              Refusal.KEY_REUSED,
+              new Answer(HttpStatus.CONFLICT, "The idempotency key was used for another request.")),
+          Map.entry(
               Refusal.CODE_EXPIRED,
               new Answer(HttpStatus.GONE, "The code can no longer be used. Ask for a new one.")),
           Map.entry(

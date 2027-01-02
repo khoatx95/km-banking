@@ -1,6 +1,7 @@
 package com.kbi.identity.application.port.out;
 
 import com.kbi.identity.domain.Passkey;
+import java.util.Optional;
 import java.util.UUID;
 
 /** The passkeys of applicants. */
@@ -13,4 +14,15 @@ public interface Passkeys {
 
   /** Disables the passkey of the application. */
   void disable(UUID applicationId);
+
+  /** The active passkey of the application. */
+  Optional<Passkey> active(UUID applicationId);
+
+  /**
+   * Stores the signature counter of an authentication, unless the stored passkey is no longer the
+   * one that was checked.
+   *
+   * @return whether it was stored
+   */
+  boolean counted(UUID applicationId, Passkey checked, long counter);
 }

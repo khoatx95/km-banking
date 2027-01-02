@@ -12,6 +12,7 @@ import com.kbi.identity.application.port.out.Signals;
 import com.kbi.identity.application.port.out.SmsGateway;
 import com.kbi.identity.application.port.out.StepTokens;
 import com.kbi.identity.application.port.out.Subjects;
+import com.kbi.identity.application.port.out.Suspensions;
 import com.kbi.identity.application.port.out.UnitOfWork;
 import com.kbi.identity.application.port.out.Verifications;
 import com.kbi.identity.application.service.CodeSendingService;
@@ -61,9 +62,10 @@ class UseCaseConfig {
       Devices devices,
       Challenges challenges,
       DeviceProofs proofs,
+      Suspensions suspensions,
       AuditTrail audit,
       Clock clock) {
-    return new DeviceService(unitOfWork, devices, challenges, proofs, audit, clock);
+    return new DeviceService(unitOfWork, devices, challenges, proofs, suspensions, audit, clock);
   }
 
   @Bean

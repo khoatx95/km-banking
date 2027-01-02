@@ -4,6 +4,7 @@ import com.kbi.identity.domain.Verification;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** The codes sent to phone numbers. */
 public interface Verifications {
@@ -22,8 +23,8 @@ public interface Verifications {
   /** Counts a wrong entry. */
   void failed(UUID verificationId);
 
-  /** Records the customer of a confirmed number. */
-  void confirmed(UUID verificationId, UUID subjectId, Instant at);
+  /** Records the confirmation, and the customer of the number when there is one. */
+  void confirmed(UUID verificationId, @Nullable UUID subjectId, Instant at);
 
   /** Deletes the verifications made before the time. */
   void forgetBefore(Instant time);

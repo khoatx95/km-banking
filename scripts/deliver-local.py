@@ -328,6 +328,7 @@ SERVICES = {
                       "read_topics": IDENTITY_CONSUMED + IDENTITY_DEAD_LETTERS, "groups": ["identity"],
                       "topics": [(name, 3) for name in [
                           "identity.phone-owner-checked.v1", "identity.credential-disabled.v1",
+                          "identity.credentials-suspended.v1",
                           "identity.audit-recorded.v1", "identity.audit-checkpointed.v1",
                           "identity.heartbeat.identity", *IDENTITY_DEAD_LETTERS]]},
             # Its calls to application and integration: one token for each of them.
@@ -341,8 +342,9 @@ SERVICES = {
             "publish": True,
             # The callers carry the client names that the operations allow.
             "identity": {"container": "keycloak", "realm": "kbi", "audience": "identity",
-                         "clients": {"onboarding": [], "bff": [], "e2e-operator": ["operator"]},
-                         "fuzzers": ["onboarding", "bff", "e2e-operator"]},
+                         "clients": {"onboarding": [], "bff": [], "e2e-operator": ["operator"],
+                                     "e2e-support": ["support"]},
+                         "fuzzers": ["onboarding", "bff", "e2e-operator", "e2e-support"]},
             # A second identity of the test stack only: it reads what the outbox relay publishes.
             "kafka": [{"user": "e2e", "secret": "IDENTITY_E2E_KAFKA_PASSWORD", "write_prefixes": [],
                        "read_topics": ["identity.audit-recorded.v1"], "groups": ["e2e"]}],

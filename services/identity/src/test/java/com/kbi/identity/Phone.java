@@ -63,6 +63,48 @@ final class Phone {
         + "\"}}";
   }
 
+  /** The authentication response of the authenticator over the challenge. */
+  String authenticate(String challenge, String origin, boolean userVerified, int counter) {
+    Base64.Encoder url = Base64.getUrlEncoder().withoutPadding();
+    final byte[] client =
+        ("{\"type\":\"webauthn.get\",\"challenge\":\""
+                + challenge
+                + "\",\"origin\":\""
+                + origin
+                + "\"}")
+            .getBytes(StandardCharsets.UTF_8);
+    // Flags: user present and user verified.
+    ByteBuffer data = ByteBuffer.allocate(37);
+    data.put(sha256(Settings.RP_ID));
+    data.put((byte) (userVerified ? 0x05 : 0x01));
+    data.putInt(counter);
+    String id = url.encodeToString(credentialId);
+    return "{\"id\":\""
+        + id
+        + "\",\"rawId\":\""
+        + id
+        + "\",\"type\":\"public-key\",\"clientExtensionResults\":{},\"response\":{"
+        + "\"clientDataJSON\":\""
+        + url.encodeToString(client)
+        + "\",\"authenticatorData\":\""
+        + url.encodeToString(data.array())
+        + "\",\"signature\":\""
+        + url.encodeToString(signed(data.array(), client))
+        + "\"}}";
+  }
+
+  private byte[] signed(byte[] data, byte[] client) {
+    try {
+      Signature signature = Signature.getInstance("SHA256withECDSA");
+      signature.initSign(passkey.getPrivate());
+      signature.update(data);
+      signature.update(MessageDigest.getInstance("SHA-256").digest(client));
+      return signature.sign();
+    } catch (GeneralSecurityException impossible) {
+      throw new IllegalStateException(impossible);
+    }
+  }
+
   private byte[] authenticatorData(boolean userVerified) {
     ECPoint point = ((ECPublicKey) passkey.getPublic()).getW();
     Map<Integer, Object> key = new LinkedHashMap<>();

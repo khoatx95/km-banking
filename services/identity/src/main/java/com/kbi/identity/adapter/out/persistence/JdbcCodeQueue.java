@@ -2,6 +2,7 @@ package com.kbi.identity.adapter.out.persistence;
 
 import com.kbi.identity.application.model.PendingCode;
 import com.kbi.identity.application.port.out.CodeQueue;
+import com.kbi.identity.domain.VerificationPurpose;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -29,7 +30,7 @@ public class JdbcCodeQueue implements CodeQueue {
                 + " verification_id in (select verification_id from phone_verification where"
                 + " code_cipher is not null and expires_at > :now and (claimed_until is null or"
                 + " claimed_until <= :now) order by created_at limit :limit for update skip locked)"
-                + " returning verification_id, phone_cipher, code_cipher")
+                + " returning verification_id, phone_cipher, code_cipher, purpose")
         .param("claimed", Columns.timestamp(now.plus(CLAIM)))
         .param("now", Columns.timestamp(now))
         .param("limit", limit)
@@ -38,7 +39,8 @@ public class JdbcCodeQueue implements CodeQueue {
           return new PendingCode(
               id,
               cipher.decrypt(row.getString("phone_cipher"), id),
-              cipher.decrypt(row.getString("code_cipher"), id));
+              cipher.decrypt(row.getString("code_cipher"), id),
+              VerificationPurpose.valueOf(row.getString("purpose")));
         })
         .list();
   }

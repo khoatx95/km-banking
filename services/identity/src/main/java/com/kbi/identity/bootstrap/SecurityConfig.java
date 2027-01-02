@@ -22,7 +22,7 @@ import org.springframework.security.web.access.intercept.RequestAuthorizationCon
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
 /**
- * Keycloak tokens of services and operators, with an allow-list for each operation (SAD-001
+ * Keycloak tokens of services and staff, with an allow-list for each operation (SAD-001 and SAD-005
  * Security). The public keys of the step tokens are open to all.
  */
 @Configuration(proxyBeanMethods = false)
@@ -46,6 +46,16 @@ class SecurityConfig {
                 .access(client(callers.onboarding()))
                 .requestMatchers(HttpMethod.POST, ONE + "/challenges", ONE + "/step-tokens")
                 .access(client(callers.bff()))
+                .requestMatchers(
+                    HttpMethod.POST,
+                    ONE + "/authentication-challenges",
+                    ONE + "/authentications",
+                    "/v1/recovery-verifications",
+                    "/v1/recovery-verifications/*/attempts",
+                    "/v1/credential-suspensions")
+                .access(client(callers.bff()))
+                .requestMatchers(HttpMethod.POST, "/v1/support-suspensions")
+                .hasRole("support")
                 .requestMatchers(HttpMethod.GET, ONE + "/phone-owner-check")
                 .access(client(callers.ownerCheck()))
                 .requestMatchers(HttpMethod.GET, ONE + "/contact")

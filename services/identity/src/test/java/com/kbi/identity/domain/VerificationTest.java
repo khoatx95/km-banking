@@ -18,7 +18,8 @@ class VerificationTest {
         NOW.plusSeconds(180),
         failures,
         subject,
-        subject == null ? null : NOW);
+        subject == null ? null : NOW,
+        VerificationPurpose.ONBOARDING);
   }
 
   private static Refusal refusal(Verification verification, String hash, Instant at) {
@@ -52,6 +53,24 @@ class VerificationTest {
     assertThat(confirmed.customer(NOW.plusSeconds(1799))).isEqualTo(subject);
     assertThat(customerRefusal(confirmed, NOW.plusSeconds(1800))).isEqualTo(Refusal.NOT_VERIFIED);
     assertThat(customerRefusal(verification(0, null), NOW)).isEqualTo(Refusal.NOT_VERIFIED);
+  }
+
+  @Test
+  void theConfirmedNumberOfNoCustomerProvesTheNumberOnly() {
+    var confirmed =
+        new Verification(
+            UUID.randomUUID(),
+            "hash",
+            NOW.plusSeconds(180),
+            0,
+            null,
+            NOW,
+            VerificationPurpose.RECOVERY);
+
+    assertThatCode(() -> confirmed.requireProven(NOW.plusSeconds(1799))).doesNotThrowAnyException();
+    // A repeat of the right code stays accepted although the code itself has run out.
+    assertThatCode(() -> confirmed.check("hash", NOW.plusSeconds(600))).doesNotThrowAnyException();
+    assertThat(customerRefusal(confirmed, NOW)).isEqualTo(Refusal.NOT_VERIFIED);
   }
 
   private static Refusal customerRefusal(Verification verification, Instant at) {

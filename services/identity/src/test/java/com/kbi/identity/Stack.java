@@ -183,6 +183,92 @@ abstract class Stack {
     return applicant;
   }
 
+  static String support() {
+    return Settings.ISSUER.person("sam", "support");
+  }
+
+  /** A customer whose onboarding completed, so that the account is open and the passkey works. */
+  Applicant completed() {
+    Applicant applicant = registered();
+    publish(STATUS, statusChanged(applicant.application(), "COMPLETED", nextSequence()));
+    return applicant;
+  }
+
+  Api.Answer sendRecoveryCode(String number) {
+    return api().post("/v1/recovery-verifications", bff(), numberBody(number));
+  }
+
+  Api.Answer recoveryAttempt(UUID verification, String code) {
+    return api()
+        .post(
+            "/v1/recovery-verifications/" + verification + "/attempts",
+            bff(),
+            "{\"code\":\"" + code + "\"}");
+  }
+
+  /** A verification of the number for a suspension or a recovery. */
+  UUID recoveryVerified(String number) {
+    int before = others().messagesTo(number).size();
+    UUID verification = verificationId(sendRecoveryCode(number));
+    var code = codeSentTo(number, before + 1);
+    assertThat(recoveryAttempt(verification, code).status()).isEqualTo(204);
+    return verification;
+  }
+
+  Api.Answer suspendOwn(UUID verification, String key) {
+    return suspendOwn(verification, key, bff());
+  }
+
+  Api.Answer suspendOwn(UUID verification, String key, String token) {
+    return api()
+        .keyed(
+            "/v1/credential-suspensions",
+            token,
+            key,
+            "{\"verificationId\":\"" + verification + "\"}");
+  }
+
+  Api.Answer suspendByNumber(String token, String number, String reason) {
+    return api()
+        .post(
+            "/v1/support-suspensions",
+            token,
+            "{\"phoneNumber\":\"" + number + "\",\"reasonCode\":\"" + reason + "\"}");
+  }
+
+  Api.Answer authenticationChallenge(UUID application) {
+    return api().post(path(application, "authentication-challenges"), bff(), "");
+  }
+
+  Api.Answer authenticate(
+      UUID application, String challengeId, String signature, String assertion) {
+    return api()
+        .post(
+            path(application, "authentications"),
+            bff(),
+            "{\"challengeId\":\""
+                + challengeId
+                + "\",\"signature\":\""
+                + signature
+                + "\",\"assertion\":"
+                + assertion
+                + "}");
+  }
+
+  /** The outcome of an authentication that the phone makes over a new challenge. */
+  String authentication(UUID application, Phone phone, int counter) {
+    var challenge = authenticationChallenge(application).json();
+    String value = challenge.get("challenge").asString();
+    var answer =
+        authenticate(
+            application,
+            challenge.get("challengeId").asString(),
+            phone.sign(value),
+            phone.authenticate(value, Settings.ORIGIN, true, counter));
+    assertThat(answer.status()).as(answer.body()).isEqualTo(200);
+    return answer.json().get("outcome").asString();
+  }
+
   static Map<String, Object> command(String name, UUID application, UUID commandId) {
     return Events.envelope(
         "onboarding", name, nextSequence(), application, Map.of("commandId", commandId.toString()));

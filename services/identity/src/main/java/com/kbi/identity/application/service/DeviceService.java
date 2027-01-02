@@ -5,6 +5,7 @@ import com.kbi.identity.application.port.in.DeviceUseCase;
 import com.kbi.identity.application.port.out.AuditTrail;
 import com.kbi.identity.application.port.out.Challenges;
 import com.kbi.identity.application.port.out.Devices;
+import com.kbi.identity.application.port.out.Suspensions;
 import com.kbi.identity.application.port.out.UnitOfWork;
 import com.kbi.identity.domain.AuditFact;
 import com.kbi.identity.domain.Challenge;
@@ -24,6 +25,7 @@ public class DeviceService implements DeviceUseCase {
   private final Devices devices;
   private final Challenges challenges;
   private final DeviceProofs proofs;
+  private final Suspensions suspensions;
   private final AuditTrail audit;
   private final Clock clock;
 
@@ -33,12 +35,14 @@ public class DeviceService implements DeviceUseCase {
       Devices devices,
       Challenges challenges,
       DeviceProofs proofs,
+      Suspensions suspensions,
       AuditTrail audit,
       Clock clock) {
     this.unitOfWork = unitOfWork;
     this.devices = devices;
     this.challenges = challenges;
     this.proofs = proofs;
+    this.suspensions = suspensions;
     this.audit = audit;
     this.clock = clock;
   }
@@ -89,9 +93,10 @@ public class DeviceService implements DeviceUseCase {
   }
 
   private DeviceBinding require(UUID applicationId) {
+    // Suspended credentials get no challenge and no token (PRD-005 FR-003).
     return devices
         .binding(applicationId)
-        .filter(binding -> !binding.disabled())
+        .filter(binding -> !binding.disabled() && !suspensions.suspended(applicationId))
         .orElseThrow(() -> new RefusedException(Refusal.UNKNOWN));
   }
 }

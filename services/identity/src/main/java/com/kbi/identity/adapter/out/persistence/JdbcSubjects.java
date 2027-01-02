@@ -43,6 +43,32 @@ public class JdbcSubjects implements Subjects {
   }
 
   @Override
+  public Optional<UUID> knownSubjectOfVerification(UUID verificationId) {
+    return jdbc.sql(
+            "select s.subject_id from phone_verification v join subject s on s.number_hash ="
+                + " v.number_hash where v.verification_id = :id")
+        .param("id", verificationId)
+        .query((row, number) -> row.getObject("subject_id", UUID.class))
+        .optional();
+  }
+
+  @Override
+  public Optional<UUID> byNumber(String numberHash) {
+    return jdbc.sql("select subject_id from subject where number_hash = :hash")
+        .param("hash", numberHash)
+        .query((row, number) -> row.getObject("subject_id", UUID.class))
+        .optional();
+  }
+
+  @Override
+  public void lock(UUID subjectId) {
+    jdbc.sql("select subject_id from subject where subject_id = :id for update")
+        .param("id", subjectId)
+        .query((row, number) -> row.getObject("subject_id", UUID.class))
+        .optional();
+  }
+
+  @Override
   public Optional<String> phoneNumber(UUID subjectId) {
     return jdbc.sql("select phone_cipher from subject where subject_id = :id")
         .param("id", subjectId)

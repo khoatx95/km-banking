@@ -6,6 +6,10 @@ public enum Refusal {
   TOO_MANY_CODES,
   /** No verification, application or challenge with this ID. */
   UNKNOWN,
+  /** The verified number has no open account. */
+  NO_ACCOUNT,
+  /** The idempotency key was used for another request. */
+  KEY_REUSED,
   /** The code is older than three minutes or was entered wrongly five times. */
   CODE_EXPIRED,
   /** The entered code is not the sent one. */

@@ -46,6 +46,7 @@ class MessagingConfig {
                 Stream.of(
                     "identity.phone-owner-checked.v1",
                     "identity.credential-disabled.v1",
+                    "identity.credentials-suspended.v1",
                     "identity.audit-recorded.v1",
                     "identity.audit-checkpointed.v1",
                     "identity.heartbeat.identity"),

@@ -2,7 +2,8 @@ openapi: 3.1.0
 info:
   title: Identity API
   version: 1.0.0
-  description: Phone verification, device binding, passkeys and step tokens (PRD-001 FR-016 to FR-019).
+  description: Phone verification, device binding, passkeys, step tokens (PRD-001 FR-016 to FR-019),
+    suspension and authentication checks (PRD-005 FR-001 to FR-004, FR-022).
     Each operation takes a token of one caller.
   contact:
     name: Repository owner
@@ -19,6 +20,10 @@ tags:
   description: Binding the device and registering the passkey.
 - name: step-tokens
   description: Tokens of the customer.
+- name: suspensions
+  description: Stopping the credentials of a customer (PRD-005).
+- name: authentication
+  description: Checking the passkey with the device key.
 - name: contact
   description: What other services read.
 - name: dead-letters
@@ -304,6 +309,220 @@ paths:
           $ref: '#/components/responses/Problem'
         '503':
           $ref: '#/components/responses/Problem'
+  /v1/recovery-verifications:
+    post:
+      tags:
+      - suspensions
+      operationId: sendRecoveryCode
+      summary: Send a one-time password for a suspension or a recovery
+      description: BFF only. The text says what the code is for. The limit of five codes a number and hour
+        counts both purposes.
+      x-idempotency: repeatable
+      x-idempotency-reason: A repeat sends another code, within five a number and hour.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneNumber'
+      responses:
+        '201':
+          description: The code will be sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeSent'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/recovery-verifications/{verificationId}/attempts:
+    parameters:
+    - $ref: '#/components/parameters/VerificationId'
+    post:
+      tags:
+      - suspensions
+      operationId: confirmRecoveryCode
+      summary: Confirm the one-time password
+      description: BFF only. A number that is not known creates no customer.
+      x-idempotency: repeatable
+      x-idempotency-reason: A confirmed number stays confirmed; a wrong entry counts against the limit of the code.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Code'
+      responses:
+        '204':
+          description: The number is verified.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/credential-suspensions:
+    post:
+      tags:
+      - suspensions
+      operationId: suspendOwnCredentials
+      summary: Suspend the device key and passkey of the customer
+      description: BFF only. Covers every open account of the verified number. Only a completed recovery ends it.
+      x-idempotency: idempotency-key
+      x-idempotency-reason: A repeat with the same key returns the first response.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Suspension'
+      responses:
+        '204':
+          description: The credentials do not work.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/support-suspensions:
+    post:
+      tags:
+      - suspensions
+      operationId: suspendByPhoneNumber
+      summary: Suspend the credentials of the customer of a number
+      description: Role support. The answer holds no customer data.
+      x-idempotency: repeatable
+      x-idempotency-reason: A repeat leaves the suspension as it is and adds an audit entry.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportSuspension'
+      responses:
+        '200':
+          description: Whether there was an account to suspend.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportOutcome'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/authentication-challenges:
+    parameters:
+    - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags:
+      - authentication
+      operationId: createAuthenticationChallenge
+      summary: A challenge for an authentication
+      description: BFF only. The passkey and the device key sign the same challenge.
+      x-idempotency: repeatable
+      x-idempotency-reason: Each repeat gives a new challenge.
+      responses:
+        '201':
+          description: Sign it with both keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Challenge'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/applications/{applicationId}/authentications:
+    parameters:
+    - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags:
+      - authentication
+      operationId: checkAuthentication
+      summary: Check an authentication
+      description: BFF only. Accepts only the active passkey together with the active device key. A challenge
+        allows one attempt. No token is issued.
+      x-idempotency: repeatable
+      x-idempotency-reason: A challenge is used once, so a repeat is refused without effect.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Authentication'
+      responses:
+        '200':
+          description: Accepted or refused, without a reason.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationOutcome'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
   /v1/applications/{applicationId}/phone-owner-check:
     parameters:
     - $ref: '#/components/parameters/ApplicationId'
@@ -415,6 +634,14 @@ components:
       schema:
         type: string
         format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Chosen by the caller, one for each new request.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9._:-]{1,100}$'
   responses:
     Problem:
       description: A problem detail (RFC 9457).
@@ -526,6 +753,74 @@ components:
         expiresAt:
           type: string
           format: date-time
+    Suspension:
+      type: object
+      additionalProperties: false
+      required:
+      - verificationId
+      properties:
+        verificationId:
+          x-proof: {owner: identity, lifetime: PT30M, use: repeatable}
+          type: string
+          format: uuid
+    SupportSuspension:
+      type: object
+      additionalProperties: false
+      required:
+      - phoneNumber
+      - reasonCode
+      properties:
+        phoneNumber:
+          type: string
+          pattern: ^\+[1-9][0-9]{7,14}$
+        reasonCode:
+          type: string
+          enum:
+          - LOST_DEVICE
+          - STOLEN_DEVICE
+          - SIM_LOST
+          - SUSPECTED_FRAUD
+          - CUSTOMER_REQUEST
+    SupportOutcome:
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      properties:
+        outcome:
+          type: string
+          enum:
+          - DONE
+          - NO_ACCOUNT
+    Authentication:
+      type: object
+      additionalProperties: false
+      required:
+      - challengeId
+      - signature
+      - assertion
+      properties:
+        challengeId:
+          x-proof: {owner: identity, lifetime: PT5M, use: once}
+          type: string
+          format: uuid
+        signature:
+          type: string
+          pattern: ^[A-Za-z0-9+/]{40,200}={0,2}$
+        assertion:
+          type: object
+          description: AuthenticationResponseJSON of WebAuthn.
+    AuthenticationOutcome:
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      properties:
+        outcome:
+          type: string
+          enum:
+          - ACCEPTED
+          - REFUSED
     OwnerCheck:
       type: object
       additionalProperties: false

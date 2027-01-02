@@ -2,6 +2,7 @@ package com.kbi.identity.adapter.out.persistence;
 
 import com.kbi.identity.application.model.OwnerCheck;
 import com.kbi.identity.application.port.out.Events;
+import com.kbi.identity.domain.SuspensionCause;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -21,6 +22,13 @@ public class OutboxEvents implements Events {
     data.put("commandId", check.commandId().toString());
     data.put("outcome", check.outcome().name());
     outbox.write("phone-owner-checked", applicationId, 1, data);
+  }
+
+  @Override
+  public void credentialsSuspended(UUID applicationId, SuspensionCause cause) {
+    Map<String, Object> data = new LinkedHashMap<>();
+    data.put("cause", cause.name());
+    outbox.write("credentials-suspended", applicationId, 1, data);
   }
 
   @Override

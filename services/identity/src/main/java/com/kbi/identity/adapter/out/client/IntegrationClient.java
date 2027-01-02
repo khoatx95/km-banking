@@ -6,6 +6,7 @@ import com.kbi.identity.application.port.out.SimOwnerGateway;
 import com.kbi.identity.application.port.out.SmsGateway;
 import com.kbi.identity.domain.OwnerOutcome;
 import com.kbi.identity.domain.RefusedException;
+import com.kbi.identity.domain.VerificationPurpose;
 import java.util.Map;
 import java.util.UUID;
 import tools.jackson.databind.JsonNode;
@@ -24,7 +25,13 @@ public class IntegrationClient implements SmsGateway, SimOwnerGateway {
 
   @Override
   public void sendCode(PendingCode code) {
-    String text = "Ma xac thuc KBI: " + code.code() + ". Het han sau 3 phut. Khong chia se ma nay.";
+    // A recovery code says what it is for, so that a customer who is asked for it is warned.
+    String text =
+        code.purpose() == VerificationPurpose.RECOVERY
+            ? "Ma khoa hoac khoi phuc tai khoan KBI: "
+                + code.code()
+                + ". Het han sau 3 phut. Khong doc ma nay cho bat ky ai."
+            : "Ma xac thuc KBI: " + code.code() + ". Het han sau 3 phut. Khong chia se ma nay.";
     // No application exists yet, so the verification stands in for it.
     post(
         "/v1/telco/sms",

@@ -6,11 +6,16 @@ import com.webauthn4j.WebAuthnManager;
 import com.webauthn4j.converter.AttestedCredentialDataConverter;
 import com.webauthn4j.converter.exception.DataConversionException;
 import com.webauthn4j.converter.util.ObjectConverter;
+import com.webauthn4j.credential.CredentialRecord;
+import com.webauthn4j.credential.CredentialRecordImpl;
+import com.webauthn4j.data.AuthenticationData;
+import com.webauthn4j.data.AuthenticationParameters;
 import com.webauthn4j.data.PublicKeyCredentialParameters;
 import com.webauthn4j.data.PublicKeyCredentialType;
 import com.webauthn4j.data.RegistrationData;
 import com.webauthn4j.data.RegistrationParameters;
 import com.webauthn4j.data.attestation.statement.COSEAlgorithmIdentifier;
+import com.webauthn4j.data.attestation.statement.NoneAttestationStatement;
 import com.webauthn4j.data.client.Origin;
 import com.webauthn4j.data.client.challenge.DefaultChallenge;
 import com.webauthn4j.server.ServerProperty;
@@ -21,11 +26,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The registration ceremony, checked by WebAuthn4J: origin, challenge and user verification. */
+/**
+ * The registration and authentication ceremonies, checked by WebAuthn4J: origin, challenge, user
+ * verification and signature.
+ */
 public class WebAuthnCeremony implements PasskeyCeremony {
   private final RelyingParty party;
   private final JsonMapper json;
@@ -92,18 +101,57 @@ public class WebAuthnCeremony implements PasskeyCeremony {
     }
   }
 
+  @Override
+  public OptionalLong authenticated(Passkey passkey, String assertion, String challenge) {
+    try {
+      AuthenticationData data = manager.parseAuthenticationResponseJSON(assertion);
+      // User verification and user presence are both required.
+      var expected =
+          new AuthenticationParameters(
+              server(challenge),
+              record(passkey),
+              List.of(Base64.getUrlDecoder().decode(passkey.credentialId())),
+              true,
+              true);
+      manager.verify(data, expected);
+      var authenticator = Objects.requireNonNull(data.getAuthenticatorData());
+      return OptionalLong.of(authenticator.getSignCount());
+    } catch (DataConversionException
+        | VerificationException
+        | IllegalArgumentException
+        | NullPointerException refused) {
+      return OptionalLong.empty();
+    }
+  }
+
+  private CredentialRecord record(Passkey passkey) {
+    return new CredentialRecordImpl(
+        new NoneAttestationStatement(),
+        null,
+        null,
+        null,
+        passkey.signCount(),
+        credentials.convert(Base64.getUrlDecoder().decode(passkey.publicKey())),
+        null,
+        null,
+        null,
+        null);
+  }
+
+  private ServerProperty server(String challenge) {
+    return ServerProperty.builder()
+        .origins(party.origins().stream().map(Origin::new).collect(Collectors.toSet()))
+        .rpId(party.id())
+        .challenge(new DefaultChallenge(Base64.getUrlDecoder().decode(challenge)))
+        .build();
+  }
+
   private RegistrationParameters parameters(String challenge) {
-    ServerProperty server =
-        ServerProperty.builder()
-            .origins(party.origins().stream().map(Origin::new).collect(Collectors.toSet()))
-            .rpId(party.id())
-            .challenge(new DefaultChallenge(Base64.getUrlDecoder().decode(challenge)))
-            .build();
     var accepted =
         List.of(
             new PublicKeyCredentialParameters(
                 PublicKeyCredentialType.PUBLIC_KEY, COSEAlgorithmIdentifier.ES256));
     // User verification and user presence are both required.
-    return new RegistrationParameters(server, accepted, true, true);
+    return new RegistrationParameters(server(challenge), accepted, true, true);
   }
 }

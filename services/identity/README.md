@@ -3,15 +3,21 @@
 Phone verification, device binding, passkeys and step tokens of an applicant
 ([SAD-001](../../docs/architecture/SAD-001-onboarding-core.md),
 [PRD-001](../../docs/prd/PRD-001-onboarding-core.md) FR-016 to FR-019,
-[PRD-003](../../docs/prd/PRD-003-data-platform.md)). It answers `onboarding`, the BFF, `risk` and
-`notification`, and takes the commands of `onboarding`.
+[PRD-003](../../docs/prd/PRD-003-data-platform.md)), and the suspension of credentials and the check
+of an authentication ([SAD-005](../../docs/architecture/SAD-005-credential-recovery.md),
+[PRD-005](../../docs/prd/PRD-005-credential-recovery.md) FR-001 to FR-004 and FR-022). It answers
+`onboarding`, the BFF, `risk`, `notification` and staff of support, and takes the commands of
+`onboarding`.
 
 What it does not have yet:
 
 - **Authenticator attestation and device integrity** are not checked: a passkey is accepted with
   attestation `none`, and a device key is accepted as the app sends it
   ([DEC-027](../../knowledge/decisions/DEC-027-identity-choices.md)).
-- **Login** with the passkey after onboarding, and the **console accounts** of staff, are not built.
+- **Login** with the passkey is not built: `identity` only checks an authentication and issues no
+  token. **Console accounts** of staff are not built.
+- The **recovery** of credentials (PRD-005) is not built yet, so nothing ends a suspension. The
+  realm role `support` and its page in `console` come with it.
 - The telecom operator and the SMS provider are the simulators behind `integration`.
 
 - Base package: `com.kbi.identity`
@@ -25,7 +31,7 @@ One Maven module, hexagonal
 
 | Package | Content |
 | --- | --- |
-| `domain` | Code policy, verification, device binding, challenge, passkey, record periods |
+| `domain` | Code policy, verification, device binding, challenge, passkey, suspension, record periods |
 | `application.port.in` / `.out` | One inbound port per operation; the outbound ports |
 | `application.service`, `application.model` | Use cases and their results |
 | `adapter.in.web` / `.messaging` / `.scheduling` | REST API, Kafka listeners, code sending and upkeep jobs |

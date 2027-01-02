@@ -8,7 +8,7 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
     model {
         developer = person "Developer" "Builds services and delivers them locally (scripts/deliver-local.py)."
 
-        staff = person "Staff" "Auditors, compliance officers and operators (PRD-003)."
+        staff = person "Staff" "Auditors, compliance officers and operators (PRD-003), and support (PRD-005)."
         applicant = person "Applicant" "Opens an account with the app (PRD-004)."
 
         kbi = softwareSystem "KM Banking services" "The services run locally with Docker Compose (DEC-013 K24). Each service is a container here, with its database and relationships." {
@@ -22,7 +22,7 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
             applicationDb = container "Application database" "Consent, data versions, record periods and the outbox of application." "PostgreSQL 17" "Database"
             onboarding = container "onboarding" "Runs the workflow of each onboarding application and is the only writer of its status (PRD-001, SAD-001)." "Java 21, Spring Boot"
             onboardingDb = container "Onboarding database" "Workflow state, timers, commands, record periods and the outbox of onboarding." "PostgreSQL 17" "Database"
-            identity = container "identity" "Verifies phone numbers, binds a device and a passkey to each application and issues step tokens (PRD-001, SAD-001)." "Java 21, Spring Boot"
+            identity = container "identity" "Verifies phone numbers, binds a device and a passkey to each application, issues step tokens, suspends credentials and checks authentications (PRD-001, PRD-005, SAD-001, SAD-005)." "Java 21, Spring Boot"
             identityDb = container "Identity database" "Subjects, verifications, devices, passkeys, record periods and the outbox of identity." "PostgreSQL 17" "Database"
             screening = container "screening" "Checks each applicant against the watchlists, the blocklist, the existing customers and the open applications (PRD-001, SAD-001)." "Java 21, Spring Boot"
             screeningDb = container "Screening database" "Checks, possible matches, keyed identity numbers, the blocklist, policies and the outbox of screening." "PostgreSQL 17" "Database"
@@ -73,7 +73,7 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
         console -> jaeger "Sends traces" "OTLP over HTTP"
         console -> prometheus "Sends metrics" "OTLP over HTTP"
         bff -> onboarding "Sends the steps of an application" "HTTPS, JSON, service or step token"
-        bff -> identity "Asks for device challenges and step tokens" "HTTPS, JSON, service token"
+        bff -> identity "Asks for device challenges and step tokens, suspends credentials and checks authentications" "HTTPS, JSON, service token"
         bff -> document "Passes files on and reads the terms" "HTTPS, step token"
         bff -> notification "Sends push targets and receipts" "HTTPS, JSON, step token"
         bff -> keycloak "Gets its service token" "OIDC over HTTPS"
@@ -193,7 +193,7 @@ workspace "KM Banking" "The services of KM Banking and how they relate." {
         identity -> keycloak "Gets its tokens and reads the token signing keys" "HTTPS"
         identity -> jaeger "Sends traces" "OTLP over HTTP"
         identity -> prometheus "Sends metrics" "OTLP over HTTP"
-        staff -> identity "Replays dead letters" "HTTPS, token"
+        staff -> identity "Replays dead letters; support suspends credentials by phone number" "HTTPS, token"
         integration -> integrationDb "Reads and writes provider operations and callbacks" "JDBC, TLS"
         kafka -> integration "Delivers status, account and legal hold events" "Kafka protocol, TLS, SCRAM"
         integration -> kafka "Writes dead letters" "Kafka protocol, TLS, SCRAM"
