@@ -85,7 +85,7 @@ Every secret and address comes from the environment; no secret has a value in th
 | `ONBOARDING_DB_RUNTIME_USERNAME`, `ONBOARDING_DB_RUNTIME_PASSWORD` | Data-only role of the running service |
 | `ONBOARDING_KAFKA_SERVERS` | Broker address |
 | `ONBOARDING_TOKEN_ISSUER`, `ONBOARDING_TOKEN_KEYS_URI` | Keycloak realm that issues service and staff tokens |
-| `ONBOARDING_STEP_TOKEN_ISSUER`, `ONBOARDING_STEP_TOKEN_KEYS_URI` | Issuer and keys of the customer's step tokens (`identity`) |
+| `ONBOARDING_STEP_TOKEN_ISSUER`, `ONBOARDING_STEP_TOKEN_KEYS_URI` | Issuer and keys of the step tokens and recovery tokens of `identity`; a recovery token finds no application (404) |
 | `ONBOARDING_TOKEN_URL`, `ONBOARDING_CLIENT_SECRET` | Client credentials of the calls to other services |
 | `ONBOARDING_IDENTITY_URL`, `ONBOARDING_APPLICATION_URL` | The services it calls |
 | `ONBOARDING_TERMS_VERSION`, `ONBOARDING_TERMS_DIGEST` | The terms a customer signs now: version and SHA-256 |

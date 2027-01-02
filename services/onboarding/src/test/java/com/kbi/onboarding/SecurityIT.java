@@ -137,6 +137,19 @@ class SecurityIT extends Stack {
   }
 
   @Test
+  @Tag("AUTHZ-004")
+  @Tag("AUTHZ-03")
+  void recoveryTokenFindsNoApplication() {
+    UUID application = draft();
+    String recovery = Settings.ISSUER.recovery(UUID.randomUUID());
+
+    assertThat(status(recovery, path(application, ""))).isEqualTo(404);
+    assertThat(api().keyed(path(application, "cancellations"), recovery, "k", "").status())
+        .isEqualTo(404);
+    assertThat(status(application)).isEqualTo("DRAFT");
+  }
+
+  @Test
   @Tag("CONFIG-07")
   @Tag("CONFIG-01")
   @Tag("CONFIG-02")

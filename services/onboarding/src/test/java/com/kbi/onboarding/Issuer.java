@@ -112,6 +112,17 @@ final class Issuer {
     return signStep(stepKey, stepClaims(UUID.randomUUID()).claim("app", null).build());
   }
 
+  /** A recovery token as identity issues it: it names no application (PRD-005 FR-007). */
+  String recovery(UUID recovery) {
+    return signStep(
+        stepKey,
+        stepClaims(UUID.randomUUID())
+            .claim("app", null)
+            .claim("rec", recovery.toString())
+            .subject(recovery.toString())
+            .build());
+  }
+
   String stepFor(UUID application, String audience) {
     return signStep(stepKey, stepClaims(application).audience(audience).build());
   }

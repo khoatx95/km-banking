@@ -7,6 +7,7 @@ import com.nimbusds.jose.util.DefaultResourceRetriever;
 import java.net.MalformedURLException;
 import java.time.Duration;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.ssl.SslBundles;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
@@ -38,7 +39,11 @@ final class TokenDecoders {
     return decoder;
   }
 
-  /** ES256 only, naming its application, and living five minutes at most. */
+  /**
+   * ES256 only, naming its application or a recovery, and living five minutes at most. A recovery
+   * token names no application, so every step answers it as it answers another application (SAD-005
+   * onboarding).
+   */
   static JwtDecoder step(ServiceProperties.Security security, SslBundles bundles) {
     var issuer = security.step();
     NimbusJwtDecoder decoder =
@@ -49,7 +54,7 @@ final class TokenDecoders {
         new DelegatingOAuth2TokenValidator<>(
             JwtValidators.createDefaultWithIssuer(issuer.issuer()),
             audience(),
-            new JwtClaimValidator<String>("app", app -> app != null && !app.isEmpty()),
+            namesApplicationOrRecovery(),
             shortLived()));
     return decoder;
   }
@@ -57,6 +62,21 @@ final class TokenDecoders {
   private static OAuth2TokenValidator<Jwt> audience() {
     return new JwtClaimValidator<List<String>>(
         "aud", audience -> audience != null && audience.contains(AUDIENCE));
+  }
+
+  private static OAuth2TokenValidator<Jwt> namesApplicationOrRecovery() {
+    return token -> {
+      String application = token.getClaimAsString("app");
+      String recovery = token.getClaimAsString("rec");
+      boolean named = given(application) || given(recovery);
+      return named
+          ? OAuth2TokenValidatorResult.success()
+          : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
+    };
+  }
+
+  private static boolean given(@Nullable String claim) {
+    return claim != null && !claim.isEmpty();
   }
 
   private static OAuth2TokenValidator<Jwt> shortLived() {
