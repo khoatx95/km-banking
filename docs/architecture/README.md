@@ -12,9 +12,11 @@ its requirements. Rules for all services are in
 | [SAD-002](SAD-002-integration-adapters.md) Integration Adapters Architecture | [PRD-002](../prd/PRD-002-integration-adapters.md) | Adapter isolation, outcomes, callbacks and provider change | approved |
 | [SAD-003](SAD-003-data-platform.md) Onboarding Data Platform Architecture | [PRD-003](../prd/PRD-003-data-platform.md) | Outbox, inbox, encryption, audit chain, retention and erasure | approved |
 | [SAD-004](SAD-004-onboarding-channels.md) Onboarding Channels Architecture | [PRD-004](../prd/PRD-004-onboarding-channels.md) | Gateway, app backend, staff console, acceptance of the terms and waiting lists | approved |
+| [SAD-005](SAD-005-credential-recovery.md) Credential Recovery Architecture | [PRD-005](../prd/PRD-005-credential-recovery.md) | Suspension, recovery workflow in `identity`, chip check, messages and replacement of the credentials | in-review |
 
-The documents apply [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md), and SAD-004 also
-[DEC-039](../../knowledge/decisions/DEC-039-channel-platform-choices.md).
+The documents apply [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md), SAD-004 also
+[DEC-039](../../knowledge/decisions/DEC-039-channel-platform-choices.md), and SAD-005 also
+[DEC-045](../../knowledge/decisions/DEC-045-credential-recovery-choices.md).
 
 ## Lifecycle
 
