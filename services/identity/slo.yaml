@@ -41,3 +41,23 @@ slos:
       ticket_alert:
         labels:
           severity: "ticket"
+  # PRD-005 NFR-008: the operations of a recovery have an indicator of their own (SAD-005).
+  - name: "recovery-availability"
+    objective: 99.5
+    description: "99.5% of requests to the recovery operations are answered without a server error (5xx), over 30 days."
+    sli:
+      events:
+        error_query: '(sum(rate(http_server_requests_seconds_count{job="kbi/identity",uri=~".*(recover|suspensions|objections|authentication).*",status=~"5.."}[{{.window}}])) or vector(0))'
+        total_query: 'sum(rate(http_server_requests_seconds_count{job="kbi/identity",uri=~".*(recover|suspensions|objections|authentication).*"}[{{.window}}]))'
+    alerting:
+      name: IdentityRecoveryHighErrorRate
+      labels:
+        category: "availability"
+      annotations:
+        summary: "identity answers too many requests of a recovery with a server error."
+      page_alert:
+        labels:
+          severity: "page"
+      ticket_alert:
+        labels:
+          severity: "ticket"

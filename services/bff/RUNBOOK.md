@@ -42,6 +42,7 @@ still block a stolen device. To stop new recoveries only, set `IDENTITY_RECOVERY
 
 | Log message or symptom | Meaning | What to do |
 | --- | --- | --- |
+| Alert `BffRecoveryHighErrorRate` | More than 0.5% of the requests of recovery and suspension fail with a server error (PRD-005 NFR-008) | Check `identity` first; see its runbook |
 | Steps of one area answer 503 | Its owner is down, slow, or its breaker is open | Check that service; the breaker tries again after 10 seconds |
 | Start, phone verification and step token answer 503, other steps work | bff gets no token of its own, or the owner refuses it | Check Keycloak and the client `bff`; deliver again if the secret changed |
 | `the text of the terms does not have the digest that is sent for signing` | `onboarding` and `document` are configured with different terms | Give both the same approved version and text, then deliver them |

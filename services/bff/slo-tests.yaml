@@ -94,3 +94,44 @@ tests:
       - eval_time: 80m
         alertname: BffSlowRequests
         exp_alerts: []
+  # Failing operations of a recovery alert, although the many other requests hide them from the
+  # objective of the whole service (PRD-005 NFR-008).
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="kbi/bff",uri="/v1/recoveries/{recoveryId}/status",status="200"}'
+        values: '0+9x300'
+      - series: 'http_server_requests_seconds_count{job="kbi/bff",uri="/v1/recoveries/{recoveryId}/status",status="500"}'
+        values: '0+1x300'
+      - series: 'http_server_requests_seconds_count{job="kbi/bff",uri="/v1/other",status="200"}'
+        values: '0+100000x300'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: BffHighErrorRate
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: BffRecoveryHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              alertname: BffRecoveryHighErrorRate
+              owner: kbi
+              sloth_id: bff-recovery-availability
+              sloth_service: bff
+              sloth_slo: recovery-availability
+              category: availability
+              severity: page
+              sloth_severity: page
+            exp_annotations:
+              summary: "bff answers too many requests of a recovery with a server error."
+              title: "(page) bff recovery-availability SLO error budget burn rate is too fast."
+          - exp_labels:
+              alertname: BffRecoveryHighErrorRate
+              owner: kbi
+              sloth_id: bff-recovery-availability
+              sloth_service: bff
+              sloth_slo: recovery-availability
+              category: availability
+              severity: ticket
+              sloth_severity: ticket
+            exp_annotations:
+              summary: "bff answers too many requests of a recovery with a server error."
+              title: "(ticket) bff recovery-availability SLO error budget burn rate is too fast."

@@ -129,3 +129,44 @@ tests:
               service: identity
             exp_annotations:
               summary: "Expired or cancelled recoveries are overdue for erasure."
+  # Failing operations of a recovery alert, although the many other requests hide them from the
+  # objective of the whole service (PRD-005 NFR-008).
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="kbi/identity",uri="/v1/recoveries/{recoveryId}/status",status="200"}'
+        values: '0+9x300'
+      - series: 'http_server_requests_seconds_count{job="kbi/identity",uri="/v1/recoveries/{recoveryId}/status",status="500"}'
+        values: '0+1x300'
+      - series: 'http_server_requests_seconds_count{job="kbi/identity",uri="/v1/other",status="200"}'
+        values: '0+100000x300'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: IdentityHighErrorRate
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: IdentityRecoveryHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              alertname: IdentityRecoveryHighErrorRate
+              owner: kbi
+              sloth_id: identity-recovery-availability
+              sloth_service: identity
+              sloth_slo: recovery-availability
+              category: availability
+              severity: page
+              sloth_severity: page
+            exp_annotations:
+              summary: "identity answers too many requests of a recovery with a server error."
+              title: "(page) identity recovery-availability SLO error budget burn rate is too fast."
+          - exp_labels:
+              alertname: IdentityRecoveryHighErrorRate
+              owner: kbi
+              sloth_id: identity-recovery-availability
+              sloth_service: identity
+              sloth_slo: recovery-availability
+              category: availability
+              severity: ticket
+              sloth_severity: ticket
+            exp_annotations:
+              summary: "identity answers too many requests of a recovery with a server error."
+              title: "(ticket) identity recovery-availability SLO error budget burn rate is too fast."
