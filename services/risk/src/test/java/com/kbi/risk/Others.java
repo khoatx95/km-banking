@@ -95,7 +95,7 @@ final class Others {
                 + found.citizen()
                 + ",\"faceMatchScore\":"
                 + found.faceScore()
-                + ",\"attackScore\":"
+                + ",\"onboardingFaceMatchScore\":null,\"attackScore\":"
                 + found.attackScore()
                 + ",\"textConfidence\":"
                 + found.textConfidence()
@@ -105,7 +105,10 @@ final class Others {
             : "null";
     checks.put(
         check.toString(),
-        common(check, application, found.outcome()) + ",\"evidence\":" + evidence + "}");
+        common(check, application, found.outcome())
+            + ",\"type\":\"ONBOARDING\",\"evidence\":"
+            + evidence
+            + "}");
     return check;
   }
 
