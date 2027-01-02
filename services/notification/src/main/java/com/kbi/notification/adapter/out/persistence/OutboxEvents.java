@@ -17,6 +17,10 @@ public class OutboxEvents implements Events {
   @Override
   public void messageSent(DueSend send) {
     var message = send.message();
+    // How the event tells of a message about credentials is not decided yet (DEC-048).
+    if (message.kind().security()) {
+      return;
+    }
     Map<String, Object> data = new LinkedHashMap<>();
     data.put("messageId", message.id().toString());
     data.put("channel", send.channel().name());

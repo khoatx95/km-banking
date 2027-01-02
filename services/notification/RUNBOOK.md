@@ -11,11 +11,12 @@ It serves `notification` on `https://notification:8080`, inside the network only
 | Containers | `kbi-local-notification-1`, `kbi-local-notification-db-1`; `identity`, `application`, `integration`, and the shared Kafka, Kafka Connect and Keycloak ([platform](../../deploy/local/README.md#platform)) |
 | Volumes | `kbi-local_notification-db-data`, `kbi-local_notification-db-backups`, `kbi-local_notification-certs`, `kbi-local_notification-db-certs` |
 | Outbox relay | Connector `notification` in Kafka Connect, publishing `notification.*` |
-| Callers | The app through the BFF with a step token (push target, receipt); staff with the role `operator` (dead letters); the work arrives as events |
+| Callers | The app through the BFF with a step token (push target, receipt) or a recovery token (push target of the new device); staff with the role `operator` (dead letters); the work arrives as events |
 
 | Job | When (UTC) |
 | --- | --- |
 | Dispatch of due messages | every 2 seconds |
+| Repeat of a wait that no channel accepted | every minute |
 | Audit checkpoint | every minute |
 | Erasure of ended applications | 02:30 |
 | Clean-up of processed messages | 03:00 |
@@ -44,7 +45,7 @@ seconds, and unread events stay in Kafka for 7 days.
 - Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/notification`
   ([slo.yaml](slo.yaml)). Traces: Jaeger on `http://127.0.0.1:16686`.
 - notification metrics: `kbi.notification.tries` by `channel` and `result`, `.dead.letters`,
-  `.erasures`.
+  `.erasures`, `.waits.unreached`.
 
 ## Common failures
 
@@ -55,6 +56,7 @@ seconds, and unread events stay in Kafka for 7 days.
 | `result="UNKNOWN_OUTCOME"` | The provider may have sent the message | Look at the operation in `integration`; SMS and email are not sent again |
 | `result="NO_TARGET"` | No device token, number or email address for the application | Nothing; the other channels are sent |
 | Events on a dead-letter topic `notification.*.dlt` | An event was invalid or could not be processed | Fix the cause, then replay them as an operator: `KBI_TOKEN=<token> python3 scripts/service-request.py notification /v1/dead-letter-replays --method POST`. Dead letters stay 7 days |
+| Alert `RecoveryWaitNotTold` | No channel accepted the message about the wait of a recovery for an hour, so the wait has not started | Check `integration` and the providers. The message is sent again each hour; the customer can still cancel the recovery |
 | The connector is stopped | No result and no audit event is published | `docker logs kbi-local-connect-1`; deliver again to register the connector. PostgreSQL keeps at most 2 GB of change log for it |
 
 ## Backup and restore

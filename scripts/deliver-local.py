@@ -162,7 +162,8 @@ PROVISIONING_CONSUMED = ["onboarding.provisioning-requested.v1", "onboarding.clo
 PROVISIONING_DEAD_LETTERS = ["provisioning." + topic.replace(".", "-", 1) + ".dlt" for topic in PROVISIONING_CONSUMED]
 # The events notification consumes (SAD-001 Contracts): the statuses of onboarding and the lifecycle.
 NOTIFICATION_CONSUMED = ["onboarding.status-changed.v1", "provisioning.account-closed.v1",
-                         "audit.legal-hold-changed.v1"]
+                         "audit.legal-hold-changed.v1", "identity.credentials-suspended.v1",
+                         "identity.recovery-status-changed.v1"]
 NOTIFICATION_DEAD_LETTERS = ["notification." + topic.replace(".", "-", 1) + ".dlt" for topic in NOTIFICATION_CONSUMED]
 # The events document consumes (SAD-001 Contracts) and its dead letters.
 DOCUMENT_CONSUMED = ["onboarding.signing-requested.v1", "onboarding.terms-void-requested.v1",
@@ -329,6 +330,7 @@ SERVICES = {
                       "topics": [(name, 3) for name in [
                           "identity.phone-owner-checked.v1", "identity.credential-disabled.v1",
                           "identity.credentials-suspended.v1",
+                          "identity.recovery-status-changed.v1",
                           "identity.audit-recorded.v1", "identity.audit-checkpointed.v1",
                           "identity.heartbeat.identity", *IDENTITY_DEAD_LETTERS]]},
             # Its calls to application and integration: one token for each of them.

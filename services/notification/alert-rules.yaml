@@ -1,0 +1,14 @@
+# Alerts of notification that no service level objective expresses; delivery copies them into
+# Prometheus and slo-tests.yaml tests them.
+groups:
+  - name: notification-recovery
+    rules:
+      # SAD-005: no channel accepted the message about a wait for an hour, so the wait has not
+      # started.
+      - alert: RecoveryWaitNotTold
+        expr: increase(kbi_notification_waits_unreached_total{job="kbi/notification"}[2h]) > 0
+        labels:
+          severity: warning
+          service: notification
+        annotations:
+          summary: "No channel accepted the message about the wait of a recovery for an hour."

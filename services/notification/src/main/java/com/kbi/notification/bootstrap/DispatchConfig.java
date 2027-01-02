@@ -6,11 +6,13 @@ import com.kbi.notification.application.port.out.Events;
 import com.kbi.notification.application.port.out.Gateway;
 import com.kbi.notification.application.port.out.Inbox;
 import com.kbi.notification.application.port.out.Messages;
+import com.kbi.notification.application.port.out.Recoveries;
 import com.kbi.notification.application.port.out.RetentionRepository;
 import com.kbi.notification.application.port.out.Signals;
 import com.kbi.notification.application.port.out.UnitOfWork;
 import com.kbi.notification.application.service.DispatchService;
 import com.kbi.notification.application.service.ReceiptService;
+import com.kbi.notification.application.service.RecoveryService;
 import com.kbi.notification.application.service.StatusService;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
@@ -44,6 +46,18 @@ class DispatchConfig {
       Clock clock) {
     var senders = new DispatchService.Senders(contacts, gateway);
     return new DispatchService(unitOfWork, messages, senders, records, clock);
+  }
+
+  @Bean
+  RecoveryService recoveryService(
+      UnitOfWork unitOfWork,
+      Inbox inbox,
+      Messages messages,
+      Recoveries recoveries,
+      Signals signals,
+      Clock clock) {
+    var stores = new RecoveryService.Stores(messages, recoveries);
+    return new RecoveryService(unitOfWork, inbox, stores, signals, clock);
   }
 
   @Bean

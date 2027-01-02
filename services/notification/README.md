@@ -1,11 +1,13 @@
 # notification
 
-Sends push, SMS and email messages about applications
-([SAD-001](../../docs/architecture/SAD-001-onboarding-core.md),
+Sends push, SMS and email messages about applications, and about the suspension and recovery of
+their credentials ([SAD-001](../../docs/architecture/SAD-001-onboarding-core.md),
+[SAD-005](../../docs/architecture/SAD-005-credential-recovery.md),
 [PRD-001](../../docs/prd/PRD-001-onboarding-core.md) FR-038 and FR-039,
-[PRD-003](../../docs/prd/PRD-003-data-platform.md)). It follows the statuses that `onboarding`
-publishes and calls the messaging operations of `integration`. A failed message changes nothing in
-the application.
+[PRD-005](../../docs/prd/PRD-005-credential-recovery.md) FR-024 to FR-026,
+[PRD-003](../../docs/prd/PRD-003-data-platform.md)). It follows what `onboarding` and `identity`
+publish and calls the messaging operations of `integration`. A failed message changes nothing in
+the application or recovery.
 
 What it does not have yet:
 
@@ -20,6 +22,14 @@ What it does not have yet:
 | --- | --- | --- | --- |
 | `SIGNING_PENDING`, or back to `DRAFT` | at once | after 5 minutes without receipt | no |
 | `COMPLETED`, `REJECTED`, `EXPIRED`, `CANCELLED`, `FAILED` | at once | after 5 minutes without receipt | at once, if an address was given |
+
+| Credentials suspended; recovery `STARTED` (the first time), `WAITING`, `COMPLETED`, `REJECTED`, `CANCELLED` | at once | at once | at once, if an address was given |
+
+A message about the credentials does not wait for the app to confirm the push message. A message
+about a wait that no channel accepted is sent again as a new message each hour, as long as the
+recovery waits, because only an accepted one starts the 24 hours. The new device of a recovery tells
+its push target with its recovery token (`PUT /v1/recoveries/{recoveryId}/push-target`); it is used
+only from `COMPLETED` on, and the earlier target is deleted then.
 
 A channel is tried at most 3 times, 1 minute apart, only when nothing can have reached the customer;
 a push message is also repeated after an unknown outcome. Each try ends as `SENT`, `UNAVAILABLE`,

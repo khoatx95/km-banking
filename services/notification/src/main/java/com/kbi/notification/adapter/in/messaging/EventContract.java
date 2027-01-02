@@ -17,7 +17,12 @@ import tools.jackson.databind.json.JsonMapper;
 /** Reads an event and checks it against its schema in the published contract (DEC-011). */
 public class EventContract {
   private static final List<String> INPUTS =
-      List.of("StatusChanged", "AccountClosed", "LegalHoldChanged");
+      List.of(
+          "StatusChanged",
+          "AccountClosed",
+          "LegalHoldChanged",
+          "CredentialsSuspended",
+          "RecoveryStatusChanged");
 
   private final JsonMapper json;
   private final Map<String, Schema> schemas;

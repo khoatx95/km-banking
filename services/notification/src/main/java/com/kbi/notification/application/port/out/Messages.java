@@ -40,4 +40,10 @@ public interface Messages {
 
   /** Stores where they go. */
   void pushTarget(UUID applicationId, String deviceToken);
+
+  /** Forgets where they go. */
+  void forgetPushTarget(UUID applicationId);
+
+  /** Gives up the push messages of the application that are still due. */
+  void dropDuePushes(UUID applicationId);
 }

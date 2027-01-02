@@ -3,7 +3,7 @@ info:
   title: notification events
   version: 1.0.0
   description: CloudEvents 1.0 in structured JSON mode (DEC-010). notification follows the statuses of onboarding, closed
-    accounts and legal holds, and says which message a provider accepted. No schema has a field for a name, a phone number,
+    accounts, legal holds, suspensions and recoveries, and says which message a provider accepted. No schema has a field for a name, a phone number,
     an address or a device token (PRD-001 NFR-008).
   contact:
     name: Repository owner
@@ -19,6 +19,18 @@ servers:
     description: The local stack.
 defaultContentType: application/cloudevents+json
 channels:
+  identityCredentialsSuspended:
+    address: identity.credentials-suspended.v1
+    description: The credentials of an application do not work.
+    messages:
+      identityCredentialsSuspended:
+        $ref: '#/components/messages/identityCredentialsSuspended'
+  identityRecoveryStatusChanged:
+    address: identity.recovery-status-changed.v1
+    description: Status of a recovery of credentials.
+    messages:
+      identityRecoveryStatusChanged:
+        $ref: '#/components/messages/identityRecoveryStatusChanged'
   notificationMessageSent:
     address: notification.message-sent.v1
     description: A provider accepted a message.
@@ -56,6 +68,18 @@ channels:
       auditLegalHoldChanged:
         $ref: '#/components/messages/auditLegalHoldChanged'
 operations:
+  receiveIdentityCredentialsSuspended:
+    action: receive
+    channel:
+      $ref: '#/channels/identityCredentialsSuspended'
+    summary: The credentials of an application do not work.
+    description: The credentials of an application do not work.
+  receiveIdentityRecoveryStatusChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/identityRecoveryStatusChanged'
+    summary: Status of a recovery of credentials.
+    description: Status of a recovery of credentials.
   sendNotificationMessageSent:
     action: send
     channel:
@@ -94,6 +118,16 @@ operations:
     description: A confirmed change of a legal hold.
 components:
   messages:
+    identityCredentialsSuspended:
+      name: com.kbi.identity.credentials-suspended.v1
+      summary: The credentials of an application do not work.
+      payload:
+        $ref: '#/components/schemas/CredentialsSuspended'
+    identityRecoveryStatusChanged:
+      name: com.kbi.identity.recovery-status-changed.v1
+      summary: Status of a recovery of credentials.
+      payload:
+        $ref: '#/components/schemas/RecoveryStatusChanged'
     notificationMessageSent:
       name: com.kbi.notification.message-sent.v1
       summary: A provider accepted a message.
@@ -282,6 +316,50 @@ components:
                 type: string
                 format: uuid
                 pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+    CredentialsSuspended:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - cause
+            properties:
+              cause:
+                enum:
+                - CUSTOMER
+                - SUPPORT
+    RecoveryStatusChanged:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - recoveryId
+            - status
+            properties:
+              recoveryId:
+                type: string
+                format: uuid
+              status:
+                enum:
+                - STARTED
+                - CHECKING
+                - IN_REVIEW
+                - WAITING
+                - COMPLETED
+                - REJECTED
+                - EXPIRED
+                - CANCELLED
     MessageSent:
       allOf:
       - $ref: '#/components/schemas/Envelope'

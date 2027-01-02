@@ -1,5 +1,6 @@
 rule_files:
   - slo-rules.yaml
+  - alert-rules.yaml
 evaluation_interval: 1m
 tests:
   # One request in ten fails: the availability budget burns fast.
@@ -94,3 +95,22 @@ tests:
       - eval_time: 80m
         alertname: NotificationSlowRequests
         exp_alerts: []
+  # A wait that no channel accepted for an hour is told again at minute 10 (SAD-005 Messages).
+  - interval: 1m
+    input_series:
+      - series: 'kbi_notification_waits_unreached_total{job="kbi/notification"}'
+        values: '0x10 1x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: RecoveryWaitNotTold
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: RecoveryWaitNotTold
+        exp_alerts:
+          - exp_labels:
+              alertname: RecoveryWaitNotTold
+              job: kbi/notification
+              severity: warning
+              service: notification
+            exp_annotations:
+              summary: "No channel accepted the message about the wait of a recovery for an hour."

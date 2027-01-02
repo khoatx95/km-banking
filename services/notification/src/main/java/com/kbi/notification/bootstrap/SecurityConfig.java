@@ -32,7 +32,8 @@ class SecurityConfig {
             http.securityMatcher(
                 new OrRequestMatcher(
                     paths.matcher(HttpMethod.POST, "/v1/applications/*/messages/*/receipt"),
-                    paths.matcher(HttpMethod.PUT, "/v1/applications/*/push-target"))))
+                    paths.matcher(HttpMethod.PUT, "/v1/applications/*/push-target"),
+                    paths.matcher(HttpMethod.PUT, "/v1/recoveries/*/push-target"))))
         .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
         .oauth2ResourceServer(server ->
             server

@@ -10,4 +10,7 @@ public interface Signals {
 
   /** An application was erased. */
   void erased();
+
+  /** A wait is told again, because no channel accepted it. */
+  void waitUnreached();
 }

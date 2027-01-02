@@ -79,6 +79,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-045](DEC-045-credential-recovery-choices.md) Proof, wait, review and owner of a credential recovery | PAT-003, PC-009, PC-015 | `identity` and the services it uses to replace a lost device or passkey (PRD-005) | decided |
 | [DEC-046](DEC-046-credential-recovery-risks.md) Accepted risks of the credential recovery and a repeated message | PAT-017 | Two accounts under one number, a dismissed objection, and the message about the wait (SAD-005) | decided |
 | [DEC-047](DEC-047-credential-recovery-implementation.md) Implementation choices of the credential recovery | none | The `CHIP` file, the signed hashes and further choices of release 0.3.0 | decided |
+| [DEC-048](DEC-048-recovery-message-sent-event.md) How `message-sent` tells of a message about a recovery | STC-034 | The event `notification.message-sent.v1` and the compatibility gate (SAD-005) | pending |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

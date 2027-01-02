@@ -143,7 +143,7 @@ class SecurityIT extends Stack {
             .filter(info -> info.getPatternValues().stream().anyMatch(p -> p.startsWith("/v1/")))
             .toList();
 
-    assertThat(operations).hasSize(3);
+    assertThat(operations).hasSize(4);
     for (var operation : operations) {
       String path =
           operation
@@ -151,7 +151,8 @@ class SecurityIT extends Stack {
               .iterator()
               .next()
               .replace("{applicationId}", UUID.randomUUID().toString())
-              .replace("{messageId}", UUID.randomUUID().toString());
+              .replace("{messageId}", UUID.randomUUID().toString())
+              .replace("{recoveryId}", UUID.randomUUID().toString());
       String method = operation.getMethodsCondition().getMethods().iterator().next().name();
       assertThat(api().send(method, path, stranger, "{}", "application/json").status())
           .as(method + " " + path)

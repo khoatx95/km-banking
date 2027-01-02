@@ -22,8 +22,8 @@ the local stack hold, or which reason codes a failed check has.
 
 ## Where
 
-`services/integration/`, `services/ekyc/`, `services/review/`, `services/identity/`, `services/application/`, the
-provider simulator and the test client.
+`services/integration/`, `services/ekyc/`, `services/review/`, `services/identity/`, `services/application/`, `services/notification/`,
+the provider simulator and the test client.
 
 ## When
 
@@ -69,6 +69,17 @@ The realm role `support` and its page are part of a later step, so until then no
 |---|---|---|
 | Operation | `application` takes it on its own path, `recovery-consents`, from `identity` only | The caller decides the purpose, so no caller can record the other one |
 | Reading | The list of consents holds those of onboarding only | A new `purpose` value in that response breaks its readers, and SAD-005 adds no major version. The audit log shows each recovery consent |
+
+### Messages of a recovery
+
+| Topic | Choice | Reason |
+|---|---|---|
+| Push target of the new device | `PUT /v1/recoveries/{recoveryId}/push-target` with the recovery token; one told after `COMPLETED` applies at once | The token names no application, so the path names the recovery |
+| Statuses that are told | The first `STARTED`, `WAITING`, `COMPLETED`, `REJECTED`, `CANCELLED` | FR-024 names these; a return to `STARTED` for another capture is not a new start |
+| Messages about credentials | SMS is planned at once, and a receipt drops none | FR-024: all channels at once, without waiting |
+| A wait that nobody accepted | Each round is a new message; a job looks every minute and counts each one it repeats, which raises `RecoveryWaitNotTold` | `integration` answers a known reference with the stored outcome |
+| The event `message-sent` | Not published for a message about credentials until [DEC-048](DEC-048-recovery-message-sent-event.md) is decided | The new kinds break the contract as it is |
+| The recovery row of `notification` | Deleted with the application; its push target is deleted when the recovery ends | It holds only the status after the end |
 
 ## Trade-offs
 

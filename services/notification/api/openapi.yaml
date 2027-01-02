@@ -81,6 +81,40 @@ paths:
           description: The request is larger than any request of this API.
         '503':
           $ref: '#/components/responses/Problem'
+  /v1/recoveries/{recoveryId}/push-target:
+    parameters:
+    - $ref: '#/components/parameters/RecoveryId'
+    put:
+      tags:
+      - messages
+      operationId: setRecoveryPushTarget
+      summary: Where the new device of a recovery takes push messages
+      description: >-
+        With the recovery token. The target is used only once the recovery has completed, and the
+        earlier one is deleted then (PRD-005 FR-026).
+      security:
+      - recovery: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushTarget'
+      responses:
+        '204':
+          description: Stored.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: No valid token.
+        '403':
+          description: The caller may not do this.
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          description: The request is larger than any request of this API.
+        '503':
+          $ref: '#/components/responses/Problem'
   /v1/dead-letter-replays:
     post:
       tags:
@@ -111,9 +145,21 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Step token of the identity service for the application (PRD-001 FR-012).
+    recovery:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Recovery token of the identity service for one recovery (SAD-005 Recovery token).
   parameters:
     ApplicationId:
       name: applicationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RecoveryId:
+      name: recoveryId
       in: path
       required: true
       schema:

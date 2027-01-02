@@ -20,9 +20,9 @@ public final class Sending {
 
   private Sending() {}
 
-  /** When the first try of the channel is due for a message created then. */
-  public static Instant firstDue(Channel channel, Instant createdAt) {
-    return channel == Channel.SMS ? createdAt.plus(SMS_AFTER) : createdAt;
+  /** When the first try of the channel is due for a message of the kind created then. */
+  public static Instant firstDue(Channel channel, MessageKind kind, Instant createdAt) {
+    return channel == Channel.SMS && !kind.security() ? createdAt.plus(SMS_AFTER) : createdAt;
   }
 
   /**

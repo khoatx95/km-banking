@@ -40,9 +40,12 @@ class SendingTest {
 
   @Test
   void theSmsWaitsFiveMinutesAndTheOthersDoNot() {
-    assertThat(Sending.firstDue(Channel.SMS, AT)).isEqualTo(AT.plusSeconds(300));
-    assertThat(Sending.firstDue(Channel.PUSH, AT)).isEqualTo(AT);
-    assertThat(Sending.firstDue(Channel.EMAIL, AT)).isEqualTo(AT);
+    assertThat(Sending.firstDue(Channel.SMS, MessageKind.COMPLETED, AT))
+        .isEqualTo(AT.plusSeconds(300));
+    assertThat(Sending.firstDue(Channel.PUSH, MessageKind.COMPLETED, AT)).isEqualTo(AT);
+    assertThat(Sending.firstDue(Channel.EMAIL, MessageKind.COMPLETED, AT)).isEqualTo(AT);
+    // A message about the credentials does not wait for the app (PRD-005 FR-024).
+    assertThat(Sending.firstDue(Channel.SMS, MessageKind.RECOVERY_WAITING, AT)).isEqualTo(AT);
   }
 
   @Test

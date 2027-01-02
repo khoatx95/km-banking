@@ -48,12 +48,15 @@ public class JdbcMessages implements Messages {
   @Override
   public void add(Message message) {
     jdbc.sql(
-            "insert into message (id, application_id, kind, created_at) values (:id,"
-                + " :application, :kind, :at)")
+            "insert into message (id, application_id, kind, created_at, recovery_id,"
+                + " all_at_once) values (:id, :application, :kind, :at,"
+                + " cast(:recovery as uuid), :atOnce)")
         .param("id", message.id())
         .param("application", message.applicationId())
         .param("kind", message.kind().name())
         .param("at", Columns.timestamp(message.createdAt()))
+        .param("recovery", message.recoveryId())
+        .param("atOnce", message.kind().security())
         .update();
   }
 
@@ -63,7 +66,7 @@ public class JdbcMessages implements Messages {
             "insert into delivery_attempt (message_id, channel, attempt_number, state, due_at)"
                 // A message the app received meanwhile gets no further SMS.
                 + " select id, :channel, :number,"
-                + " case when :channel = 'SMS' and receipt_at is not null"
+                + " case when :channel = 'SMS' and receipt_at is not null and not all_at_once"
                 + " then 'RECEIVED' else 'DUE' end, :due from message where id = :message")
         .param("message", messageId)
         .param("channel", channel.name())
@@ -83,7 +86,7 @@ public class JdbcMessages implements Messages {
                 + " and a.channel = due.channel and a.attempt_number = due.attempt_number"
                 + " and m.id = a.message_id"
                 + " returning a.channel, a.attempt_number, m.id, m.application_id, m.kind,"
-                + " m.created_at")
+                + " m.created_at, m.recovery_id")
         .param("now", Columns.timestamp(now))
         .param("hold", Columns.timestamp(holdUntil))
         .param("most", most)
@@ -93,7 +96,8 @@ public class JdbcMessages implements Messages {
                     row.getObject("id", UUID.class),
                     row.getObject("application_id", UUID.class),
                     MessageKind.valueOf(row.getString("kind")),
-                    Columns.instant(row.getTimestamp("created_at"))),
+                    Columns.instant(row.getTimestamp("created_at")),
+                    row.getObject("recovery_id", UUID.class)),
                 Channel.valueOf(row.getString("channel")),
                 row.getInt("attempt_number")))
         .list();
@@ -129,7 +133,9 @@ public class JdbcMessages implements Messages {
     jdbc.sql(
             "update delivery_attempt set state = 'RECEIVED', finished_at = :at,"
                 + " updated_at = now() where message_id = :message and channel = 'SMS'"
-                + " and state = 'DUE'")
+                + " and state = 'DUE' and message_id not in"
+                // A security message goes on every channel, whatever the app confirms.
+                + " (select id from message where id = :message and all_at_once)")
         .param("at", Columns.timestamp(at))
         .param("message", messageId)
         .update();
@@ -152,6 +158,23 @@ public class JdbcMessages implements Messages {
                 + " updated_at = now()")
         .param("application", applicationId)
         .param("token", deviceToken)
+        .update();
+  }
+
+  @Override
+  public void forgetPushTarget(UUID applicationId) {
+    jdbc.sql("delete from push_target where application_id = :application")
+        .param("application", applicationId)
+        .update();
+  }
+
+  @Override
+  public void dropDuePushes(UUID applicationId) {
+    jdbc.sql(
+            "update delivery_attempt set state = 'DROPPED', finished_at = now(),"
+                + " updated_at = now() where channel = 'PUSH' and state = 'DUE' and message_id in"
+                + " (select id from message where application_id = :application)")
+        .param("application", applicationId)
         .update();
   }
 
