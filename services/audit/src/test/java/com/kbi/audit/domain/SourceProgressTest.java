@@ -43,4 +43,12 @@ class SourceProgressTest {
     assertThat(unheard.checkpoint(0, NOW.plus(limit)).silent(NOW.plus(limit), limit, NOW))
         .isFalse();
   }
+
+  @Test
+  void theWaitOfGapStartsAgainOnlyWhenTheCompleteNumberMoves() {
+    var waiting = SourceProgress.unheard("risk").checkpoint(3, NOW).observedAt(NOW);
+
+    assertThat(waiting.received(3, Set.of(3L)).missingSince()).isEqualTo(NOW);
+    assertThat(waiting.received(3, Set.of(1L, 3L)).missingSince()).isNull();
+  }
 }

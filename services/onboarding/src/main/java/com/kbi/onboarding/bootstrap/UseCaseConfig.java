@@ -4,7 +4,6 @@ import com.kbi.onboarding.application.port.out.AuditTrail;
 import com.kbi.onboarding.application.port.out.CustomerDataGateway;
 import com.kbi.onboarding.application.port.out.Fingerprints;
 import com.kbi.onboarding.application.port.out.IdentityGateway;
-import com.kbi.onboarding.application.port.out.Signals;
 import com.kbi.onboarding.application.port.out.StepRequests;
 import com.kbi.onboarding.application.port.out.TermsAcceptances;
 import com.kbi.onboarding.application.port.out.Timers;
@@ -15,7 +14,6 @@ import com.kbi.onboarding.application.service.CustomerStepService;
 import com.kbi.onboarding.application.service.Keyed;
 import com.kbi.onboarding.application.service.PasskeyService;
 import com.kbi.onboarding.application.service.PhoneService;
-import com.kbi.onboarding.application.service.StartService;
 import com.kbi.onboarding.application.service.StepFlow;
 import com.kbi.onboarding.application.service.TermsService;
 import com.kbi.onboarding.domain.WorkflowEngine;
@@ -66,36 +64,5 @@ class UseCaseConfig {
   @Bean
   PhoneService phoneService(IdentityGateway identity) {
     return new PhoneService(identity);
-  }
-
-  @Bean
-  StartService.Ports startPorts(
-      UnitOfWork unitOfWork,
-      Workflows workflows,
-      Timers timers,
-      IdentityGateway identity,
-      Fingerprints fingerprints,
-      AuditTrail audit,
-      Signals signals,
-      Clock clock) {
-    return new StartService.Ports(
-        unitOfWork, workflows, timers, identity, fingerprints, audit, signals, clock);
-  }
-
-  @Bean
-  StartService startService(
-      StartService.Ports ports,
-      Changes changes,
-      Keyed keyed,
-      WorkflowEngine engine,
-      ServiceProperties properties) {
-    var features = properties.features();
-    return new StartService(
-        ports,
-        changes,
-        keyed,
-        engine,
-        new StartService.Flags(
-            features.newApplicationsEnabled(), features.termsAcceptanceEnabled()));
   }
 }

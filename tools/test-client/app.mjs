@@ -9,16 +9,17 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { captures, person, phoneNumber } from "./captures.mjs";
 import { Phone } from "./phone.mjs";
 
-const GATEWAY = "https://gateway:8080";
+export const GATEWAY = "https://gateway:8080";
 const MESSAGES = "https://simulator-phone:8444";
 const AUTHORITY = "/certs/ca.pem";
 // The origin of the app, which the identity service accepts for passkeys.
-const ORIGIN = "https://localhost";
+export const ORIGIN = "https://localhost";
 const ENDED = ["COMPLETED", "REJECTED", "EXPIRED", "CANCELLED", "FAILED"];
 
 let authority;
 
-function exchange(url, method, headers, body, from) {
+/** One request, answered with whatever status comes. */
+export function exchange(url, method, headers, body, from) {
   authority ??= readFileSync(AUTHORITY);
   return new Promise((resolve, reject) => {
     const options = { method, headers, ca: authority, timeout: 30_000 };
@@ -41,7 +42,7 @@ function exchange(url, method, headers, body, from) {
 }
 
 /** What the phone has received by SMS or push, newest last. */
-async function messages(address) {
+export async function messages(address) {
   const answer = await exchange(`${MESSAGES}/messages?to=${encodeURIComponent(address)}`, "GET", {});
   if (answer.status !== 200) throw new Error(`the simulator answered ${answer.status}`);
   return JSON.parse(answer.text).messages;
@@ -214,5 +215,7 @@ export function app({ say = () => {}, from, observe = () => {}, minutes = 10 } =
     finish,
     /** One read of the application's status: the step request of the load test. */
     status: () => step("GET", ""),
+    /** What the attacks of the penetration test need of an honest phone. */
+    held: async () => ({ path: own, phone, token: await stepToken() }),
   };
 }

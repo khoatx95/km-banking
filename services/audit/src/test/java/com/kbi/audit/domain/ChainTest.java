@@ -3,6 +3,7 @@ package com.kbi.audit.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -106,5 +107,36 @@ class ChainTest {
         event.applicationId(),
         event.traceId(),
         fact);
+  }
+
+  @Test
+  void theHashOfKnownEntryNeverChanges() {
+    var event =
+        new AuditEvent(
+            UUID.fromString("00000000-0000-0000-0000-000000000001"),
+            new Origin("risk", 5),
+            Instant.parse("2026-03-01T10:00:00Z"),
+            UUID.fromString("00000000-0000-0000-0000-000000000002"),
+            null,
+            new AuditFact("a", "decided", "DONE", List.of("A", "B"), "v1", null));
+    var recorded = Instant.parse("2026-03-01T10:00:01Z");
+
+    assertThat(Chain.hash("0".repeat(64), 1, event, recorded))
+        .isEqualTo("676138d737c3e0f8a2d612c3382a58c04306df33cc247a3556ca44ba7c6bfa1c");
+  }
+
+  @Test
+  void theHashCoversTheEntryBefore() {
+    var event = event("one");
+
+    assertThat(Chain.hash("0".repeat(64), 1, event, NOW))
+        .isNotEqualTo(Chain.hash("1".repeat(64), 1, event, NOW));
+  }
+
+  @Test
+  void theDailySignatureCoversTheDayThePositionAndTheHash() {
+    var signature = new DailySignature(LocalDate.parse("2026-03-01"), 42, "abc", "s");
+
+    assertThat(signature.signedText()).isEqualTo("kbi-audit|2026-03-01|42|abc");
   }
 }

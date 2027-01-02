@@ -3,6 +3,7 @@ package com.kbi.provisioning.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -89,5 +90,19 @@ class RequestsTest {
     assertThat(kept).isEqualTo(new BankRecords("CUST-1", "ACC-1"));
     assertThat(kept.any()).isTrue();
     assertThat(BankRecords.NONE.any()).isFalse();
+  }
+
+  @Test
+  void eachPublishedEventHasTheNextNumber() {
+    var request = ProvisioningRequest.open(UUID.randomUUID(), command(NOW));
+
+    assertThat(request.announced().announced().progress().published()).isEqualTo(2);
+  }
+
+  @Test
+  void dataOfThePersonIsNotWrittenByToString() {
+    var applicant = new Applicant("Nguyễn Văn A", LocalDate.EPOCH, "001090000001", "Hà Nội");
+
+    assertThat(applicant).hasToString("Applicant[]");
   }
 }

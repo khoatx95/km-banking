@@ -61,12 +61,12 @@ public class IntegrationClient implements SmsGateway, SimOwnerGateway {
   }
 
   private String post(String path, UUID applicationId, String reference, Map<String, String> data) {
-    return client.call(
-        "POST",
+    return client.callOnce(
         path,
-        json.writeValueAsString(
-            Map.of("applicationId", applicationId, "reference", reference, "data", data)),
-        Map.of(),
+        reference,
+        numbered ->
+            json.writeValueAsString(
+                Map.of("applicationId", applicationId, "reference", numbered, "data", data)),
         Map.of());
   }
 }

@@ -55,7 +55,7 @@ public class PhoneService implements PhoneUseCase {
           if (verifications.sentSince(number, since) >= OtpPolicy.MAX_SENDS) {
             return false;
           }
-          var verification = new Verification(id, hashOf(id, code), expires, 0, null);
+          var verification = new Verification(id, hashOf(id, code), expires, 0, null, null);
           verifications.add(verification, number, phoneNumber, code);
           return true;
         });
@@ -79,15 +79,10 @@ public class PhoneService implements PhoneUseCase {
 
   @Override
   public UUID subjectOf(UUID verificationId) {
-    Verification verification =
-        unitOfWork
-            .execute(() -> verifications.lock(verificationId))
-            .orElseThrow(() -> new RefusedException(Refusal.UNKNOWN));
-    UUID subject = verification.subjectId();
-    if (subject == null) {
-      throw new RefusedException(Refusal.NOT_VERIFIED);
-    }
-    return subject;
+    return unitOfWork
+        .execute(() -> verifications.lock(verificationId))
+        .orElseThrow(() -> new RefusedException(Refusal.UNKNOWN))
+        .customer(clock.instant());
   }
 
   private Optional<Refusal> check(UUID verificationId, String hash) {
@@ -102,7 +97,8 @@ public class PhoneService implements PhoneUseCase {
       return Optional.of(refused.refusal());
     }
     if (verification.subjectId() == null) {
-      verifications.confirmed(verificationId, subjects.subjectOfVerification(verificationId));
+      verifications.confirmed(
+          verificationId, subjects.subjectOfVerification(verificationId), clock.instant());
     }
     return Optional.empty();
   }

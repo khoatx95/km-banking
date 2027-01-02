@@ -298,4 +298,75 @@ class WorkflowEngineTest {
     assertThat(Step.REVIEW.sentAgain()).isFalse();
     assertThat(Step.EKYC.nextCompensation()).isEmpty();
   }
+
+  @Test
+  void approvalOfTheFirstVersionAsksForTheSignatureWithItsLimit() {
+    Change approved = answer(screened(), Step.DECISION, "APPROVE");
+
+    assertThat(approved.commands()).containsExactly(Step.SIGNING);
+    assertThat(approved.timers()).extracting(Timer::kind).containsExactly(TimerKind.SIGNING_LIMIT);
+  }
+
+  @Test
+  void approvalOfTheSecondVersionAsksForNothingYet() {
+    Workflow draft = complete(started(TransitionTable.TERMS_ACCEPTANCE));
+    Workflow screening =
+        after(engine.submit(draft, NOW).orElseThrow().workflow(), Step.EKYC, "PASSED");
+    Workflow deciding = after(after(screening, Step.SCREENING, "CLEAR"), Step.PHONE_OWNER, "MATCH");
+
+    assertThat(answer(deciding, Step.DECISION, "APPROVE").commands()).isEmpty();
+  }
+
+  @Test
+  void eachStatusChangeHasTheNextNumberAndItsReason() {
+    Workflow submitted = submitted();
+    Workflow rejected = after(submitted, Step.EKYC, "FAILED");
+
+    assertThat(submitted.sequence()).isEqualTo(1);
+    assertThat(rejected.sequence()).isEqualTo(2);
+    assertThat(submitted.reason()).isNull();
+    assertThat(rejected.reason()).isEqualTo("NOT_APPROVED");
+  }
+
+  @Test
+  void eachAnswerIsKeptAsWhatItIs() {
+    Workflow screening = after(submitted(), Step.EKYC, "PASSED");
+    UUID check = UUID.randomUUID();
+    var screened =
+        engine.answer(screening, new Result(Step.SCREENING, "CLEAR", check, null), NOW).workflow();
+    var owned = after(screening, Step.PHONE_OWNER, "MISMATCH");
+
+    assertThat(screened.checks().screeningCheckId()).isEqualTo(check);
+    assertThat(screened.checks().phoneOwner()).isNull();
+    assertThat(owned.checks().screeningCheckId()).isNull();
+    assertThat(owned.checks().phoneOwner()).isEqualTo("MISMATCH");
+  }
+
+  @Test
+  void reviewKeepsTheDecisionThatAskedForIt() {
+    UUID decision = UUID.randomUUID();
+    Workflow review =
+        engine
+            .answer(screened(), new Result(Step.DECISION, "REVIEW", decision, null), NOW)
+            .workflow();
+
+    assertThat(review.checks().decisionId()).isEqualTo(decision);
+    assertThat(after(review, Step.REVIEW, "APPROVE").checks().decisionId()).isEqualTo(decision);
+  }
+
+  @Test
+  void draftIsCompleteOnlyWithEveryConsentAndThePasskey() {
+    Steps all = draft().steps();
+
+    assertThat(all.complete()).isTrue();
+    assertThat(new Steps(all.consents(), false).complete()).isFalse();
+    assertThat(new Steps(Set.of("DATA_PROCESSING"), true).complete()).isFalse();
+  }
+
+  @Test
+  void onlyTheReviewByPeopleIsNotAskedForAgain() {
+    assertThat(Step.values()).filteredOn(step -> !step.sentAgain()).containsExactly(Step.REVIEW);
+    assertThat(Step.PHONE_OWNER.code()).isEqualTo("phone-owner");
+    assertThat(WorkflowEvent.EKYC_COMPLETED.code()).isEqualTo("ekyc-completed");
+  }
 }

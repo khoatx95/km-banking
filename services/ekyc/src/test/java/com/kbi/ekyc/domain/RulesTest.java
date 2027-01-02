@@ -169,4 +169,20 @@ class RulesTest {
     var id = UUID.randomUUID();
     return new EkycCheck(id, id, id, outcome, reasons, Instant.EPOCH, "1", null);
   }
+
+  @Test
+  void twoLimitsMayBeTheSame() {
+    var narrow = new EkycPolicy.Thresholds(0.7, 0.7, 0.4, 0.4, 0.8);
+
+    assertThat(narrow.facePass()).isEqualTo(narrow.faceReview());
+    assertThat(narrow.attackReject()).isEqualTo(narrow.attackReview());
+  }
+
+  @Test
+  void theFormOfPersonalDataSaysThatItIsHidden() {
+    assertThat(chip(SUBMITTED, SUBMITTED)).hasToString("ChipData[redacted]");
+    assertThat(new Registered("Nguyễn Văn A", SUBMITTED)).hasToString("Registered[redacted]");
+    assertThat(new CardText("001090000001", "Nguyễn Văn A", 0.9))
+        .hasToString("CardText[confidence=0.9]");
+  }
 }

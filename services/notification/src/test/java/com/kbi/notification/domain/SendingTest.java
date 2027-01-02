@@ -3,6 +3,7 @@ package com.kbi.notification.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 /** Which change needs a message, and when each channel is tried. */
@@ -58,5 +59,15 @@ class SendingTest {
     assertThat(Sending.again(Channel.PUSH, SendResult.UNKNOWN_OUTCOME, 1, AT)).isPresent();
     assertThat(Sending.again(Channel.SMS, SendResult.UNKNOWN_OUTCOME, 1, AT)).isEmpty();
     assertThat(Sending.again(Channel.EMAIL, SendResult.UNKNOWN_OUTCOME, 1, AT)).isEmpty();
+  }
+
+  @Test
+  void everyMessageHasItsOwnTitleAndText() {
+    assertThat(Arrays.stream(MessageKind.values()).map(MessageKind::title))
+        .doesNotContain("")
+        .doesNotHaveDuplicates();
+    assertThat(Arrays.stream(MessageKind.values()).map(MessageKind::body))
+        .doesNotContain("")
+        .doesNotHaveDuplicates();
   }
 }

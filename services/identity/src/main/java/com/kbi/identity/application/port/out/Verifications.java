@@ -23,7 +23,7 @@ public interface Verifications {
   void failed(UUID verificationId);
 
   /** Records the customer of a confirmed number. */
-  void confirmed(UUID verificationId, UUID subjectId);
+  void confirmed(UUID verificationId, UUID subjectId, Instant at);
 
   /** Deletes the verifications made before the time. */
   void forgetBefore(Instant time);

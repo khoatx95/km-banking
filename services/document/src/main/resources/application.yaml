@@ -47,6 +47,10 @@ spring:
 server:
   shutdown: graceful
   port: 8080
+  tomcat:
+    # The rest of a refused upload is read and dropped, up to the largest body. Otherwise the
+    # connection closes while the caller still sends, and it never sees why it was refused.
+    max-swallow-size: 11MB
 
 management:
   endpoints:

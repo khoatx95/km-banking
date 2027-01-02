@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -108,5 +110,35 @@ class RulesTest {
     assertThat(Retention.endOf("EXPIRED", true, NOW)).contains(NOW.plus(Retention.AFTER_DECISION));
     assertThat(Retention.endOf("COMPLETED", true, NOW)).isEmpty();
     assertThat(Retention.endOf("DRAFT", false, NOW)).isEmpty();
+  }
+
+  @Test
+  void everyKindTakesOnlyTheTypesOfItsContent() {
+    for (FileKind kind : FileKind.values()) {
+      Set<MediaType> taken =
+          switch (kind) {
+            case ID_FRONT, ID_BACK, SELFIE, PORTRAIT -> Set.of(MediaType.JPEG, MediaType.PNG);
+            case CHIP, SIGNATURE_EVIDENCE -> Set.of(MediaType.JSON);
+            case SIGNED_TERMS -> Set.of(MediaType.TEXT, MediaType.PDF);
+          };
+      for (MediaType type : MediaType.values()) {
+        assertThat(kind.accepts(type)).as("%s as %s", type, kind).isEqualTo(taken.contains(type));
+      }
+    }
+  }
+
+  @Test
+  void everyTypeHasItsContentTypeAndTermsKeepWhoApprovedWhat() {
+    assertThat(Arrays.stream(MediaType.values()).map(MediaType::value))
+        .containsExactly(
+            "image/jpeg",
+            "image/png",
+            "application/json",
+            "application/pdf",
+            "text/plain;charset=UTF-8");
+    var terms = new Terms("1", "digest", "approver", NOW, text("words"));
+    assertThat(terms.version()).isEqualTo("1");
+    assertThat(terms.digest()).isEqualTo("digest");
+    assertThat(terms.approver()).isEqualTo("approver");
   }
 }

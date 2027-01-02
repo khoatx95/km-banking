@@ -72,7 +72,7 @@ The other enforced standards reuse earlier checks:
 - Gitleaks and Trivy;
 - Spectral, openapi-diff and @asyncapi/diff;
 - ArchUnit and the Maven Enforcer;
-- JaCoCo and PIT, report-only.
+- JaCoCo and PIT: line and branch coverage report-only; the mutation score of the domain code is gated at 90% ([DEC-042](../decisions/DEC-042-mutation-threshold-and-penetration-test.md)).
 
 ## When
 

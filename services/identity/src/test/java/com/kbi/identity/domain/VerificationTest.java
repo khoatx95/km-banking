@@ -12,7 +12,13 @@ class VerificationTest {
   private static final Instant NOW = Instant.parse("2026-12-29T08:00:00Z");
 
   private static Verification verification(int failures, @Nullable UUID subject) {
-    return new Verification(UUID.randomUUID(), "hash", NOW.plusSeconds(180), failures, subject);
+    return new Verification(
+        UUID.randomUUID(),
+        "hash",
+        NOW.plusSeconds(180),
+        failures,
+        subject,
+        subject == null ? null : NOW);
   }
 
   private static Refusal refusal(Verification verification, String hash, Instant at) {
@@ -36,6 +42,25 @@ class VerificationTest {
   void theFifthWrongCodeEndsTheCode() {
     assertThat(refusal(verification(4, null), "other", NOW)).isEqualTo(Refusal.CODE_WRONG);
     assertThat(refusal(verification(5, null), "hash", NOW)).isEqualTo(Refusal.CODE_EXPIRED);
+  }
+
+  @Test
+  void theConfirmedNumberCountsForThirtyMinutes() {
+    UUID subject = UUID.randomUUID();
+    Verification confirmed = verification(0, subject);
+
+    assertThat(confirmed.customer(NOW.plusSeconds(1799))).isEqualTo(subject);
+    assertThat(customerRefusal(confirmed, NOW.plusSeconds(1800))).isEqualTo(Refusal.NOT_VERIFIED);
+    assertThat(customerRefusal(verification(0, null), NOW)).isEqualTo(Refusal.NOT_VERIFIED);
+  }
+
+  private static Refusal customerRefusal(Verification verification, Instant at) {
+    try {
+      verification.customer(at);
+      return Refusal.UNKNOWN;
+    } catch (RefusedException refused) {
+      return refused.refusal();
+    }
   }
 
   @Test

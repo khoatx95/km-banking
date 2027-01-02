@@ -7,6 +7,7 @@ import com.kbi.onboarding.application.port.in.StartUseCase;
 import com.kbi.onboarding.application.port.out.AuditTrail;
 import com.kbi.onboarding.application.port.out.Fingerprints;
 import com.kbi.onboarding.application.port.out.IdentityGateway;
+import com.kbi.onboarding.application.port.out.PhoneProofs;
 import com.kbi.onboarding.application.port.out.Signals;
 import com.kbi.onboarding.application.port.out.Timers;
 import com.kbi.onboarding.application.port.out.UnitOfWork;
@@ -27,7 +28,7 @@ import java.util.UUID;
 
 /**
  * Starts applications: one open application for each verified phone number, bound to one device
- * (PRD-001 FR-001, SAD-001 Another device).
+ * (PRD-001 FR-001, SAD-001 Another device). A phone verification starts one application (DEC-043).
  */
 public class StartService implements StartUseCase {
   private static final String CUSTOMER = "customer";
@@ -45,6 +46,7 @@ public class StartService implements StartUseCase {
    * @param workflows the applications
    * @param timers their timers
    * @param identity the identity service
+   * @param proofs the used phone verifications
    * @param fingerprints digests
    * @param audit audit entries
    * @param signals counters
@@ -55,6 +57,7 @@ public class StartService implements StartUseCase {
       Workflows workflows,
       Timers timers,
       IdentityGateway identity,
+      PhoneProofs proofs,
       Fingerprints fingerprints,
       AuditTrail audit,
       Signals signals,
@@ -102,14 +105,22 @@ public class StartService implements StartUseCase {
     if (existing.filter(found -> bound(found, device)).isPresent()) {
       return Optional.of(new Started(ApplicationView.of(existing.get()), false));
     }
+    refuseUnlessDue(request, existing);
+    return Optional.empty();
+  }
+
+  private void refuseUnlessDue(StartRequest request, Optional<Workflow> existing) {
     if (existing.isPresent() && !request.replaceOpenApplication()) {
       // Only that an application is open: no ID, status or data for another device.
       throw new RefusedException(Refusal.APPLICATION_OPEN);
     }
+    if (ports.proofs().spent(request.verificationId())) {
+      // A used verification ID must not work as a second code (DEC-043).
+      throw new RefusedException(Refusal.PHONE_NOT_VERIFIED);
+    }
     if (!flags.open()) {
       throw new RefusedException(Refusal.NEW_APPLICATIONS_OFF);
     }
-    return Optional.empty();
   }
 
   private Started begin(StartRequest request, UUID subject, String device, UUID applicationId) {
@@ -137,6 +148,7 @@ public class StartService implements StartUseCase {
     Workflow created =
         Workflow.start(new Workflow.Identity(applicationId, subject, device, version));
     ports.workflows().add(created, now);
+    ports.proofs().spend(request.verificationId(), applicationId);
     ports.timers().start(applicationId, Timer.from(TimerKind.DRAFT_EXPIRY, now));
     ports.signals().started();
     ApplicationView view =

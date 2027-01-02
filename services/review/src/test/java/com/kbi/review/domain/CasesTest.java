@@ -87,4 +87,58 @@ class CasesTest {
               refused -> assertThat(refused.refusal()).isEqualTo(Refusal.WRONG_STATE));
     }
   }
+
+  private static void refused(Refusal refusal, Runnable step) {
+    assertThatThrownBy(step::run)
+        .isInstanceOfSatisfying(
+            RefusedException.class, refused -> assertThat(refused.refusal()).isEqualTo(refusal));
+  }
+
+  private static ReviewCase proposed() {
+    return opened()
+        .claim("rita")
+        .propose("rita", Reason.of("identity-confirmed").orElseThrow(), NOW);
+  }
+
+  // PRD-001 FR-032
+  @Test
+  void onlyTheReviewerWhoHoldsTheCaseActsOnIt() {
+    ReviewCase held = opened().claim("rita");
+    Reason reason = Reason.of("identity-confirmed").orElseThrow();
+
+    refused(Refusal.ASSIGNED_TO_ANOTHER, () -> held.claim("minh"));
+    refused(Refusal.NOT_ASSIGNED, () -> held.propose("minh", reason, NOW));
+    refused(Refusal.NOT_ASSIGNED, () -> opened().propose("rita", reason, NOW));
+    refused(Refusal.NOT_ASSIGNED, () -> held.release("minh"));
+    refused(Refusal.NOT_ASSIGNED, () -> held.requireHeldBy("minh"));
+    assertThat(held.claim("rita").assignee()).isEqualTo("rita");
+    assertThat(held.release("rita").assignee()).isNull();
+  }
+
+  // PRD-001 FR-033
+  @Test
+  void theProposerNeverAnswersAndAnotherReviewerOnlyWhenHoldingTheCase() {
+    refused(Refusal.SAME_PERSON, () -> proposed().claim("rita"));
+    refused(Refusal.SAME_PERSON, () -> proposed().answer("rita", true));
+    refused(Refusal.NOT_ASSIGNED, () -> proposed().answer("minh", true));
+    refused(Refusal.NOT_ASSIGNED, () -> proposed().claim("minh").answer("hoa", true));
+    refused(Refusal.WRONG_STATE, () -> opened().claim("minh").answer("minh", true));
+  }
+
+  @Test
+  void decidedCaseIsClosedForItsProposerToo() {
+    ReviewCase decided = proposed().claim("minh").answer("minh", true);
+
+    refused(Refusal.WRONG_STATE, () -> decided.answer("rita", true));
+    refused(Refusal.WRONG_STATE, () -> decided.claim("rita"));
+  }
+
+  @Test
+  void disagreementOpensTheCaseAgain() {
+    ReviewCase again = proposed().claim("minh").answer("minh", false);
+
+    assertThat(again.status()).isEqualTo(CaseStatus.OPEN);
+    assertThat(again.proposal()).isNull();
+    assertThat(again.claim("rita").assignee()).isEqualTo("rita");
+  }
 }

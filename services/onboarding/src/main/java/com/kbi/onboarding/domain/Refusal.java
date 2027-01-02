@@ -18,7 +18,7 @@ public enum Refusal {
   CODE_EXPIRED,
   /** Too many one-time passwords for the phone number. */
   TOO_MANY_CODES,
-  /** The phone verification is unknown or not confirmed. */
+  /** The phone verification is unknown, not confirmed, too old or already used. */
   PHONE_NOT_VERIFIED,
   /** The application is bound to another device key. */
   DEVICE_CONFLICT,

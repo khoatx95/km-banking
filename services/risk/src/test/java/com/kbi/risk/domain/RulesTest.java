@@ -1,6 +1,7 @@
 package com.kbi.risk.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.util.List;
@@ -112,5 +113,65 @@ class RulesTest {
     assertThat(Retention.endOf("EXPIRED", true, at)).contains(at.plus(Retention.AFTER_DECISION));
     assertThat(Retention.endOf("REJECTED", false, at)).contains(at.plus(Retention.AFTER_DECISION));
     assertThat(Retention.endOf("PROCESSING", true, at)).isEmpty();
+  }
+
+  @Test
+  void scoreReachesEachLimitFromTheLimitOn() {
+    var rules = new Rules(0.9, 0.15, 0.9, 20, 20, 20, 40, 60);
+
+    assertThat(rules.decide(weak(0.5, 0.5, 0.95)).outcome()).isEqualTo(Outcome.REVIEW);
+    assertThat(rules.decide(weak(0.5, 0.5, 0.95)).reasonCodes()).containsExactly("score-high");
+    assertThat(rules.decide(weak(0.5, 0.5, 0.5)).outcome()).isEqualTo(Outcome.REJECT);
+    assertThat(rules.decide(weak(0.5, 0.1, 0.95)).outcome()).isEqualTo(Outcome.APPROVE);
+  }
+
+  private static Facts weak(double face, double attack, double text) {
+    return new Facts(ekyc(true, true, true, face, attack, text), CLEAR, SimOwner.MATCH);
+  }
+
+  @Test
+  void rulesMayUseTheEndsOfEveryRange() {
+    assertThat(new Rules(0, 0, 0, 0, 0, 0, 1, 1).rejectScore()).isEqualTo(1);
+    assertThat(new Rules(1, 1, 1, 0, 0, 0, 1, 2).faceComfort()).isEqualTo(1);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "-0.1, 0.5, 0.5, 1, 1, 1, 1, 2",
+    "1.1, 0.5, 0.5, 1, 1, 1, 1, 2",
+    "0.5, 1.1, 0.5, 1, 1, 1, 1, 2",
+    "0.5, 0.5, 1.1, 1, 1, 1, 1, 2",
+    "0.5, 0.5, 0.5, -1, 1, 1, 1, 2",
+    "0.5, 0.5, 0.5, 1, -1, 1, 1, 2",
+    "0.5, 0.5, 0.5, 1, 1, -1, 1, 2",
+    "0.5, 0.5, 0.5, 1, 1, 1, 0, 2",
+    "0.5, 0.5, 0.5, 1, 1, 1, 2, 1",
+  })
+  void rulesOutOfRangeAreRefused(
+      double face,
+      double attack,
+      double text,
+      int facePoints,
+      int attackPoints,
+      int textPoints,
+      int review,
+      int reject) {
+    assertThatThrownBy(() ->
+            new Rules(face, attack, text, facePoints, attackPoints, textPoints, review, reject))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  // PRD-001 FR-041
+  @Test
+  void policyNeedsVersionAndRecordedApproval() {
+    Instant at = Instant.EPOCH;
+
+    assertThat(new RiskPolicy("v".repeat(40), "a", at, RULES, "h").version()).hasSize(40);
+    for (String version : List.of(" ", "v".repeat(41))) {
+      assertThatThrownBy(() -> new RiskPolicy(version, "a", at, RULES, "h"))
+          .isInstanceOf(IllegalStateException.class);
+    }
+    assertThatThrownBy(() -> new RiskPolicy("1", " ", at, RULES, "h"))
+        .isInstanceOf(IllegalStateException.class);
   }
 }

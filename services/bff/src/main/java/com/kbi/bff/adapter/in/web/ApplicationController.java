@@ -1,9 +1,13 @@
 package com.kbi.bff.adapter.in.web;
 
+import com.kbi.bff.application.port.in.ReadTextsUseCase;
+import com.kbi.bff.domain.ConsentChoice;
 import com.kbi.bff.domain.Step;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.Pattern;
+import java.util.Optional;
 import java.util.UUID;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,15 +17,20 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.json.JsonMapper;
 
 /** The steps of an application, each sent to onboarding with the app's step token. */
 @RestController
 @RequestMapping("/v1/applications/{applicationId}")
 class ApplicationController {
   private final Relay relay;
+  private final ReadTextsUseCase texts;
+  private final JsonMapper json;
 
-  ApplicationController(Relay relay) {
+  ApplicationController(Relay relay, ReadTextsUseCase texts, JsonMapper json) {
     this.relay = relay;
+    this.texts = texts;
+    this.json = json;
   }
 
   @GetMapping
@@ -35,7 +44,11 @@ class ApplicationController {
       @PathVariable UUID applicationId,
       @RequestHeader(Relay.KEY) @Pattern(regexp = Relay.KEY_FORMAT) String key,
       @RequestBody byte[] body) {
-    return relay.json(Step.CONSENT, request, key, body, applicationId);
+    Optional<ConsentChoice> choice = ConsentBody.read(json, body);
+    texts.requireCurrent(request.getHeader(HttpHeaders.AUTHORIZATION), choice);
+    // What was checked is sent on, not the bytes that came, which could be read in another way.
+    byte[] checked = ConsentBody.write(json, choice.orElseThrow());
+    return relay.json(Step.CONSENT, request, key, checked, applicationId);
   }
 
   @PostMapping(path = "/data", consumes = MediaType.APPLICATION_JSON_VALUE)
