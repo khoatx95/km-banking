@@ -41,7 +41,7 @@ registry drift apart.
 | [DEC-004](../decisions/DEC-004-standards-enforcement.md) | Adopted checks: links, test naming, Hibernate schema settings, Conventional Commits, NullAway, exception handling |
 | [Verification follow-ups](../follow-ups/01-verification-follow-ups.md) | Deferred and not-yet-applicable standards, grouped by trigger |
 | [config/standards/integration-tests.json](../../config/standards/integration-tests.json) | The 181 rules of the [integration test catalog](15-integration-tests.md): categories, capabilities and their detection, applicability and verification ([DEC-007](../decisions/DEC-007-integration-tests.md)) |
-| [config/standards/security-gates.json](../../config/standards/security-gates.json) | The 20 gates and 82 rules of the [security gate catalog](16-security-gates.md): verifiers, states, added capabilities and applicability ([DEC-008](../decisions/DEC-008-security-quality-gates.md)) |
+| [config/standards/security-gates.json](../../config/standards/security-gates.json) | The 20 gates and 86 rules of the [security gate catalog](16-security-gates.md): verifiers, states, added capabilities and applicability ([DEC-008](../decisions/DEC-008-security-quality-gates.md)) |
 | [config/standards/asvs.json](../../config/standards/asvs.json) | The OWASP ASVS 5.0.0 Level 1 and 2 requirements, each checked by named rules, a manual review, a recorded gap, or not applicable ([DEC-013](../decisions/DEC-013-factory-rules.md#rules) K11 Q12); validated by `scripts/check-standards-registry.py` |
 
 Checks added for the standards:
@@ -136,7 +136,11 @@ The [security gate catalog](16-security-gates.md) details the security standards
 capabilities and evidence gate; static rules are Semgrep and ArchUnit rules. The validator
 checks that the document and the registry list the same gates, capabilities and rules with
 the same applicability and equivalent rules, that test rules are checked by the evidence gate
-and static ones are not, and each gate's and rule's state and verifiers.
+and static ones are not, and each gate's and rule's state and verifiers. A rule that names services
+instead of capabilities ([DEC-044](../decisions/DEC-044-penetration-test-regression-checks.md)) must
+name services that the evidence gate runs; the validator also checks that `REGR-04` names every caller
+of an operation of `integration` that is not safe to repeat, and that each of them adds the shared
+record of `integration` to its test sources.
 
 ### Changing the registry
 

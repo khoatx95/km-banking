@@ -89,6 +89,7 @@ class ApiIT extends Stack {
   }
 
   @Test
+  @Tag("REGR-01")
   void theConfirmedNumberStopsCountingAfterThirtyMinutes() {
     String number = newNumber();
     UUID verification = verificationId(sendCode(number));

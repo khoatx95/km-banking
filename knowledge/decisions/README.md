@@ -75,6 +75,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-041](DEC-041-console-sign-in-and-load-evidence.md) Evidence for the console's sign-in and for the load test | none | `STD-SEC-04`: required sign-in tests for OpenID Connect clients. `STD-TEST-06`: the load test stays a run by hand | decided |
 | [DEC-042](DEC-042-mutation-threshold-and-penetration-test.md) Mutation threshold, mutation scope and the place of the penetration test | none | `test-quality.json` and the PIT scope of every service; when `scripts/test-penetration.py` runs | decided |
 | [DEC-043](DEC-043-reuse-of-a-phone-verification.md) Reuse of a phone verification | none | How long and how often a confirmed phone verification starts an application, in `identity` and `onboarding` | decided |
+| [DEC-044](DEC-044-penetration-test-regression-checks.md) Deterministic checks for the findings of the penetration test | none | `SEC-20` and its `REGR` rules, upload limits, `x-proof` in request contracts and the shared stand-in of `integration` | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

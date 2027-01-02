@@ -97,8 +97,7 @@ reassessed. An entry leaves this list only when it names its verifiers or its re
 | [An environment beyond this machine exists: a cluster, a GitOps controller, several environments or a log platform](#hosted-environment) | 4 | 0 | 0 | 3 | 0 | 0 |
 | [A service runs in an environment where load, benchmarks, metrics and fault injection can run](#load-environment) | 13 | 0 | 0 | 1 | 0 | 2 |
 | [Services are provisioned from templates, or delivery metrics are collected](#factory-templates) | 4 | 0 | 0 | 0 | 0 | 0 |
-| [A security vulnerability in a service is fixed and needs a regression test](#security-fix) | 0 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | 28 | 1 | 2 | 6 | 1 | 78 |
+| **Total** | 28 | 1 | 2 | 6 | 0 | 78 |
 
 <a id="decision"></a>
 
@@ -277,14 +276,6 @@ reassessed. An entry leaves this list only when it names its verifiers or its re
 | `software-factory/self-service` | not-yet-applicable | Self-Service ([11-software-factory-principles.md](../../knowledge/principles/11-software-factory-principles.md)) | Automated provisioning workflows | Backstage Scaffolder; template tests |
 | `software-factory/golden-path` | not-yet-applicable | Golden Path ([11-software-factory-principles.md](../../knowledge/principles/11-software-factory-principles.md)) | Approved project structures | Cookiecutter; Copier; OpenRewrite |
 | `software-factory/continuous-improvement` | not-yet-applicable | Continuous Improvement ([11-software-factory-principles.md](../../knowledge/principles/11-software-factory-principles.md)) | Engineering performance indicators | DORA metrics; CI reports |
-
-<a id="security-fix"></a>
-
-#### A security vulnerability in a service is fixed and needs a regression test
-
-| ID | State | Principle, constraint, test, standard, gate or pattern | Verify | Candidate tools and next step |
-|---|---|---|---|---|
-| `SEC-20` | not-yet-applicable | Security regression ([16-security-gates.md](../standards/16-security-gates.md)) | Previously fixed vulnerability reproduced | JUnit; Testcontainers. The first security fix: its regression test is tagged with the vulnerability ID and the rule is added to this catalog (DEC-008 Q8). |
 
 #### Running without a gate
 

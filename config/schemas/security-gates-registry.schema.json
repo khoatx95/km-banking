@@ -301,6 +301,20 @@
           },
           "manualReview": {
             "type": "string"
+          },
+          "services": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]+(-[a-z]+)*$"
+            }
+          },
+          "mustCover": {
+            "enum": [
+              "one-shot-callers"
+            ]
           }
         },
         "if": {
@@ -311,8 +325,17 @@
           }
         },
         "then": {
-          "required": [
-            "capabilities"
+          "oneOf": [
+            {
+              "required": [
+                "capabilities"
+              ]
+            },
+            {
+              "required": [
+                "services"
+              ]
+            }
           ]
         },
         "else": {
@@ -332,6 +355,16 @@
                 "required": [
                   "sameAs"
                 ]
+              },
+              {
+                "required": [
+                  "services"
+                ]
+              },
+              {
+                "required": [
+                  "mustCover"
+                ]
               }
             ]
           },
@@ -340,6 +373,11 @@
               "const": false
             }
           }
+        },
+        "dependentRequired": {
+          "mustCover": [
+            "services"
+          ]
         }
       }
     }

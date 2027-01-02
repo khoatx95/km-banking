@@ -178,6 +178,44 @@ with tempfile.TemporaryDirectory(prefix="kbi api ") as temporary:
     write(problem, "services/" + DOCUMENT, VALID.replace("application/problem+json", "application/json"))
     check(problem, 1, ("kbi-problem-details",), base="base")
 
+    # DEC-044: an ID that acts as proof declares its owner, lifetime and use, also when nested.
+    def proof(name, extra):
+        return VALID + """    post:
+      operationId: useProof
+      description: Uses a proof.
+      tags: [orders]
+      x-idempotency: repeatable
+      x-idempotency-reason: Reads only.
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                wrapper:
+                  type: object
+                  properties:
+                    %s: {type: string%s}
+      responses:
+        '200':
+          description: Used.
+          content: {application/json: {schema: {type: object}}}
+""" % (name, extra)
+
+    declared = ", x-proof: {owner: identity, lifetime: PT30M, use: once}"
+    for number, (name, extra, status, text) in enumerate((
+            ("phoneVerificationId", "", 1, "acts as proof: must declare x-proof"),
+            ("textVersion", ", x-proof: {lifetime: current, use: once}", 1, "x-proof needs the owner"),
+            ("digest", ", x-proof: {owner: bff, lifetime: forever, use: once}", 1, "x-proof needs a lifetime"),
+            ("challengeId", ", x-proof: {owner: bff, lifetime: PT5M, use: twice}", 1, "x-proof needs a use"),
+            ("phoneVerificationId", declared, 0, "api/openapi.yaml: no changes"),
+            ("orderId", "", 0, "api/openapi.yaml: no changes"))):
+        case = base / f"proof-{number}"
+        write(case, "services/" + DOCUMENT, proof(name, extra))
+        write(case, "base/" + DOCUMENT, proof(name, extra))
+        check(case, status, (text,), base="base")
+
     # DEC-013 K11 Q10, Q11, Q13a: timestamps, pagination and idempotency declarations.
     collection = VALID.replace("""  /orders/{id}:""", """  /orders:
     get:

@@ -23,8 +23,14 @@ report="$report_dir/style.txt"
 
 file_list="$(mktemp)"
 trap 'rm -f "$file_list"' EXIT
-find "$source_root" -type d \( -name target -o -name build -o -name .git \) -prune -o \
-    -type f \( -path '*/src/main/java/*.java' -o -path '*/src/test/java/*.java' \) -print \
+roots=("$source_root")
+# The test code that the services share is part of their tests (DEC-044).
+if [[ "$source_root" == "$repo_root/services" ]]; then
+    roots+=("$repo_root/tools/integration-stand-in")
+fi
+find "${roots[@]}" -type d \( -name target -o -name build -o -name .git \) -prune -o \
+    -type f \( -path '*/src/main/java/*.java' -o -path '*/src/test/java/*.java' \
+    -o -path '*/integration-stand-in/java/*.java' \) -print \
     | LC_ALL=C sort > "$file_list"
 if [[ ! -s "$file_list" ]]; then
     echo "SKIP: No Java sources found under $source_root." | tee "$report"

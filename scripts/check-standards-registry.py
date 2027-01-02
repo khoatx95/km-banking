@@ -188,6 +188,8 @@ def security_applies(rule):
     """The Applies cell the document shows for a security registry rule."""
     if rule.get("kind") == "static":
         return "always (static)"
+    if "services" in rule:
+        return "always in " + ", ".join(f"`{s}`" for s in rule["services"])
     text = ("conditional" if rule.get("conditional") else "always") + " with " + \
         " or ".join(f"`{c}`" for c in rule.get("capabilities", []))
     if rule.get("requires"):
@@ -216,6 +218,74 @@ def security_catalog(repo):
                                    heading.split(" ", 1)[0])
     capabilities = {row.strip("`") for row in architecture.table_rows(section(text, "When"))}
     return gates, rules, capabilities, duplicates
+
+
+INTEGRATION_CONTRACT = "services/integration/api/openapi.yaml"
+STAND_IN = "tools/integration-stand-in/java"
+
+
+def one_shot_operations(repo):
+    """The paths of integration's contract with an operation that is not safe to repeat."""
+    path, found = None, []
+    for line in (repo / INTEGRATION_CONTRACT).read_text(encoding="utf-8").splitlines():
+        opened = re.match(r"  (/\S+):\s*$", line)
+        if opened:
+            path = opened.group(1)
+        elif path and re.match(r"      x-idempotency:\s*natural-key\s*$", line):
+            found.append(path)
+    return found
+
+
+def one_shot_callers(repo, operations):
+    """Services whose production code names one of the operations, or the start of its path that a
+    name is added to, as provisioning does."""
+    callers = set()
+    for source in (repo / "services").glob("*/src/main/java/**/*.java"):
+        service = source.relative_to(repo / "services").parts[0]
+        literals = re.findall(r'"(/v1/[^"\s]+)"', source.read_text(encoding="utf-8"))
+        if service != "integration" and any(
+                literal == operation or (literal.endswith("/") and operation.startswith(literal))
+                for literal in literals for operation in operations):
+            callers.add(service)
+    return callers
+
+
+def service_rule_errors(repo, catalog):
+    """Rules that name services (DEC-044): the services exist and run the evidence gate, and a rule
+    that must cover the callers of one-shot operations names all of them, each testing against the
+    shared record of integration."""
+    errors, covering = [], []
+    for rule in catalog.get("rules", []):
+        label = rule.get("id", "<no id>")
+        services = rule.get("services")
+        if services is None:
+            continue
+        if rule.get("conditional") or "capabilities" in rule or "requires" in rule:
+            errors.append(f"{label}: a rule that names services is unconditional and has no capabilities")
+        for service in services:
+            if not (repo / "services" / service / "integration-tests.json").is_file():
+                errors.append(f"{label}: services/{service} has no integration-tests.json, so nothing checks it")
+        if rule.get("mustCover") == "one-shot-callers":
+            covering.append(rule)
+    try:
+        operations = one_shot_operations(repo)
+    except OSError as error:
+        return errors + [f"Unreadable contract of integration: {error}"]
+    if not operations:
+        return errors + [f"{INTEGRATION_CONTRACT}: no operation is marked x-idempotency: natural-key"]
+    callers = one_shot_callers(repo, operations)
+    if callers and not covering:
+        errors.append(f"No rule has mustCover one-shot-callers, and {', '.join(sorted(callers))} call such operations")
+    for rule in covering:
+        for service in sorted(callers - set(rule.get("services", []))):
+            errors.append(f"{rule['id']}: services/{service} calls an operation that is not safe to repeat and "
+                          "is not listed")
+    for service in sorted(callers):
+        pom = repo / "services" / service / "pom.xml"
+        if not pom.is_file() or STAND_IN not in pom.read_text(encoding="utf-8"):
+            errors.append(f"services/{service}: calls an operation that is not safe to repeat, so pom.xml must add "
+                          f"{STAND_IN} to its test sources")
+    return errors
 
 
 def state_errors(repo, label, entry, workflows):
@@ -309,7 +379,7 @@ def validate_security(repo, workflows):
     for label in catalog.get("tokenRules", []):
         if label not in integration_ids and kinds.get(label) != "test":
             errors.append(f"tokenRules: {label} is not a test rule")
-    return errors
+    return errors + service_rule_errors(repo, catalog)
 
 
 def validate(repo):

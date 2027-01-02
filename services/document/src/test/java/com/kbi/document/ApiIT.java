@@ -2,6 +2,10 @@ package com.kbi.document;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Tag;
@@ -123,6 +127,37 @@ class ApiIT extends Stack {
     assertThat(wrong.status()).isIn(400, 415);
     assertThat(largeGrant.status()).isEqualTo(413);
     assertThat(largeFile.status()).isEqualTo(413);
+  }
+
+  @Test
+  @Tag("REGR-03")
+  void refusalOfWholeUploadReachesTheCallerThatStillSends() throws IOException {
+    UUID application = applicant();
+    byte[] file = new byte[10 * 1024 * 1024 + 1];
+    String request = path(application, UUID.randomUUID(), "SELFIE");
+    String token = "Authorization: Bearer " + customer(application) + "\r\n";
+
+    assertThat(answerTo(request, "", file)).startsWith("HTTP/1.1 401");
+    assertThat(answerTo(request, token, file)).startsWith("HTTP/1.1 413");
+  }
+
+  /** Sends the whole file and then reads the start of the answer, as an app that uploads does. */
+  private String answerTo(String request, String authorization, byte[] file) throws IOException {
+    String head =
+        "PUT "
+            + request
+            + " HTTP/1.1\r\nHost: localhost\r\n"
+            + authorization
+            + "Content-Type: image/jpeg\r\nContent-Length: "
+            + file.length
+            + "\r\nConnection: close\r\n\r\n";
+    try (var socket = new Socket(InetAddress.getLoopbackAddress(), port)) {
+      socket.setSoTimeout(10_000);
+      socket.getOutputStream().write(head.getBytes(StandardCharsets.US_ASCII));
+      socket.getOutputStream().write(file);
+      socket.getOutputStream().flush();
+      return new String(socket.getInputStream().readNBytes(12), StandardCharsets.US_ASCII);
+    }
   }
 
   @Test

@@ -107,6 +107,7 @@ class SigningIT extends Stack {
 
   @Test
   @Tag("RES-009")
+  @Tag("REGR-04")
   void unreachableProviderPostponesAndTheRepeatedCommandStarts() {
     UUID application = applicant();
     UUID command = UUID.randomUUID();

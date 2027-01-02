@@ -190,12 +190,33 @@ with tempfile.TemporaryDirectory(prefix="kbi standards registry ") as temporary:
          "check": "scripts/check-integration-tests.py"}), "DATA-04: a static rule is not checked by the evidence gate")
     security_case("unknown token rule", lambda c: c["tokenRules"].append("DATA-04"),
                   "tokenRules: DATA-04 is not a test rule")
-    security_case("drifted gate state", lambda c: gate(c, "SEC-20").update(
-        state="enforced", verifiers=[{"tool": "trivy", "rule": "vulnerabilities", "gate": True,
-                                      "check": "scripts/check-dependencies.sh"}]),
+    security_case("drifted gate state", lambda c: gate(c, "SEC-20").update(state="report-only"),
                   "SEC-20: name, blocking condition and state differ")
-    security_case("not-yet-applicable gate without trigger", lambda c: gate(c, "SEC-20").pop("trigger"),
-                  "SEC-20")
+    security_case("not-yet-applicable gate without trigger", lambda c: gate(c, "SEC-20").update(
+        state="not-yet-applicable", applicableWhen="later", verifiers=[]),
+                  "SEC-20: not-yet-applicable needs a trigger")
+    # Rules that name services (DEC-044).
+    security_case("service without evidence gate", lambda c: rule(c, "REGR-02").update(services=["nowhere"]),
+                  "REGR-02: services/nowhere has no integration-tests.json")
+    security_case("conditional service rule", lambda c: rule(c, "REGR-02").update(conditional=True),
+                  "REGR-02: a rule that names services is unconditional")
+    security_case("drifted service list", lambda c: rule(c, "REGR-03").update(services=["bff"]),
+                  "REGR-03: rule, expected result, applicability, equivalent rule or section differ")
+    security_case("caller not listed", lambda c: rule(c, "REGR-04")["services"].remove("provisioning"),
+                  "REGR-04: services/provisioning calls an operation that is not safe to repeat and is not listed")
+    security_case("no rule covers the callers", lambda c: rule(c, "REGR-04").pop("mustCover"),
+                  "No rule has mustCover one-shot-callers")
+    pom = root / "services/identity/pom.xml"
+    text = pom.read_text()
+    pom.write_text(text.replace("tools/integration-stand-in/java", "src/test/java"))
+    security_case("caller without the shared record", lambda c: None,
+                  "services/identity: calls an operation that is not safe to repeat, so pom.xml must add")
+    pom.write_text(text)
+    contract = root / "services/integration/api/openapi.yaml"
+    text = contract.read_text()
+    contract.write_text(text.replace("x-idempotency: natural-key", "x-idempotency: repeatable"))
+    security_case("no one-shot operation", lambda c: None, "no operation is marked x-idempotency: natural-key")
+    contract.write_text(text)
     security_case("unknown Semgrep rule", lambda c: rule(c, "DATA-05")["verifiers"][0].update(rule="kbi.java.nope"),
                   "kbi.java.nope")
 
@@ -236,6 +257,8 @@ print("Standards registry checks passed: the real registry, uncovered, unknown a
       "duplicate rules, unknown and undocumented capabilities, unrequired categories, drifted tools, unknown "
       "transaction rules and state mismatches; and for the security gate catalog: uncovered and drifted rules, "
       "unknown and duplicated capabilities, unknown and static equivalents, test rules without and static rules "
-      "with evidence, unknown token rules, drifted gate states, missing triggers and unknown Semgrep rules; and for "
+      "with evidence, unknown token rules, drifted gate states, missing triggers and unknown Semgrep rules; for rules "
+      "that name services: absent and unlisted services, callers without the shared record and a contract without "
+      "one-shot operations; and for "
       "the ASVS matrix: missing and duplicate requirements, unknown statuses and rules, checked requirements "
       "without rules or evidence, missing evidence files, rules on gaps and missing notes.")

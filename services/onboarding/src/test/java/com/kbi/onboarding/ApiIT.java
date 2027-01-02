@@ -166,6 +166,7 @@ class ApiIT extends Stack {
   }
 
   @Test
+  @Tag("REGR-01")
   void usedPhoneVerificationStartsNoOtherApplication() {
     UUID verification = UUID.randomUUID();
     others().subjects.put(verification.toString(), UUID.randomUUID());

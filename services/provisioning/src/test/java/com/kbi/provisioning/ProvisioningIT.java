@@ -120,6 +120,25 @@ class ProvisioningIT extends Stack {
   }
 
   @Test
+  @Tag("REGR-04")
+  void afterTheCoreBankWasAwayTheRecordIsCreatedUnderNewReference() {
+    Applicant applicant = approved();
+    others().failing.put("/v1/core-banking/customers", 503);
+    final UUID command = provision(applicant);
+    assertThat(tries(applicant.application())).containsExactly("unavailable");
+    others().reset();
+
+    deliver(applicant, command);
+
+    assertThat(state(applicant.application())).isEqualTo("COMPLETED");
+    assertThat(
+            others().bank("customers", applicant.application()).stream()
+                .map(Others.Request::body)
+                .distinct())
+        .hasSize(2);
+  }
+
+  @Test
   void afterFiveFailedTriesTheExhaustionIsReportedUntilAnOperatorRetries() {
     Applicant applicant = approved();
     others().failing.put("/v1/core-banking/reference-searches", 503);

@@ -1,5 +1,6 @@
 package com.kbi.provisioning;
 
+import com.kbi.standin.IntegrationRecord;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -57,6 +58,8 @@ final class Others {
 
   /** The records of each application, by application ID. */
   final Map<String, Records> records = new ConcurrentHashMap<>();
+
+  private final IntegrationRecord record = new IntegrationRecord();
 
   private final Set<String> references = ConcurrentHashMap.newKeySet();
 
@@ -128,6 +131,11 @@ final class Others {
     int connection = exchange.getRemoteAddress().getPort();
     requests.add(new Request(exchange.getRequestMethod(), path, headers, body, connection));
     wait(path);
+    var stored = record.earlier(path, body);
+    if (stored.isPresent()) {
+      answer(exchange, new Reply(stored.get().status(), stored.get().body()));
+      return;
+    }
     Reply reply =
         failing.entrySet().stream()
             .filter(entry -> path.contains(entry.getKey()))
@@ -137,6 +145,7 @@ final class Others {
     if (lost.stream().anyMatch(path::contains)) {
       reply = new Reply(504, "{\"outcome\":\"OUTCOME_UNKNOWN\"}");
     }
+    record.record(path, body, reply.status());
     answer(exchange, reply);
   }
 

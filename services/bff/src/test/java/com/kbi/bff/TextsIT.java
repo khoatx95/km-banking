@@ -123,6 +123,7 @@ class TextsIT extends Stack {
   @Test
   @Tag("INPUT-01")
   @Tag("INPUT-09")
+  @Tag("REGR-02")
   void consentToAnythingButTheCurrentTextIsRefused() {
     for (String version : new String[] {"local-0", "LOCAL-1", "never-shown", ""}) {
       var answer = consent("{\"purpose\":\"BIOMETRIC\",\"textVersion\":\"" + version + "\"}");

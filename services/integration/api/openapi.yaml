@@ -1257,6 +1257,7 @@ components:
       - signerName
       properties:
         digest:
+          x-proof: {owner: onboarding, lifetime: current, use: once}
           type: string
           pattern: ^[0-9a-f]{64}$
         signerName:

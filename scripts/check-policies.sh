@@ -44,14 +44,19 @@ if [[ ${#spring_configs[@]} -gt 0 ]]; then
     "$conftest" test "${spring_configs[@]}" --policy "$repo_root/config/conftest/policy" --namespace kbi.config \
         --no-color || status=1
     # Required settings of each service's default configuration, across its files (DEC-013 K11 Q1, Q2),
-    # with each service's pom.xml for settings that depend on a dependency (DEC-013 K4).
+    # with each service's pom.xml for settings that depend on a dependency (DEC-013 K4), and its
+    # contract for settings that depend on an upload (DEC-044).
     spring_poms=()
     while IFS= read -r pom; do spring_poms+=("$pom"); done \
         < <(for config in "${spring_configs[@]}"; do
                 module="${config%%/src/main/resources/*}"
                 [[ -f "$module/pom.xml" ]] && echo "$module/pom.xml"
             done | LC_ALL=C sort -u)
-    "$conftest" test --combine "${spring_configs[@]}" "${spring_poms[@]}" \
+    spring_contracts=()
+    while IFS= read -r contract; do spring_contracts+=("$contract"); done \
+        < <(find "$source_root" -mindepth 3 -maxdepth 3 -type f -path '*/api/openapi*' \
+            \( -name '*.yaml' -o -name '*.yml' -o -name '*.json' \) | LC_ALL=C sort)
+    "$conftest" test --combine "${spring_configs[@]}" "${spring_poms[@]}" ${spring_contracts[@]+"${spring_contracts[@]}"} \
         --policy "$repo_root/config/conftest/policy" --namespace kbi.springsettings --no-color || status=1
 fi
 

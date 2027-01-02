@@ -75,6 +75,7 @@ class UploadIT extends Stack {
   @Test
   @Tag("ERR-002")
   @Tag("INPUT-04")
+  @Tag("REGR-03")
   void refusalOfWholeUploadReachesTheCallerThatStillSends() throws IOException {
     int tenMebibytes = 10 * 1024 * 1024;
     String noToken = head("PUT", FILE, "image/jpeg", tenMebibytes).replace(APP_TOKEN, "");

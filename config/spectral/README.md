@@ -22,6 +22,13 @@ contract,
      `limit` query parameter with a `maximum` of at most 100, and a `cursor`, unless it
      declares `x-pagination: offset` with an `x-pagination-reason` and an `offset` parameter
      (DEC-013 K11 Q11).
+   - `kbi-proof` ([functions/kbi-proof.js](functions/kbi-proof.js)): a property of a request
+     body named `verificationId`, `challengeId`, `textVersion` or `digest`, or ending in
+     `VerificationId` or `ChallengeId`, declares `x-proof` with the `owner` that decides whether it
+     counts, its `lifetime` (an ISO 8601 duration, or `current`) and its `use` (`once` or
+     `repeatable`)
+     ([DEC-044](../../knowledge/decisions/DEC-044-penetration-test-regression-checks.md)). It matches
+     names only, and nothing compares the declaration with the code.
    - `kbi-idempotency` ([functions/kbi-idempotency.js](functions/kbi-idempotency.js)): every
      POST declares `x-idempotency` (`natural-key`, `idempotency-key` with an `Idempotency-Key`
      header parameter, or `repeatable`) and an `x-idempotency-reason` (DEC-013 K11 Q13a).
