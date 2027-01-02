@@ -2,10 +2,13 @@
 id: SAD-005
 title: Credential Recovery Architecture
 prd: PRD-005
-status: in-review
+status: approved
 owner: Repository owner
 reviewers:
   - Repository owner (security review)
+approvers:
+  - Repository owner
+approved_at: 2027-01-02
 security_impact: true
 data_classification: restricted
 related_decisions:
