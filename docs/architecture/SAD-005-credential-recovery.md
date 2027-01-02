@@ -22,6 +22,7 @@ related_decisions:
   - DEC-034
   - DEC-043
   - DEC-045
+  - DEC-046
 tags:
   - identity
   - recovery
@@ -72,6 +73,7 @@ These points are decided and not reopened here.
 | Full identity check in every situation, 24 hours of wait, review on a warning sign, `identity` runs the recovery, no wait after an approved review of a confirmed recovery, a block ends only with a recovery | [DEC-045](../../knowledge/decisions/DEC-045-credential-recovery-choices.md) Q1 to Q6 |
 | Own state machine; Kafka for steps that finish later, REST where the customer waits | [DEC-016](../../knowledge/decisions/DEC-016-onboarding-service-architecture.md) Q1, Q2 |
 | Outbox, inbox, references only in events, one owner for retries | [SAD-003](SAD-003-data-platform.md#runtime-view), [SAD-001](SAD-001-onboarding-core.md#one-owner-for-retries) |
+| A message about the wait may be repeated after an unknown outcome; a dismissed objection removes the wait in 0.3.0; no recovery for a number with two open accounts | [DEC-046](../../knowledge/decisions/DEC-046-credential-recovery-risks.md) Q1 to Q3 |
 | One data key per application in `document`; erasure and legal hold by application | [DEC-017](../../knowledge/decisions/DEC-017-onboarding-data-protection.md) Q2, Q3 |
 | A confirmed phone verification counts for 30 minutes and once | [DEC-043](../../knowledge/decisions/DEC-043-reuse-of-a-phone-verification.md) |
 | The channels decide nothing; the service that owns a step checks the proof | [SAD-004](SAD-004-onboarding-channels.md#overview) |
@@ -279,12 +281,25 @@ A start needs a verification for this purpose, confirmed at most 30 minutes ago.
 | Situation | Result |
 | --- | --- |
 | No open account with this number | HTTP 404 with the code `NO_ACCOUNT` |
+| Two open accounts with this number | The same answer, see [Two accounts under one number](#two-accounts-under-one-number) |
 | No open recovery | New recovery |
 | Open recovery with the same device key | That recovery |
 | Open recovery with another device key | The open one becomes `CANCELLED`; the new one gets the warning sign `OTHER_DEVICE` |
 
 Three ended recoveries without `COMPLETED` in the last 30 days give the new one the sign `REPEATED`. A recovery is erased 30 days after its end at the
 earliest, so the count is complete.
+
+### Two accounts under one number
+
+`identity` knows one customer per phone number, and nothing stops a second account under it:
+
+- `onboarding` refuses a start only while another application with this number is open. A completed one does not count.
+- `screening` looks for an existing customer by identity number. It finds the same person, not another one.
+- The SIM owner check sends another person to review, unless the telco has given the number to that person. Then nothing notices.
+
+One recovery could not replace both sets of credentials, so a start gets `NO_ACCOUNT`, and a metric counts it. A suspension covers both
+accounts. Because only a recovery ends it, **both customers then stay locked out, and no role can help them**. The owner accepted
+this for release 0.3.0, which holds synthetic data only. A solution is a condition for a launch.
 
 ### From the results to a status
 
@@ -352,8 +367,9 @@ A process that stops anywhere before the commit leaves the earlier state and a d
 `notification` plans push, SMS and email at the same moment for each message of this document. The 5 minutes before the SMS of PRD-001 do not apply.
 
 - **The wait.** The first `message-sent` about the wait starts the 24 hours. When no channel accepted the message in its 3 tries, `notification` tries all channels
-  again each hour, as long as the status is `WAITING`. Here it also repeats an SMS or email with an unknown outcome, so the customer may get it twice.
-  An alert comes after 1 hour without an accepted message.
+  again each hour, as long as the status is `WAITING`. Here it also repeats an SMS or email with an unknown outcome, so the customer may get it more than once.
+  Each round uses a new message reference, because `integration` answers a known one with the stored outcome and sends nothing.
+  This is an exception to DEC-034 for this message only. An alert comes after 1 hour without an accepted message.
 - **Push target.** The target of the new device is stored with the recovery. When `COMPLETED` arrives, one transaction replaces the earlier target, drops
   earlier push messages that are still due, and plans the message about the completion. That one goes to the new device. Without a new target, the earlier
   one is deleted all the same. A recovery that ends otherwise deletes the new one.
@@ -520,15 +536,22 @@ Each change updates the C4 model, the service level objectives and the runbooks 
 
 | Topic | Consequence | Handling |
 | --- | --- | --- |
-| A dismissed objection removes the wait | PRD-005 FR-018 wants this so that objections cannot block a customer. An attacker who passed the checks could ask support to record an objection against the own recovery. Two reviewers who dismiss it then complete the recovery without 24 hours for the owner | The case shows who objected, when, and whether the wait had started. The runbook tells reviewers to reach the customer before they dismiss one. A change of the rule needs a new PRD |
+| A dismissed objection removes the wait | PRD-005 FR-018 wants this so that objections cannot block a customer. An attacker who passed the checks could ask support to record an objection against the own recovery. Two reviewers who dismiss it then complete the recovery without 24 hours for the owner | Accepted for 0.3.0. The case shows who objected, when, and whether the wait had started. A call to the registered number proves nothing here, because this attacker may hold the SIM card, and the runbook says so. The rule is looked at again before a launch |
 | Chip data can be copied | Signed hashes show that the data is genuine, not that the card is present. A copy of the chip data passes step 1 to 4 | Liveness and the onboarding selfie. Proof of the chip itself needs the mobile app and is a point for the launch |
 | The holder of the SIM card can disturb | Each start from another device cancels the open recovery, and a suspension blocks the customer | Accepted in DEC-045 Q6 and PRD-005 FR-008. Limits per number and address, messages, and a review for every following recovery |
 | `identity` gets larger | Credentials, tokens and a workflow in one service | Decided in DEC-045 Q4. Own packages and tables for the recovery; the replacement is the only shared code |
 | 60 seconds for the checks | 12 s for the chip and 22 s for the vendor calls in parallel leave room; one after the other they would not | Measured in the load test |
-| Two open accounts under one number | PRD-005 does not cover it. One recovery could not replace both sets | A suspension covers both. A start gets the answer `NO_ACCOUNT`, and a metric counts it; screening sends a known customer to review before a second account opens |
+| Two open accounts under one number | No recovery, and a suspension locks out both customers for good | Accepted for 0.3.0 and counted by a metric. See [Two accounts under one number](#two-accounts-under-one-number) |
 | Result after the end | The key of a recovery that did not complete is deleted, so the new device cannot ask for its status once the token has expired | The messages tell the customer |
 | Old chip format | A test client or app from before step 1 has to capture again | Released together in the local stack |
-| Repeated message about the wait | The customer may get it more than once | Better than a wait that never starts |
+| Repeated message about the wait | The customer may get it more than once | Better than a wait that never starts. Approved in DEC-046 Q3 for this message only |
+
+### Before a launch to real customers
+
+[DEC-046](../../knowledge/decisions/DEC-046-credential-recovery-risks.md) adds two conditions to those of PRD-005:
+
+1. A customer whose number has two open accounts can recover, or a second account under one number cannot open.
+2. The owner decides again whether a dismissed objection removes the wait. A change needs a new PRD.
 
 ## Open Questions
 

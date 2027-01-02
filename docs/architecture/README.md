@@ -16,7 +16,8 @@ its requirements. Rules for all services are in
 
 The documents apply [DEC-019](../../knowledge/decisions/DEC-019-onboarding-platform-choices.md), SAD-004 also
 [DEC-039](../../knowledge/decisions/DEC-039-channel-platform-choices.md), and SAD-005 also
-[DEC-045](../../knowledge/decisions/DEC-045-credential-recovery-choices.md).
+[DEC-045](../../knowledge/decisions/DEC-045-credential-recovery-choices.md) and
+[DEC-046](../../knowledge/decisions/DEC-046-credential-recovery-risks.md).
 
 ## Lifecycle
 

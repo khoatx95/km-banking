@@ -11,7 +11,8 @@ Choices that building the `notification` service needed and that
 - Opened: 2026-12-30
 - Decided: 2026-12-30
 - Decision maker: chosen by Claude under the repository owner's (user) delegation
-- Supersedes / superseded by: none
+- Supersedes / superseded by: none. [DEC-046](DEC-046-credential-recovery-risks.md) Q3 makes one exception to the rule on
+  unknown outcomes, for the message about the wait of a recovery
 
 ## Why
 

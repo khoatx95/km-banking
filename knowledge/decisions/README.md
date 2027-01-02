@@ -77,6 +77,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-043](DEC-043-reuse-of-a-phone-verification.md) Reuse of a phone verification | none | How long and how often a confirmed phone verification starts an application, in `identity` and `onboarding` | decided |
 | [DEC-044](DEC-044-penetration-test-regression-checks.md) Deterministic checks for the findings of the penetration test | none | `SEC-20` and its `REGR` rules, upload limits, `x-proof` in request contracts and the shared stand-in of `integration` | decided |
 | [DEC-045](DEC-045-credential-recovery-choices.md) Proof, wait, review and owner of a credential recovery | PAT-003, PC-009, PC-015 | `identity` and the services it uses to replace a lost device or passkey (PRD-005) | decided |
+| [DEC-046](DEC-046-credential-recovery-risks.md) Accepted risks of the credential recovery and a repeated message | PAT-017 | Two accounts under one number, a dismissed objection, and the message about the wait (SAD-005) | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no
