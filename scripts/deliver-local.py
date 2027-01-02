@@ -144,7 +144,8 @@ SCREENING_CONSUMED = ["onboarding.screening-requested.v1", "onboarding.status-ch
 SCREENING_DEAD_LETTERS = ["screening." + topic.replace(".", "-", 1) + ".dlt" for topic in SCREENING_CONSUMED]
 # The events ekyc consumes (SAD-001 Contracts): the command and status of onboarding.
 EKYC_CONSUMED = ["onboarding.ekyc-requested.v1", "onboarding.status-changed.v1",
-                 "provisioning.account-closed.v1", "audit.legal-hold-changed.v1"]
+                 "provisioning.account-closed.v1", "audit.legal-hold-changed.v1",
+                 "identity.recovery-check-requested.v1", "identity.recovery-status-changed.v1"]
 EKYC_DEAD_LETTERS = ["ekyc." + topic.replace(".", "-", 1) + ".dlt" for topic in EKYC_CONSUMED]
 # The events risk consumes (SAD-001 Contracts): the command and status of onboarding.
 RISK_CONSUMED = ["onboarding.decision-requested.v1", "onboarding.status-changed.v1",
@@ -420,7 +421,7 @@ SERVICES = {
                       "write_prefixes": ["ekyc."],
                       "read_topics": EKYC_CONSUMED + EKYC_DEAD_LETTERS, "groups": ["ekyc"],
                       "topics": [(name, 3) for name in [
-                          "ekyc.check-completed.v1",
+                          "ekyc.check-completed.v1", "ekyc.recovery-checked.v1",
                           "ekyc.audit-recorded.v1", "ekyc.audit-checkpointed.v1",
                           "ekyc.heartbeat.ekyc", *EKYC_DEAD_LETTERS]]},
             # Its calls to application, document and integration: one token for each of them.

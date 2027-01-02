@@ -45,6 +45,7 @@ class MessagingConfig {
         Stream.of(
                 Stream.of(
                     "ekyc.check-completed.v1",
+                    "ekyc.recovery-checked.v1",
                     "ekyc.audit-recorded.v1",
                     "ekyc.audit-checkpointed.v1",
                     "ekyc.heartbeat.ekyc"),

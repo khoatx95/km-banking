@@ -57,6 +57,15 @@ final class Others {
   volatile double likeness;
   volatile double attack;
 
+  /** How alike the selfie of a recovery and that of the onboarding are. */
+  volatile double earlierLikeness;
+
+  /** The identity number that the account was opened with. */
+  volatile String accountNumber = "";
+
+  /** The kinds of file of each recovery, by recovery ID. */
+  final Map<String, List<String>> recoveries = new ConcurrentHashMap<>();
+
   /** The content of the uploaded portrait file, as document recorded its digest. */
   volatile byte[] portraitFile = PORTRAIT;
 
@@ -94,6 +103,8 @@ final class Others {
     confidence = 0.98;
     likeness = 0.97;
     attack = 0.02;
+    earlierLikeness = 0.93;
+    accountNumber = "001090000001";
     declined = "";
     portraitFile = PORTRAIT;
   }
@@ -195,6 +206,10 @@ final class Others {
     if (path.startsWith("/v1/applications/")) {
       return application(segment(path, 3), path);
     }
+    if (path.startsWith("/v1/recoveries/")) {
+      String recovery = segment(path, 3);
+      return files(recovery, recoveries.getOrDefault(recovery, List.of()));
+    }
     return provider(path, body);
   }
 
@@ -230,18 +245,13 @@ final class Others {
       return path.endsWith("/files") ? "{\"items\":[],\"nextCursor\":null}" : "";
     }
     if (path.endsWith("/files")) {
-      List<String> items = new ArrayList<>();
-      for (String kind : capture.kinds()) {
-        items.add(
-            "{\"fileId\":\""
-                + UUID.nameUUIDFromBytes((applicationId + kind).getBytes(StandardCharsets.UTF_8))
-                + "\",\"kind\":\""
-                + kind
-                + "\",\"contentType\":\"image/jpeg\",\"sha256\":\""
-                + ("PORTRAIT".equals(kind) ? sha256(portraitFile) : "0".repeat(64))
-                + "\",\"size\":100,\"uploadedAt\":\"2026-12-01T00:00:00Z\"}");
-      }
-      return "{\"items\":[" + String.join(",", items) + "],\"nextCursor\":null}";
+      return files(applicationId, capture.kinds());
+    }
+    if (path.endsWith("/data")) {
+      return "{\"version\":1,\"source\":\"CHIP\",\"recordedAt\":\"2026-12-01T00:00:00Z\","
+          + "\"values\":{\"identityNumber\":{\"value\":\""
+          + accountNumber
+          + "\",\"source\":\"CHIP\"}}}";
     }
     if (path.endsWith("/consents")) {
       return "{\"items\":["
@@ -254,6 +264,21 @@ final class Others {
     }
     return "{\"version\":1,\"source\":\"CHIP\",\"recordedAt\":\"2026-12-01T00:00:00Z\","
         + "\"values\":{}}";
+  }
+
+  private String files(String owner, List<String> kinds) {
+    List<String> items = new ArrayList<>();
+    for (String kind : kinds) {
+      items.add(
+          "{\"fileId\":\""
+              + UUID.nameUUIDFromBytes((owner + kind).getBytes(StandardCharsets.UTF_8))
+              + "\",\"kind\":\""
+              + kind
+              + "\",\"contentType\":\"image/jpeg\",\"sha256\":\""
+              + ("PORTRAIT".equals(kind) ? sha256(portraitFile) : "0".repeat(64))
+              + "\",\"size\":100,\"uploadedAt\":\"2026-12-01T00:00:00Z\"}");
+    }
+    return "{\"items\":[" + String.join(",", items) + "],\"nextCursor\":null}";
   }
 
   private String provider(String path, String body) {
@@ -278,7 +303,10 @@ final class Others {
               + ",\"modelVersion\":\"ocr-1\"}");
     }
     if (path.endsWith("face-matches")) {
-      return succeeded("{\"score\":" + likeness + ",\"modelVersion\":\"face-1\"}");
+      boolean earlier =
+          Events.JSON.readTree(body).path("reference").asString("").endsWith(":onboarding");
+      return succeeded(
+          "{\"score\":" + (earlier ? earlierLikeness : likeness) + ",\"modelVersion\":\"face-1\"}");
     }
     if (path.endsWith("attack-detections")) {
       return succeeded("{\"score\":" + attack + ",\"modelVersion\":\"pad-1\"}");

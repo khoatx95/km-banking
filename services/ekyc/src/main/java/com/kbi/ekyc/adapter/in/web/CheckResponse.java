@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 record CheckResponse(
     UUID checkId,
     UUID applicationId,
+    String type,
     String outcome,
     Instant checkedAt,
     String policyVersion,
@@ -22,17 +23,20 @@ record CheckResponse(
       boolean adult,
       boolean citizen,
       @Nullable Double faceMatchScore,
+      @Nullable Double onboardingFaceMatchScore,
       @Nullable Double attackScore,
       @Nullable Double textConfidence,
       List<String> modelVersions,
       EkycPolicy.Thresholds thresholds) {
     static Evidence of(EkycCheck.Evidence evidence) {
       EkycCheck.Scores scores = evidence.findings();
+      var earlier = evidence.onboardingMatch();
       return new Evidence(
           scores.chipAuthentic(),
           evidence.adult(),
           evidence.citizen(),
           scores.faceScore(),
+          earlier == null ? null : earlier.score(),
           scores.attackScore(),
           scores.textConfidence(),
           scores.modelVersions(),
@@ -45,6 +49,7 @@ record CheckResponse(
     return new CheckResponse(
         check.checkId(),
         check.applicationId(),
+        check.recoveryId() == null ? "ONBOARDING" : "RECOVERY",
         check.outcome().name(),
         check.checkedAt(),
         check.policyVersion(),

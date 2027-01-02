@@ -18,6 +18,9 @@ class RulesTest {
   private static final LocalDate SUBMITTED = LocalDate.of(2026, 12, 29);
   private static final EkycPolicy.Thresholds LIMITS =
       new EkycPolicy.Thresholds(0.8, 0.65, 0.3, 0.7, 0.8);
+  private static final EkycPolicy.RecoveryThresholds RECOVERY =
+      new EkycPolicy.RecoveryThresholds(
+          new EkycPolicy.Likeness(0.8, 0.65), new EkycPolicy.Likeness(0.75, 0.6));
 
   private static ChipData chip(LocalDate born, LocalDate expires) {
     return new ChipData(
@@ -83,9 +86,9 @@ class RulesTest {
   void policyNeedsVersionApproverAndThresholdsInOrder() {
     Instant at = Instant.EPOCH;
 
-    assertThatThrownBy(() -> new EkycPolicy("", "a", at, LIMITS, "h"))
+    assertThatThrownBy(() -> new EkycPolicy("", "a", at, LIMITS, RECOVERY, "h"))
         .isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> new EkycPolicy("1", " ", at, LIMITS, "h"))
+    assertThatThrownBy(() -> new EkycPolicy("1", " ", at, LIMITS, RECOVERY, "h"))
         .isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(() -> new EkycPolicy.Thresholds(0.6, 0.65, 0.3, 0.7, 0.8))
         .isInstanceOf(IllegalStateException.class);
@@ -140,8 +143,9 @@ class RulesTest {
     assertThatThrownBy(() -> new EkycPolicy.Thresholds(0.8, 0.6, 0.3, 0.7, -0.1))
         .hasMessageContaining("text");
     Instant at = Instant.EPOCH;
-    assertThat(new EkycPolicy("v".repeat(40), "a", at, LIMITS, "h").version()).hasSize(40);
-    assertThatThrownBy(() -> new EkycPolicy("v".repeat(41), "a", at, LIMITS, "h"))
+    assertThat(new EkycPolicy("v".repeat(40), "a", at, LIMITS, RECOVERY, "h").version())
+        .hasSize(40);
+    assertThatThrownBy(() -> new EkycPolicy("v".repeat(41), "a", at, LIMITS, RECOVERY, "h"))
         .isInstanceOf(IllegalStateException.class);
   }
 
@@ -166,7 +170,7 @@ class RulesTest {
 
   private static EkycCheck check(Outcome outcome, List<String> reasons) {
     var id = UUID.randomUUID();
-    return new EkycCheck(id, id, id, outcome, reasons, Instant.EPOCH, "1", null);
+    return new EkycCheck(id, id, id, outcome, reasons, Instant.EPOCH, "1", null, null);
   }
 
   @Test

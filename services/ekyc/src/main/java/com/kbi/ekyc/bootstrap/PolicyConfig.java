@@ -53,6 +53,8 @@ class PolicyConfig {
               score(values, "attackReview"),
               score(values, "attackReject"),
               score(values, "textConfidence")),
+          new EkycPolicy.RecoveryThresholds(
+              likeness(values, "chipFace"), likeness(values, "onboardingFace")),
           HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content)));
     } catch (DateTimeParseException | NumberFormatException broken) {
       throw new IllegalStateException(
@@ -62,8 +64,17 @@ class PolicyConfig {
     }
   }
 
+  private static EkycPolicy.Likeness likeness(Properties values, String name) {
+    return new EkycPolicy.Likeness(
+        number(values, "recovery." + name + "Pass"), number(values, "recovery." + name + "Review"));
+  }
+
   private static double score(Properties values, String name) {
+    return number(values, "thresholds." + name);
+  }
+
+  private static double number(Properties values, String name) {
     // A missing threshold is not a number, so it stops the start.
-    return Double.parseDouble(values.getProperty("thresholds." + name, ""));
+    return Double.parseDouble(values.getProperty(name, ""));
   }
 }

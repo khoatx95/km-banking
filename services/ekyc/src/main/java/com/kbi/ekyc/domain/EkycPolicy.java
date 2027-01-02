@@ -11,6 +11,7 @@ import java.util.Set;
  * @param approver who approved it
  * @param approvedAt when
  * @param thresholds the limits of the scores
+ * @param recovery the limits of the face matches of a recovery
  * @param contentHash SHA-256 of the file
  */
 public record EkycPolicy(
@@ -18,6 +19,7 @@ public record EkycPolicy(
     String approver,
     Instant approvedAt,
     Thresholds thresholds,
+    RecoveryThresholds recovery,
     String contentHash) {
   /** The day of a submission is the day in Vietnam (PRD-001 FR-040). */
   public static final ZoneId SUBMISSION_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -61,6 +63,29 @@ public record EkycPolicy(
 
     private static boolean score(double value) {
       return value >= 0 && value <= 1;
+    }
+  }
+
+  /**
+   * The limits of the two face matches of a recovery (PRD-005 FR-013).
+   *
+   * @param chip the new selfie against the portrait of the chip
+   * @param onboarding the new selfie against the selfie of the onboarding
+   */
+  public record RecoveryThresholds(Likeness chip, Likeness onboarding) {}
+
+  /**
+   * The limits of one face match.
+   *
+   * @param pass from this likeness the faces match
+   * @param review below this likeness they do not; between the two it is not certain
+   */
+  public record Likeness(double pass, double review) {
+    /** Refuses limits that are out of range or in the wrong order. */
+    public Likeness {
+      if (review < 0 || pass > 1 || review > pass) {
+        throw new IllegalStateException("the face thresholds are not two scores in order");
+      }
     }
   }
 

@@ -81,10 +81,12 @@ class LifecycleIT {
       assertThat(instance.isRunning()).isTrue();
     }
     String policy =
-        "version: \"2026-12-1\"\napprover: \"someone else\"\napprovedAt:"
+        "version: \"2027-01-1\"\napprover: \"someone else\"\napprovedAt:"
             + " \"2026-12-29T00:00:00Z\"\nthresholds:\n  facePass: \"0.9\"\n"
             + "  faceReview: \"0.65\"\n  attackReview: \"0.3\"\n"
-            + "  attackReject: \"0.7\"\n  textConfidence: \"0.8\"\n";
+            + "  attackReject: \"0.7\"\n  textConfidence: \"0.8\"\n"
+            + "recovery:\n  chipFacePass: \"0.8\"\n  chipFaceReview: \"0.65\"\n"
+            + "  onboardingFacePass: \"0.8\"\n  onboardingFaceReview: \"0.65\"\n";
     Path changed = Files.writeString(directory.resolve("policy.yaml"), policy);
     settings.put("ekyc.policy", changed.toUri().toString());
 

@@ -1,12 +1,19 @@
 # Thresholds of the eKYC check, all scores from 0 to 1. A change needs a new version and a new
 # approval. The values are set for the local stack with test data; the bank has approved none
-# (DEC-030).
-version: "2026-12-1"
-approver: "DEC-030 local stack"
-approvedAt: "2026-12-29T00:00:00Z"
+# (DEC-030, and DEC-047 for a recovery of credentials).
+version: "2027-01-1"
+approver: "DEC-030 and DEC-047 local stack"
+approvedAt: "2027-01-02T00:00:00Z"
 thresholds:
   facePass: "0.8"
   faceReview: "0.65"
   attackReview: "0.3"
   attackReject: "0.7"
   textConfidence: "0.8"
+# The two face matches of a recovery: the new selfie with the portrait of the chip, and with the
+# selfie of the onboarding (PRD-005 FR-013). Liveness uses the attack limits above.
+recovery:
+  chipFacePass: "0.8"
+  chipFaceReview: "0.65"
+  onboardingFacePass: "0.8"
+  onboardingFaceReview: "0.65"

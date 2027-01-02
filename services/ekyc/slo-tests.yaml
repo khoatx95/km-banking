@@ -1,5 +1,6 @@
 rule_files:
   - slo-rules.yaml
+  - alert-rules.yaml
 evaluation_interval: 1m
 tests:
   # One request in ten fails: the availability budget burns fast.
@@ -94,3 +95,22 @@ tests:
       - eval_time: 80m
         alertname: EkycSlowRequests
         exp_alerts: []
+  # One recovery is overdue for erasure from minute 6 on (PRD-005 FR-029).
+  - interval: 1m
+    input_series:
+      - series: 'kbi_ekyc_recoveries_overdue{job="kbi/ekyc"}'
+        values: '0x5 1x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: RecoveryErasureOverdue
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: RecoveryErasureOverdue
+        exp_alerts:
+          - exp_labels:
+              alertname: RecoveryErasureOverdue
+              job: kbi/ekyc
+              severity: warning
+              service: ekyc
+            exp_annotations:
+              summary: "The checks of a recovery are overdue for erasure."

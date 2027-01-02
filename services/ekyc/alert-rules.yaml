@@ -1,0 +1,14 @@
+# Alerts of ekyc that no service level objective expresses; delivery copies them into Prometheus
+# and slo-tests.yaml tests them.
+groups:
+  - name: ekyc-recovery
+    rules:
+      # PRD-005 FR-029: the checks of a recovery are overdue for erasure by more than a day.
+      - alert: RecoveryErasureOverdue
+        expr: kbi_ekyc_recoveries_overdue{job="kbi/ekyc"} > 0
+        for: 5m
+        labels:
+          severity: warning
+          service: ekyc
+        annotations:
+          summary: "The checks of a recovery are overdue for erasure."

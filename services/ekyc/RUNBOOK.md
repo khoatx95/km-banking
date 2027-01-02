@@ -12,11 +12,13 @@ It serves `risk` and `review` on `https://ekyc:8080`, inside the network only.
 | Volumes | `kbi-local_ekyc-db-data`, `kbi-local_ekyc-db-backups`, `kbi-local_ekyc-certs`, `kbi-local_ekyc-db-certs` |
 | Outbox relay | Connector `ekyc` in Kafka Connect, publishing `ekyc.*` |
 | Callers | The clients `risk` and `review`; staff with the role `operator` (dead letters) |
+| Commands | `onboarding.ekyc-requested.v1`; `identity.recovery-check-requested.v1` |
 
 | Job | When (UTC) |
 | --- | --- |
 | Audit checkpoint | every minute |
-| Erasure of ended applications | 02:30 |
+| Erasure of ended applications and recoveries | 02:30 |
+| Count of overdue recovery erasures | every minute |
 | Clean-up of processed messages | 03:00 |
 
 ## Start and stop
@@ -43,7 +45,7 @@ seconds, and unread events stay in Kafka for 7 days.
 - Metrics and SLOs: Prometheus on `https://127.0.0.1:19090`, job `kbi/ekyc`
   ([slo.yaml](slo.yaml)). Traces: Jaeger on `http://127.0.0.1:16686`.
 - eKYC metrics: `kbi.ekyc.checks` by outcome, `.checks.postponed`, `.dead.letters`,
-  `.erasures`.
+  `.erasures`, `.recovery.checks` by outcome, `.recovery.erasures`, `.recoveries.overdue`.
 
 ## Common failures
 
@@ -53,6 +55,8 @@ seconds, and unread events stay in Kafka for 7 days.
 | Results `RECAPTURE` with `capture-missing` | The newest files of the application are not all there, or the `CHIP` file has no data groups | The applicant captures again with a current app; it counts against no limit |
 | Results with `chip-data-changed`, `chip-not-authentic` or `portrait-not-from-chip` | A data group differs from its signed hash, the security object is not genuine, or the portrait file is not the one of the chip | A few can be a bad read. Many from one version of the app point to a defect in it; many otherwise to an attack |
 | Results `RECAPTURE` with `capture-unreadable` | The `CHIP` file breaks its form, or a provider could not use an image | Check the app version that captured; this counts against the limit of three |
+| `checks.postponed` rises, recoveries wait in `CHECKING` | The same causes; also `application` did not give the identity number of the account | Check those services; `identity` sends the command again |
+| Alert `RecoveryErasureOverdue` | The checks of an expired or cancelled recovery are more than a day past their 30 days | Read the log of the 02:30 job; check that the database accepts `erase_recovery` and that the job ran |
 | The start fails with `is known with other content` | The policy file changed under a version that was already used | Give the changed file a new version and its approval |
 | Requests answer 503 without a reason | The database is unavailable, locked or out of connections | Check `kbi-local-ekyc-db-1` |
 | Events on a dead-letter topic `ekyc.*.dlt` | An event was invalid or could not be processed | Fix the cause, then replay them as an operator: `KBI_TOKEN=<token> python3 scripts/service-request.py ekyc /v1/dead-letter-replays --method POST`. Dead letters stay 7 days |

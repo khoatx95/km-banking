@@ -23,4 +23,14 @@ public class OutboxEvents implements Events {
     data.put("reasonCodes", check.reasonCodes());
     outbox.write("check-completed", check.applicationId(), 1, data);
   }
+
+  @Override
+  public void recoveryChecked(EkycCheck check) {
+    Map<String, Object> data = new LinkedHashMap<>();
+    data.put("commandId", check.commandId().toString());
+    data.put("recoveryId", String.valueOf(check.recoveryId()));
+    data.put("outcome", check.outcome().name());
+    data.put("checkId", check.checkId().toString());
+    outbox.write("recovery-checked", check.applicationId(), 1, data);
+  }
 }

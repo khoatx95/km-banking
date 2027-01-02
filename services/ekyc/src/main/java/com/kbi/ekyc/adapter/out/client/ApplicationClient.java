@@ -53,6 +53,31 @@ public class ApplicationClient implements CustomerData {
   }
 
   @Override
+  public String identityNumber(UUID applicationId) {
+    String number;
+    try {
+      number =
+          json.readTree(
+                  client.call(
+                      "GET",
+                      "/v1/applications/" + applicationId + "/data",
+                      null,
+                      Map.of(),
+                      Map.of()))
+              .path("values")
+              .path("identityNumber")
+              .path("value")
+              .asString("");
+    } catch (JacksonException broken) {
+      throw new RefusedException(Refusal.UNAVAILABLE, broken);
+    }
+    if (number.isEmpty()) {
+      throw new RefusedException(Refusal.UNAVAILABLE);
+    }
+    return number;
+  }
+
+  @Override
   public void recordChip(UUID applicationId, UUID commandId, ChipData chip) {
     Map<String, Object> values = new LinkedHashMap<>();
     values.put("fullName", chip.fullName());

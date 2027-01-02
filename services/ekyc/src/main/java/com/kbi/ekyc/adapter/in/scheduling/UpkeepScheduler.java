@@ -30,6 +30,11 @@ public class UpkeepScheduler {
     checkpoint.checkpoint();
   }
 
+  @Scheduled(fixedDelayString = "${ekyc.jobs.overdue-interval:1m}")
+  void measureOverdue() {
+    erasure.measureOverdue();
+  }
+
   @Scheduled(cron = "${ekyc.jobs.erasure-cron:0 30 2 * * *}", zone = "UTC")
   void eraseExpired() {
     int erased = erasure.eraseExpired();

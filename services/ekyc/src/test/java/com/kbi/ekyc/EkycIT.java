@@ -84,7 +84,7 @@ class EkycIT extends Stack {
         .containsExactly("ocr-1", "pad-1", "face-1");
     assertThat(evidence.get("adult").asBoolean()).isTrue();
     assertThat(evidence.get("citizen").asBoolean()).isTrue();
-    assertThat(details.get("policyVersion").asString()).isEqualTo("2026-12-1");
+    assertThat(details.get("policyVersion").asString()).isEqualTo("2027-01-1");
     assertThat(details.toString()).doesNotContain("NGUYEN", "001090000001", "1990-01-01");
   }
 

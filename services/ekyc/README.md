@@ -9,6 +9,15 @@ identity record, the printed text, the face and presentation attacks, writes the
 `application`, and answers `risk` and `review`. It reports `PASSED`, `INCONCLUSIVE`, `RECAPTURE` or
 `FAILED`; it decides nothing about the customer.
 
+It also checks the captures of a recovery of credentials
+([SAD-005](../../docs/architecture/SAD-005-credential-recovery.md),
+[PRD-005](../../docs/prd/PRD-005-credential-recovery.md) FR-011 to FR-014) on a command of
+`identity`: the chip as for onboarding, the expiry of the card, its identity number against the one
+of the account, liveness, and the new selfie against both the portrait of the chip and the selfie of
+the onboarding. It answers with `ekyc.recovery-checked.v1`, fails after the third capture without a
+pass and changes no customer data. The checks of an expired or cancelled recovery are erased after 30
+days, the others with the application; a legal hold keeps both.
+
 What it does not have yet:
 
 - The national identity system and the eKYC vendor are the simulators behind `integration`.
@@ -70,8 +79,8 @@ capabilities and the rules that do not apply to it are in
 ## Policy file
 
 [ekyc-policy.yaml](src/main/resources/policy/ekyc-policy.yaml) holds the thresholds of the face
-match, the presentation attack and the text reading, with a version, an approver and an approval
-time. The service registers it with its hash at start and refuses a version whose content changed.
+match, the presentation attack and the text reading, and those of the two face matches of a recovery,
+with a version, an approver and an approval time. The service registers it with its hash at start and refuses a version whose content changed.
 `EKYC_POLICY` names another file.
 
 ## Standards that shape it

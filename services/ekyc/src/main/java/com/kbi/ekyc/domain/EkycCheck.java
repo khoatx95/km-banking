@@ -17,6 +17,7 @@ import org.jspecify.annotations.Nullable;
  * @param checkedAt when it was checked
  * @param policyVersion the approved thresholds that were applied
  * @param evidence what is behind the result; absent when there was nothing to check
+ * @param recoveryId the recovery whose captures were checked; absent for a check of onboarding
  */
 public record EkycCheck(
     UUID checkId,
@@ -26,7 +27,8 @@ public record EkycCheck(
     List<String> reasonCodes,
     Instant checkedAt,
     String policyVersion,
-    @Nullable Evidence evidence) {
+    @Nullable Evidence evidence,
+    @Nullable UUID recoveryId) {
   /**
    * The scores, thresholds and versions behind a result.
    *
@@ -34,9 +36,17 @@ public record EkycCheck(
    * @param thresholds the limits that were applied
    * @param adult whether the applicant was 18 or over on the day of submission
    * @param citizen whether the applicant is a Vietnamese citizen
+   * @param onboardingMatch the match with the selfie of the onboarding, of a recovery only
    */
   public record Evidence(
-      Scores findings, EkycPolicy.Thresholds thresholds, boolean adult, boolean citizen) {}
+      Scores findings,
+      EkycPolicy.Thresholds thresholds,
+      boolean adult,
+      boolean citizen,
+      @Nullable OnboardingMatch onboardingMatch) {}
+
+  /** How alike the new selfie and that of the onboarding are, and the limits applied. */
+  public record OnboardingMatch(@Nullable Double score, EkycPolicy.Likeness limits) {}
 
   /** The scores of a capture, as far as they were measured. */
   public record Scores(

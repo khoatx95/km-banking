@@ -94,6 +94,7 @@ components:
       required:
       - checkId
       - applicationId
+      - type
       - outcome
       - checkedAt
       - policyVersion
@@ -106,6 +107,12 @@ components:
         applicationId:
           type: string
           format: uuid
+        type:
+          type: string
+          enum:
+          - ONBOARDING
+          - RECOVERY
+          description: Whether the captures of an onboarding or of a recovery of credentials.
         outcome:
           type: string
           enum:
@@ -136,6 +143,7 @@ components:
       - adult
       - citizen
       - faceMatchScore
+      - onboardingFaceMatchScore
       - attackScore
       - textConfidence
       - modelVersions
@@ -155,6 +163,13 @@ components:
           - 'null'
           minimum: 0
           maximum: 1
+        onboardingFaceMatchScore:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 1
+          description: Of a recovery, the new selfie against that of the onboarding (PRD-005 FR-013).
         attackScore:
           type:
           - number

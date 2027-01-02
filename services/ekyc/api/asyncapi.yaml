@@ -25,6 +25,12 @@ channels:
     messages:
       ekycCheckCompleted:
         $ref: '#/components/messages/ekycCheckCompleted'
+  ekycRecoveryChecked:
+    address: ekyc.recovery-checked.v1
+    description: The result of the check of a recovery.
+    messages:
+      ekycRecoveryChecked:
+        $ref: '#/components/messages/ekycRecoveryChecked'
   ekycAuditRecorded:
     address: ekyc.audit-recorded.v1
     description: Audit events of the service.
@@ -61,6 +67,18 @@ channels:
     messages:
       auditLegalHoldChanged:
         $ref: '#/components/messages/auditLegalHoldChanged'
+  identityRecoveryCheckRequested:
+    address: identity.recovery-check-requested.v1
+    description: Check the captures of a recovery.
+    messages:
+      identityRecoveryCheckRequested:
+        $ref: '#/components/messages/identityRecoveryCheckRequested'
+  identityRecoveryStatusChanged:
+    address: identity.recovery-status-changed.v1
+    description: Status of a recovery.
+    messages:
+      identityRecoveryStatusChanged:
+        $ref: '#/components/messages/identityRecoveryStatusChanged'
 operations:
   sendEkycCheckCompleted:
     action: send
@@ -68,6 +86,12 @@ operations:
       $ref: '#/channels/ekycCheckCompleted'
     summary: The result of an eKYC check.
     description: The result of an eKYC check.
+  sendEkycRecoveryChecked:
+    action: send
+    channel:
+      $ref: '#/channels/ekycRecoveryChecked'
+    summary: The result of the check of a recovery.
+    description: The result of the check of a recovery.
   sendEkycAuditRecorded:
     action: send
     channel:
@@ -104,6 +128,18 @@ operations:
       $ref: '#/channels/auditLegalHoldChanged'
     summary: A confirmed change of a legal hold.
     description: A confirmed change of a legal hold.
+  receiveIdentityRecoveryCheckRequested:
+    action: receive
+    channel:
+      $ref: '#/channels/identityRecoveryCheckRequested'
+    summary: Check the captures of a recovery.
+    description: Check the captures of a recovery.
+  receiveIdentityRecoveryStatusChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/identityRecoveryStatusChanged'
+    summary: Status of a recovery.
+    description: Status of a recovery.
 components:
   messages:
     ekycCheckCompleted:
@@ -141,6 +177,21 @@ components:
       summary: A confirmed change of a legal hold.
       payload:
         $ref: '#/components/schemas/LegalHoldChanged'
+    ekycRecoveryChecked:
+      name: com.kbi.ekyc.recovery-checked.v1
+      summary: The result of the check of a recovery.
+      payload:
+        $ref: '#/components/schemas/EkycRecoveryChecked'
+    identityRecoveryCheckRequested:
+      name: com.kbi.identity.recovery-check-requested.v1
+      summary: Check the captures of a recovery.
+      payload:
+        $ref: '#/components/schemas/RecoveryCheckRequested'
+    identityRecoveryStatusChanged:
+      name: com.kbi.identity.recovery-status-changed.v1
+      summary: Status of a recovery.
+      payload:
+        $ref: '#/components/schemas/RecoveryStatusChanged'
   schemas:
     Envelope:
       type: object
@@ -217,6 +268,89 @@ components:
                 items:
                   type: string
                   pattern: ^[A-Za-z0-9_.-]{1,60}$
+    EkycRecoveryChecked:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            required:
+            - commandId
+            - recoveryId
+            - outcome
+            - checkId
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              recoveryId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              outcome:
+                enum:
+                - PASSED
+                - INCONCLUSIVE
+                - RECAPTURE
+                - FAILED
+              checkId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+    RecoveryCheckRequested:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - commandId
+            - recoveryId
+            properties:
+              commandId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              recoveryId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+    RecoveryStatusChanged:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        required:
+        - applicationid
+        properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - recoveryId
+            - status
+            properties:
+              recoveryId:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+              status:
+                enum:
+                - STARTED
+                - CHECKING
+                - IN_REVIEW
+                - WAITING
+                - COMPLETED
+                - REJECTED
+                - EXPIRED
+                - CANCELLED
     AuditRecorded:
       allOf:
       - $ref: '#/components/schemas/Envelope'

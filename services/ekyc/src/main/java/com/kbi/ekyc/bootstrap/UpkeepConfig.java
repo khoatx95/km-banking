@@ -3,6 +3,7 @@ package com.kbi.ekyc.bootstrap;
 import com.kbi.ekyc.application.port.out.AuditTrail;
 import com.kbi.ekyc.application.port.out.Inbox;
 import com.kbi.ekyc.application.port.out.MessageHousekeeping;
+import com.kbi.ekyc.application.port.out.RecoveryRecords;
 import com.kbi.ekyc.application.port.out.ReplaySwitch;
 import com.kbi.ekyc.application.port.out.RetentionRepository;
 import com.kbi.ekyc.application.port.out.Signals;
@@ -28,10 +29,11 @@ class UpkeepConfig {
   ErasureService erasureService(
       UnitOfWork unitOfWork,
       RetentionRepository retention,
+      RecoveryRecords recoveries,
       AuditTrail audit,
       Signals signals,
       Clock clock) {
-    return new ErasureService(unitOfWork, retention, audit, signals, clock);
+    return new ErasureService(unitOfWork, retention, recoveries, audit, signals, clock);
   }
 
   @Bean

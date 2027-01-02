@@ -120,7 +120,8 @@ public class CommandService implements CommandUseCase {
     return new Judged(
         assessed.verdict(),
         assessed.reasons(),
-        new EkycCheck.Evidence(scores, policy.thresholds(), assessed.adult(), assessed.citizen()));
+        new EkycCheck.Evidence(
+            scores, policy.thresholds(), assessed.adult(), assessed.citizen(), null));
   }
 
   private void complete(UUID applicationId, UUID commandId, Judged judged) {
@@ -135,7 +136,8 @@ public class CommandService implements CommandUseCase {
             judged.reasons(),
             clock.instant(),
             policy.version(),
-            judged.evidence());
+            judged.evidence(),
+            null);
     ports.checks().save(check);
     ports.events().checkCompleted(check);
     ports

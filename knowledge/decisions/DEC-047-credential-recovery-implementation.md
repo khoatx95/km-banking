@@ -91,6 +91,18 @@ The realm role `support` and its page are part of a later step, so until then no
 | Readers | Grants as for other files | Only `ekyc` and `review` may issue one |
 | Overdue erasure | A gauge counted every minute, which raises `RecoveryErasureOverdue` a day after the end of the 30 days | A counter of the daily job would say nothing when the job does not run |
 
+### Check of a recovery
+
+| Topic | Choice | Reason |
+|---|---|---|
+| Policy | Version `2027-01-1` adds `recovery` with a pass and a review limit for each face match; liveness uses the attack limits of the file. The approver of the shipped values is this record: they are for test data only | SAD-005 asks for the section; the bank has approved no threshold |
+| Selfie of the onboarding | The newest `SELFIE` file of the application. Without it the match with it has not passed | FR-013 asks for all three |
+| Identity number | Read from the customer data of `application`. While it cannot be read no result is published | FR-012; a fault of `ekyc` or `application` must not fail a customer |
+| Calls | The second face match has the reference of the command with `:onboarding` | `integration` answers a known reference with its stored result |
+| Result | `ekyc.recovery-checked.v1` holds the command, recovery, outcome and check IDs, and no reason code | FR-014; `identity` decides from the outcome |
+| Check by ID | `type` is `ONBOARDING` or `RECOVERY`; the thresholds shown are those of the match with the chip | SAD-005 asks for the type and the two scores |
+| Counter | Per recovery, apart from that of the application; it goes on after a request for information | FR-014 |
+
 ## Trade-offs
 
 | Option | Benefits | Costs and risks | Requirements satisfied or unmet |
@@ -109,6 +121,8 @@ The realm role `support` and its page are part of a later step, so until then no
 - `./mvnw --batch-mode verify` in `services/ekyc` tests a changed number, name and portrait, a missing group, a swapped
   portrait file and a file without data groups.
 - The same in `services/integration` and `services/review` tests the returned hashes and both file forms.
+- `./mvnw --batch-mode verify` in `services/ekyc` also tests the recovery check: a reissued card, another identity number,
+  another face, a missing capture, a provider that is down and the erasure after 30 days.
 - `node --test` in `tools/test-client` tests the files that the test client uploads.
 - `./mvnw --batch-mode verify` in `services/identity` tests that suspended credentials get no challenge, token or
   authentication, that support learns no customer data and that only both keys are accepted.

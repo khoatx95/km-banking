@@ -112,10 +112,10 @@ class PersistenceIT extends Stack {
             .param("id", applicant.application())
             .query(String.class)
             .single();
-    assertThat(stored).isEqualTo("RECAPTURE 2026-12-1 1 ekyc");
+    assertThat(stored).isEqualTo("RECAPTURE 2027-01-1 1 ekyc");
     assertThat(
             owner()
-                .sql("select approver from policy_version where policy_version = '2026-12-1'")
+                .sql("select approver from policy_version where policy_version = '2027-01-1'")
                 .query(String.class)
                 .single())
         .contains("DEC-030");

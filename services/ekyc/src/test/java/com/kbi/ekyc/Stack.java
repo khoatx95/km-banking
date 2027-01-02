@@ -28,6 +28,10 @@ abstract class Stack {
   static final String HOLD_TOPIC = "audit.legal-hold-changed.v1";
   static final String COMPLETED = "ekyc.check-completed.v1";
 
+  static final String RECOVERY_REQUESTED = "identity.recovery-check-requested.v1";
+  static final String RECOVERY_STATUS = "identity.recovery-status-changed.v1";
+  static final String RECOVERY_CHECKED = "ekyc.recovery-checked.v1";
+
   private static final AtomicLong SEQUENCE = new AtomicLong();
 
   @LocalServerPort int port;

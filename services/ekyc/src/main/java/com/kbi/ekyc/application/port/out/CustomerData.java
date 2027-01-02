@@ -11,6 +11,9 @@ public interface CustomerData {
    */
   Optional<String> nationalIdConsent(UUID applicationId);
 
+  /** The identity number that the account was opened with. */
+  String identityNumber(UUID applicationId);
+
   /** Records the values read from the chip as the data of the applicant (PRD-001 FR-013). */
   void recordChip(UUID applicationId, UUID commandId, ChipData chip);
 }

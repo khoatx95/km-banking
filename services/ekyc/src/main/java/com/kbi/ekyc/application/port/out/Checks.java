@@ -15,6 +15,9 @@ public interface Checks {
   /** The check that answered the command of the application. */
   Optional<EkycCheck> answering(UUID applicationId, UUID commandId);
 
-  /** How many captures of the application did not pass. */
+  /** How many captures of the application did not pass in onboarding. */
   int failedCaptures(UUID applicationId);
+
+  /** How many captures of the recovery did not pass. */
+  int failedRecoveryCaptures(UUID recoveryId);
 }
